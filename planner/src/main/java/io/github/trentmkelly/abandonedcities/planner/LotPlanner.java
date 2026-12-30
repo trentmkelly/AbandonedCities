@@ -338,13 +338,14 @@ final class LotPlanner {
         int best = -1;
         for (int i = 0; i < lots.size(); i++) {
             Lot lot = lots.get(i);
-            if (lot.use() == Use.OFFICES && lot.area() > 350 && (best < 0 || lot.storeys() > lots.get(best).storeys())) {
+            boolean tall = lot.use() == Use.OFFICES || lot.use() == Use.APARTMENTS;
+            if (tall && lot.area() > 350 && (best < 0 || lot.storeys() > lots.get(best).storeys())) {
                 best = i;
             }
         }
         if (best >= 0) {
             Lot lot = lots.get(best);
-            lots.set(best, new Lot(lot.use(), lot.district(), lot.minX(), lot.minZ(), lot.maxX(), lot.maxZ(), lot.area(),
+            lots.set(best, new Lot(Use.OFFICES, lot.district(), lot.minX(), lot.minZ(), lot.maxX(), lot.maxZ(), lot.area(),
                     46, lot.ground(), lot.landmark()));
         }
     }

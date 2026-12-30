@@ -17,6 +17,9 @@ final class CityPlanner {
     /** Cheapest ground to spread over. A city can never reach further than its radius divided by this. */
     private static final double MIN_PRICE = 100.0 / CityPlan.REACH_PERCENT;
 
+    /** In cells. */
+    private static final int SMALLEST_DOWNTOWN = 12;
+
     private final long seed;
     private final Terrain terrain;
     private final Catalog catalog;
@@ -175,6 +178,10 @@ final class CityPlanner {
                     default -> 1;
                 };
                 density[i] = (float) Math.max(0.05, Math.min(limit, land + towers));
+            }
+            // A few cells of leftover downtown are just a busy corner
+            if (Arrays.stream(districts).filter(d -> d == District.DOWNTOWN).count() < SMALLEST_DOWNTOWN) {
+                Arrays.setAll(districts, i -> districts[i] == District.DOWNTOWN ? District.INNER : districts[i]);
             }
         }
 
