@@ -48,3 +48,8 @@ sourceSets.configureEach {
         }
     }
 }
+
+// With CI=true, which skips decompiling Minecraft, Loom would otherwise look for a virtual display
+tasks.named('runClient') {
+    useXvfb = false
+}

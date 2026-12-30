@@ -42,6 +42,7 @@ Specialty buildings are planned but still look like large ordinary ones, and tow
 ./gradlew :planner:renderMaps -Pseed=1        # writes to maps/
 ./gradlew :planner:renderScene -Pcity=? -Pclient=path/to/minecraft-client.jar
 ./gradlew :fabric:build :neoforge:build
+CI=true ./gradlew :fabric:runClient           # play it; CI=true is explained below
 ```
 
 `renderMaps` also takes `-Pspan` (width of the region in blocks), `-Pspacing` (distance between cities) and `-Pcities`
