@@ -31,6 +31,7 @@ public final class Planner {
     private final Memo<Cell, List<Highway>> networks = new Memo<>(4096);
     private final Memo<Cell, Road> townRoads = new Memo<>(2048);
     private final Memo<Cell, CityPlan> plans = new Memo<>(32);
+    private final Memo<Cell, CityLayout> layouts = new Memo<>(12);
 
     public Planner(long seed, Terrain terrain, WorldOptions options, Catalog catalog) {
         this.seed = seed;
@@ -131,6 +132,16 @@ public final class Planner {
     public CityPlan plan(City city) {
         return plans.get(new Cell(city.cellX(), city.cellZ()),
                 () -> new CityPlanner(seed, terrain, catalog).plan(city, highwaysOf(city)));
+    }
+
+    /** The full street map of a city. Much more work than {@link #plan}, so ask only when building there. */
+    public CityLayout layout(City city) {
+        return layouts.get(new Cell(city.cellX(), city.cellZ()), () -> {
+            CityPlan plan = plan(city);
+            List<Street> streets = new StreetPlanner(seed, plan, highwaysOf(city)).plan();
+            LotMap lots = new LotPlanner(seed, plan, streets).plan();
+            return new CityLayout(plan, streets, lots, new SubwayPlanner(seed, plan, streets, catalog).plan());
+        });
     }
 
     private City cityAt(int cellX, int cellZ) {

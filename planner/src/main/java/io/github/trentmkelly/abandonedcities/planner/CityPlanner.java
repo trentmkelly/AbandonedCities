@@ -32,7 +32,8 @@ final class CityPlanner {
         layout.grow();
         layout.divide();
         layout.placeLandmarks();
-        return new CityPlan(city, layout.minX, layout.minZ, layout.size, layout.districts, layout.density, layout.landmarks);
+        return new CityPlan(city, layout.minX, layout.minZ, layout.size, layout.districts, layout.density,
+                layout.heights, terrain.seaLevel(), layout.landmarks);
     }
 
     private final class Layout {
@@ -70,11 +71,15 @@ final class CityPlanner {
             for (Highway highway : highways) {
                 List<Road.Point> points = highway.road().points();
                 List<Road.Point> outward = highway.from().equals(city) ? points : points.reversed();
-                for (Road.Point point : points) {
-                    int cx = Math.floorDiv(point.x() - minX, CELL);
-                    int cz = Math.floorDiv(point.z() - minZ, CELL);
-                    if (cx >= 0 && cz >= 0 && cx < size && cz < size) {
-                        paved[cx + cz * size] = true;
+                for (int i = 1; i < points.size(); i++) {
+                    Road.Point a = points.get(i - 1);
+                    Road.Point b = points.get(i);
+                    for (int t = 0; t < 4; t++) {
+                        int cx = Math.floorDiv(a.x() + (b.x() - a.x()) * t / 4 - minX, CELL);
+                        int cz = Math.floorDiv(a.z() + (b.z() - a.z()) * t / 4 - minZ, CELL);
+                        if (cx >= 0 && cz >= 0 && cx < size && cz < size) {
+                            paved[cx + cz * size] = true;
+                        }
                     }
                 }
                 for (Road.Point point : outward) {
@@ -292,8 +297,10 @@ final class CityPlanner {
             }
             double low = Double.POSITIVE_INFINITY;
             double high = Double.NEGATIVE_INFINITY;
-            for (double dx = -half; dx <= half; dx += half / 2) {
-                for (double dz = -half; dz <= half; dz += half / 2) {
+            // Fine enough that no cell under the plot is skipped
+            double step = type.size() / Math.ceil(type.size() / 12.0);
+            for (double dx = -half; dx <= half; dx += step) {
+                for (double dz = -half; dz <= half; dz += step) {
                     int cx = (int) Math.floor((x(i) + dx - minX) / CELL);
                     int cz = (int) Math.floor((z(i) + dz - minZ) / CELL);
                     if (cx < 0 || cz < 0 || cx >= size || cz >= size || water(cx + cz * size)

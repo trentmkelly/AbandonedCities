@@ -1,0 +1,378 @@
+package io.github.trentmkelly.abandonedcities.planner;
+
+import io.github.trentmkelly.abandonedcities.planner.CityPlan.District;
+import io.github.trentmkelly.abandonedcities.planner.CityPlan.Landmark;
+import io.github.trentmkelly.abandonedcities.planner.Lot.Use;
+import io.github.trentmkelly.abandonedcities.planner.Street.Kind;
+import io.github.trentmkelly.abandonedcities.planner.Street.Vec;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Deque;
+import java.util.List;
+
+/**
+ * Paints the streets onto a grid, then splits whatever land they enclose into lots. Splits are square to the world,
+ * so side walls stay straight and only street fronts have to follow a slanted or curved street.
+ */
+final class LotPlanner {
+
+    private static final int CELL = LotMap.CELL;
+    private static final int MAX_LOTS = Short.MAX_VALUE - 1;
+
+    private final CityPlan plan;
+    private final List<Street> streets;
+    private final Rand rand;
+    private final int size;
+    private final short[] cells;
+    private final boolean[] built;
+    private final List<Lot> lots = new ArrayList<>();
+
+    LotPlanner(long seed, CityPlan plan, List<Street> streets) {
+        this.plan = plan;
+        this.streets = streets;
+        this.rand = Rand.at(seed, "lots", plan.city().cellX(), plan.city().cellZ());
+        this.size = plan.width() / CELL;
+        this.cells = new short[size * size];
+        this.built = new boolean[size * size];
+    }
+
+    LotMap plan() {
+        paintStreets();
+        reserveLandmarks();
+        boolean[] seen = new boolean[cells.length];
+        for (int i = 0; i < cells.length; i++) {
+            if (!seen[i] && isFree(i)) {
+                divide(flood(i, seen));
+            }
+        }
+        raiseTower();
+        return new LotMap(plan.minX(), plan.minZ(), size, cells, built, lots);
+    }
+
+    private void paintStreets() {
+        for (Street street : streets) {
+            paint(street, street.kind().width / 2.0 + street.kind().pavement, LotMap.PAVEMENT);
+        }
+        for (Kind kind : Kind.values()) {
+            for (Street street : streets) {
+                if (street.kind() == kind) {
+                    paint(street, kind.width / 2.0, (short) (LotMap.ROAD - kind.ordinal()));
+                }
+            }
+        }
+    }
+
+    private void paint(Street street, double radius, short value) {
+        List<Vec> points = street.points();
+        for (int i = 1; i < points.size(); i++) {
+            Vec a = points.get(i - 1);
+            Vec b = points.get(i);
+            int fromX = clamp((int) ((Math.min(a.x(), b.x()) - radius - plan.minX()) / CELL));
+            int toX = clamp((int) ((Math.max(a.x(), b.x()) + radius - plan.minX()) / CELL));
+            int fromZ = clamp((int) ((Math.min(a.z(), b.z()) - radius - plan.minZ()) / CELL));
+            int toZ = clamp((int) ((Math.max(a.z(), b.z()) + radius - plan.minZ()) / CELL));
+            double dx = b.x() - a.x();
+            double dz = b.z() - a.z();
+            double length2 = Math.max(1e-6, dx * dx + dz * dz);
+            for (int cz = fromZ; cz <= toZ; cz++) {
+                for (int cx = fromX; cx <= toX; cx++) {
+                    double px = plan.minX() + (cx + 0.5) * CELL - a.x();
+                    double pz = plan.minZ() + (cz + 0.5) * CELL - a.z();
+                    double t = Math.max(0, Math.min(1, (px * dx + pz * dz) / length2));
+                    double ox = px - dx * t;
+                    double oz = pz - dz * t;
+                    if (ox * ox + oz * oz <= radius * radius) {
+                        cells[cx + cz * size] = value;
+                    }
+                }
+            }
+        }
+    }
+
+    private void reserveLandmarks() {
+        List<Landmark> landmarks = plan.landmarks();
+        for (int n = 0; n < landmarks.size(); n++) {
+            Landmark landmark = landmarks.get(n);
+            int half = landmark.type().size() / 2;
+            List<Integer> plot = new ArrayList<>();
+            for (int z = landmark.z() - half; z < landmark.z() + half; z += CELL) {
+                for (int x = landmark.x() - half; x < landmark.x() + half; x += CELL) {
+                    int cx = (x - plan.minX()) / CELL;
+                    int cz = (z - plan.minZ()) / CELL;
+                    if (cx >= 0 && cz >= 0 && cx < size && cz < size && cells[cx + cz * size] == LotMap.NOTHING) {
+                        plot.add(cx + cz * size);
+                    }
+                }
+            }
+            if (!plot.isEmpty()) {
+                claim(toArray(plot), Use.LANDMARK, plan.districtAt(landmark.x(), landmark.z()), 3, n);
+            }
+        }
+    }
+
+    private boolean isFree(int i) {
+        return cells[i] == LotMap.NOTHING && plan.contains(x(i), z(i)) && plan.heightAt(x(i), z(i)) >= plan.seaLevel() + 0.5;
+    }
+
+    /** All free cells connected to this one. */
+    private int[] flood(int start, boolean[] seen) {
+        List<Integer> found = new ArrayList<>();
+        Deque<Integer> open = new ArrayDeque<>();
+        open.add(start);
+        seen[start] = true;
+        while (!open.isEmpty()) {
+            int i = open.poll();
+            found.add(i);
+            int cx = i % size;
+            for (int next : new int[]{cx > 0 ? i - 1 : -1, cx < size - 1 ? i + 1 : -1, i - size, i + size}) {
+                if (next >= 0 && next < cells.length && !seen[next] && isFree(next)) {
+                    seen[next] = true;
+                    open.add(next);
+                }
+            }
+        }
+        return toArray(found);
+    }
+
+    private void divide(int[] block) {
+        int middle = block[block.length / 2];
+        District district = plan.districtAt(x(middle), z(middle));
+        int area = block.length * CELL * CELL;
+        if (area > 700 && area < 9000 && rand.chance(district == District.INDUSTRIAL ? 0.01 : 0.045)) {
+            claim(block, Use.PARK, district, 0, -1);
+            return;
+        }
+        split(block);
+    }
+
+    private void split(int[] piece) {
+        int[] box = box(piece);
+        District district = plan.districtAt(x(piece[piece.length / 2]), z(piece[piece.length / 2]));
+        int area = piece.length * CELL * CELL;
+        double wanted = switch (district) {
+            case OLD_CORE -> 150;
+            case DOWNTOWN -> 620;
+            case INDUSTRIAL -> 1500;
+            case SUBURB -> 400;
+            default -> 330;
+        } * rand.between(0.8, 1.7);
+        int width = box[2] - box[0] + 1;
+        int depth = box[3] - box[1] + 1;
+        boolean lanky = Math.max(width, depth) > Math.min(width, depth) * 3 && area > 90;
+        if (area <= wanted && !lanky || Math.max(width, depth) < 5 || lots.size() > MAX_LOTS - 64) {
+            settle(piece, district);
+            return;
+        }
+        boolean alongX = width >= depth;
+        int cut = (alongX ? box[0] : box[1]) + (int) ((alongX ? width : depth) * rand.between(0.38, 0.62));
+        int[] low = Arrays.stream(piece).filter(i -> (alongX ? i % size : i / size) < cut).toArray();
+        int[] high = Arrays.stream(piece).filter(i -> (alongX ? i % size : i / size) >= cut).toArray();
+        if (low.length == 0 || high.length == 0) {
+            settle(piece, district);
+            return;
+        }
+        split(low);
+        split(high);
+    }
+
+    /** Decides what a finished lot was used for. */
+    private void settle(int[] lot, District district) {
+        int area = lot.length * CELL * CELL;
+        if (area < 48 || !hasFrontage(lot)) {
+            claim(lot, Use.YARD, district, 0, -1);
+            return;
+        }
+        double roll = rand.nextDouble();
+        Use use = switch (district) {
+            case OLD_CORE -> roll < 0.7 ? Use.ROW_HOUSE : roll < 0.96 ? Use.SHOP : Use.YARD;
+            case DOWNTOWN -> roll < 0.66 ? Use.OFFICES : roll < 0.84 ? Use.SHOP : roll < 0.97 ? Use.APARTMENTS : Use.YARD;
+            case INDUSTRIAL -> roll < 0.78 ? Use.WAREHOUSE : Use.YARD;
+            case SUBURB -> roll < 0.93 ? Use.HOUSE : Use.YARD;
+            default -> roll < 0.52 ? Use.APARTMENTS : roll < 0.8 ? Use.ROW_HOUSE : roll < 0.95 ? Use.SHOP : Use.YARD;
+        };
+        double density = plan.densityAt(x(lot[lot.length / 2]), z(lot[lot.length / 2]));
+        double luck = rand.between(0.65, 1.4);
+        int storeys = switch (use) {
+            case HOUSE -> rand.chance(0.35) ? 1 : 2;
+            case ROW_HOUSE -> 2 + rand.nextInt(3);
+            case SHOP -> 1 + (int) (density * 6 * luck);
+            case APARTMENTS -> 2 + (int) (density * 13 * luck);
+            // Small plots cannot carry tall towers
+            case OFFICES -> 3 + (int) (Math.pow(density, 1.6) * 27 * luck * Math.min(1, area / 420.0));
+            case WAREHOUSE -> 1 + rand.nextInt(3);
+            default -> 0;
+        };
+        claim(lot, use, district, storeys, -1);
+    }
+
+    private boolean hasFrontage(int[] lot) {
+        for (int i : lot) {
+            int cx = i % size;
+            int cz = i / size;
+            for (int d = 1; d <= 2; d++) {
+                if (cx >= d && cells[i - d] < 0 || cx < size - d && cells[i + d] < 0
+                        || cz >= d && cells[i - d * size] < 0 || cz < size - d && cells[i + d * size] < 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void claim(int[] lot, Use use, District district, int storeys, int landmark) {
+        if (lots.size() >= MAX_LOTS) {
+            return;
+        }
+        int[] box = box(lot);
+        double total = 0;
+        short id = (short) (lots.size() + 1);
+        for (int i : lot) {
+            cells[i] = id;
+            total += plan.heightAt(x(i), z(i));
+        }
+        if (storeys > 0) {
+            build(lot, use, box, id);
+        }
+        lots.add(new Lot(use, district, plan.minX() + box[0] * CELL, plan.minZ() + box[1] * CELL,
+                plan.minX() + (box[2] + 1) * CELL - 1, plan.minZ() + (box[3] + 1) * CELL - 1, lot.length * CELL * CELL,
+                storeys, (int) Math.round(total / lot.length), landmark));
+    }
+
+    /** Marks the part of a lot that its building covers. */
+    private void build(int[] lot, Use use, int[] box, short id) {
+        int gap = switch (use) {
+            case HOUSE -> 2;
+            case WAREHOUSE, LANDMARK -> 1;
+            default -> 0;
+        };
+        List<Integer> inner = new ArrayList<>();
+        for (int i : lot) {
+            if (isInner(i, gap, id)) {
+                inner.add(i);
+            }
+        }
+        if (use != Use.HOUSE || inner.isEmpty()) {
+            for (int i : inner.isEmpty() ? Arrays.stream(lot).boxed().toList() : inner) {
+                built[i] = true;
+            }
+            return;
+        }
+        // Houses are plain rectangles with a garden around them, grown from the middle of the lot
+        int middleX = (box[0] + box[2]) / 2;
+        int middleZ = (box[1] + box[3]) / 2;
+        int start = inner.getFirst();
+        int nearest = Integer.MAX_VALUE;
+        for (int i : inner) {
+            int distance = Math.abs(i % size - middleX) + Math.abs(i / size - middleZ);
+            if (distance < nearest) {
+                nearest = distance;
+                start = i;
+            }
+        }
+        int x0 = start % size;
+        int x1 = x0;
+        int z0 = start / size;
+        int z1 = z0;
+        int maxWidth = 4 + rand.nextInt(4);
+        int maxDepth = 4 + rand.nextInt(3);
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            if (x1 - x0 + 1 < maxWidth && rowFits(x0 - 1, x0 - 1, z0, z1, gap, id)) {
+                x0--;
+                grew = true;
+            }
+            if (z1 - z0 + 1 < maxDepth && rowFits(x0, x1, z0 - 1, z0 - 1, gap, id)) {
+                z0--;
+                grew = true;
+            }
+            if (x1 - x0 + 1 < maxWidth && rowFits(x1 + 1, x1 + 1, z0, z1, gap, id)) {
+                x1++;
+                grew = true;
+            }
+            if (z1 - z0 + 1 < maxDepth && rowFits(x0, x1, z1 + 1, z1 + 1, gap, id)) {
+                z1++;
+                grew = true;
+            }
+        }
+        for (int cz = z0; cz <= z1; cz++) {
+            for (int cx = x0; cx <= x1; cx++) {
+                built[cx + cz * size] = true;
+            }
+        }
+    }
+
+    private boolean rowFits(int x0, int x1, int z0, int z1, int gap, short id) {
+        for (int cz = z0; cz <= z1; cz++) {
+            for (int cx = x0; cx <= x1; cx++) {
+                if (cx < 0 || cz < 0 || cx >= size || cz >= size || !isInner(cx + cz * size, gap, id)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** True if the cell and everything within the gap belong to the lot. */
+    private boolean isInner(int i, int gap, short id) {
+        int cx = i % size;
+        int cz = i / size;
+        if (cells[i] != id || cx < gap || cz < gap || cx >= size - gap || cz >= size - gap) {
+            return false;
+        }
+        for (int d = 1; d <= gap; d++) {
+            if (cells[i - d] != id || cells[i + d] != id || cells[i - d * size] != id || cells[i + d * size] != id) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Some cities had one tower that made no sense at all. */
+    private void raiseTower() {
+        if (!plan.city().identity().quirk().id().equals("one_tall_tower")) {
+            return;
+        }
+        int best = -1;
+        for (int i = 0; i < lots.size(); i++) {
+            Lot lot = lots.get(i);
+            if (lot.use() == Use.OFFICES && lot.area() > 350 && (best < 0 || lot.storeys() > lots.get(best).storeys())) {
+                best = i;
+            }
+        }
+        if (best >= 0) {
+            Lot lot = lots.get(best);
+            lots.set(best, new Lot(lot.use(), lot.district(), lot.minX(), lot.minZ(), lot.maxX(), lot.maxZ(), lot.area(),
+                    46, lot.ground(), lot.landmark()));
+        }
+    }
+
+    private int[] box(int[] piece) {
+        int[] box = {Integer.MAX_VALUE, Integer.MAX_VALUE, 0, 0};
+        for (int i : piece) {
+            box[0] = Math.min(box[0], i % size);
+            box[1] = Math.min(box[1], i / size);
+            box[2] = Math.max(box[2], i % size);
+            box[3] = Math.max(box[3], i / size);
+        }
+        return box;
+    }
+
+    private static int[] toArray(List<Integer> list) {
+        return list.stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    private int clamp(int cell) {
+        return Math.max(0, Math.min(size - 1, cell));
+    }
+
+    private int x(int i) {
+        return plan.minX() + i % size * CELL + 1;
+    }
+
+    private int z(int i) {
+        return plan.minZ() + i / size * CELL + 1;
+    }
+}

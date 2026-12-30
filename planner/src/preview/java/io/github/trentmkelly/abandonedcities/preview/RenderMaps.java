@@ -2,13 +2,18 @@ package io.github.trentmkelly.abandonedcities.preview;
 
 import io.github.trentmkelly.abandonedcities.planner.Catalog;
 import io.github.trentmkelly.abandonedcities.planner.City;
+import io.github.trentmkelly.abandonedcities.planner.CityLayout;
 import io.github.trentmkelly.abandonedcities.planner.CityPlan;
 import io.github.trentmkelly.abandonedcities.planner.FakeTerrain;
 import io.github.trentmkelly.abandonedcities.planner.Highway;
 import io.github.trentmkelly.abandonedcities.planner.Identity;
 import io.github.trentmkelly.abandonedcities.planner.LandmarkType;
+import io.github.trentmkelly.abandonedcities.planner.Lot;
+import io.github.trentmkelly.abandonedcities.planner.LotMap;
 import io.github.trentmkelly.abandonedcities.planner.Planner;
 import io.github.trentmkelly.abandonedcities.planner.Road;
+import io.github.trentmkelly.abandonedcities.planner.Street;
+import io.github.trentmkelly.abandonedcities.planner.Subway;
 import io.github.trentmkelly.abandonedcities.planner.Terrain;
 import io.github.trentmkelly.abandonedcities.planner.Town;
 import io.github.trentmkelly.abandonedcities.planner.WorldOptions;
@@ -22,6 +27,7 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
+import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -70,10 +76,15 @@ public final class RenderMaps {
         for (City city : cities.stream().sorted(Comparator.comparingInt(City::radius).reversed()).limit(sheets).toList()) {
             start = System.nanoTime();
             CityPlan plan = planner.plan(city);
-            System.out.printf("  %s (%s, radius %d) planned in %d ms%n", city.name(), city.identity().purpose().name(),
-                    city.radius(), (System.nanoTime() - start) / 1_000_000);
+            long rough = System.nanoTime();
+            CityLayout layout = planner.layout(city);
+            System.out.printf("  %s (%s, radius %d) planned in %d ms, laid out in %d ms: %d streets, %d lots, %d stations%n",
+                    city.name(), city.identity().purpose().name(), city.radius(), (rough - start) / 1_000_000,
+                    (System.nanoTime() - rough) / 1_000_000, layout.streets().size(), layout.lots().lots().size(),
+                    layout.subway().stations().size());
             String file = "seed" + seed + "-" + city.name().toLowerCase(Locale.ROOT).replace(' ', '_') + ".png";
             ImageIO.write(maps.sheet(plan), "png", new File(folder, file));
+            ImageIO.write(maps.streets(layout), "png", new File(folder, file.replace(".png", "-streets.png")));
         }
     }
 
@@ -173,6 +184,87 @@ public final class RenderMaps {
         }
         g.setClip(null);
         panel(g, plan);
+        g.dispose();
+        return image;
+    }
+
+    /** One pixel per block: every street, lot and building, with shadows to show how tall they are. */
+    private BufferedImage streets(CityLayout layout) {
+        CityPlan plan = layout.plan();
+        LotMap lots = layout.lots();
+        int size = plan.width();
+        BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
+        land(image, plan.minX(), plan.minZ(), 1, 0);
+        Color wall = Color.decode(plan.city().identity().material().colour());
+        for (int px = 0; px < size; px++) {
+            for (int pz = 0; pz < size; pz++) {
+                int x = plan.minX() + px;
+                int z = plan.minZ() + pz;
+                Street.Kind road = lots.roadAt(x, z);
+                Lot lot = lots.lotAt(x, z);
+                Color colour = null;
+                if (road != null) {
+                    colour = switch (road) {
+                        case CANAL -> new Color(0x4d86a8);
+                        case LANE -> new Color(0x8b8378);
+                        case HIGHWAY, GRAND_AVENUE -> new Color(0x4f5257);
+                        default -> new Color(0x63666b);
+                    };
+                } else if (lots.isPavement(x, z)) {
+                    colour = new Color(0xa9a69e);
+                } else if (lot != null && lots.isBuilt(x, z)) {
+                    boolean edge = !lots.isBuilt(x + 1, z) || !lots.isBuilt(x - 1, z) || !lots.isBuilt(x, z + 1)
+                            || !lots.isBuilt(x, z - 1) || lots.lotAt(x + 1, z) != lot || lots.lotAt(x, z + 1) != lot;
+                    Color roof = switch (lot.use()) {
+                        case OFFICES -> new Color(mix(wall.getRGB(), 0x8fa3b8, 0.55));
+                        case WAREHOUSE -> new Color(mix(wall.getRGB(), 0x7c8286, 0.6));
+                        case SHOP -> new Color(mix(wall.getRGB(), 0xd8a24a, 0.35));
+                        case LANDMARK -> colour(plan.landmarks().get(lot.landmark()).type().tier());
+                        default -> wall;
+                    };
+                    colour = shade(roof, edge ? 0.55 : 0.82 + Math.min(0.5, lot.storeys() * 0.028));
+                } else if (lot != null) {
+                    colour = lot.use() == Lot.Use.PARK ? new Color(0x5f9150)
+                            : new Color(mix(image.getRGB(px, pz), 0xb5ab8e, lot.use() == Lot.Use.HOUSE ? 0.15 : 0.55));
+                }
+                if (colour != null) {
+                    // Look towards the sun for anything tall enough to block it
+                    for (int d = 2; d < 60; d += 2) {
+                        Lot other = lots.lotAt(x - d, z - d);
+                        if (other != null && other != lot && lots.isBuilt(x - d, z - d)
+                                && other.storeys() - (lot != null && lots.isBuilt(x, z) ? lot.storeys() : 0) > d * 0.7) {
+                            colour = shade(colour, 0.66);
+                            break;
+                        }
+                    }
+                    image.setRGB(px, pz, colour.getRGB());
+                }
+            }
+        }
+
+        Graphics2D g = graphics(image);
+        for (Subway.Line line : layout.subway().lines()) {
+            g.setStroke(new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1, new float[]{12, 9}, 0));
+            Color colour = Color.decode(line.colour());
+            g.setColor(new Color(colour.getRed(), colour.getGreen(), colour.getBlue(), 190));
+            Path2D path = new Path2D.Double();
+            for (Street.Vec point : line.track()) {
+                if (path.getCurrentPoint() == null) {
+                    path.moveTo(point.x() - plan.minX(), point.z() - plan.minZ());
+                } else {
+                    path.lineTo(point.x() - plan.minX(), point.z() - plan.minZ());
+                }
+            }
+            g.draw(path);
+        }
+        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 17));
+        for (int i = 0; i < layout.subway().stations().size(); i++) {
+            Subway.Station station = layout.subway().stations().get(i);
+            double x = station.x() - plan.minX();
+            double z = station.z() - plan.minZ();
+            dot(g, x, z, layout.subway().isInterchange(i) ? 11 : 7, Color.WHITE);
+            label(g, station.name(), x + 13, z + 6);
+        }
         g.dispose();
         return image;
     }

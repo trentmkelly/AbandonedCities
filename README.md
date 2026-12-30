@@ -32,6 +32,7 @@ still read from what is left. For Minecraft 26.4.1 on Fabric and NeoForge.
 
 `renderMaps` also takes `-Pspan` (width of the region in blocks), `-Pspacing` (distance between cities) and `-Pcities`
 (how many city sheets to draw). On region maps, red road is a bridge or viaduct and purple is a tunnel.
+Each city gets an overview and a `-streets` map at one pixel per block, with streets, lots, buildings and subway lines.
 
 It uses a made-up landscape, not real Minecraft terrain.
 

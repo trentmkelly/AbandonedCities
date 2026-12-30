@@ -20,15 +20,20 @@ public final class CityPlan {
     private final int size;
     private final District[] districts;
     private final float[] density;
+    private final double[] heights;
+    private final int seaLevel;
     private final List<Landmark> landmarks;
 
-    CityPlan(City city, int minX, int minZ, int size, District[] districts, float[] density, List<Landmark> landmarks) {
+    CityPlan(City city, int minX, int minZ, int size, District[] districts, float[] density, double[] heights,
+             int seaLevel, List<Landmark> landmarks) {
         this.city = city;
         this.minX = minX;
         this.minZ = minZ;
         this.size = size;
         this.districts = districts;
         this.density = density;
+        this.heights = heights;
+        this.seaLevel = seaLevel;
         this.landmarks = List.copyOf(landmarks);
     }
 
@@ -49,6 +54,44 @@ public final class CityPlan {
     public float densityAt(int x, int z) {
         int i = index(x, z);
         return i < 0 ? 0 : density[i];
+    }
+
+    /** Ground height, interpolated between the cells the plan sampled. */
+    public double heightAt(double x, double z) {
+        double gx = Math.max(0, Math.min(size - 1.001, (x - minX) / CELL - 0.5));
+        double gz = Math.max(0, Math.min(size - 1.001, (z - minZ) / CELL - 0.5));
+        int cx = (int) gx;
+        int cz = (int) gz;
+        double tx = gx - cx;
+        double tz = gz - cz;
+        double north = heights[cx + cz * size] * (1 - tx) + heights[cx + 1 + cz * size] * tx;
+        double south = heights[cx + (cz + 1) * size] * (1 - tx) + heights[cx + 1 + (cz + 1) * size] * tx;
+        return north * (1 - tz) + south * tz;
+    }
+
+    public boolean isWater(double x, double z) {
+        return heightAt(x, z) < seaLevel;
+    }
+
+    public int seaLevel() {
+        return seaLevel;
+    }
+
+    public int minX() {
+        return minX;
+    }
+
+    public int minZ() {
+        return minZ;
+    }
+
+    /** Width of the planned square, in blocks. */
+    public int width() {
+        return size * CELL;
+    }
+
+    boolean contains(double x, double z) {
+        return districtAt((int) Math.floor(x), (int) Math.floor(z)) != District.NONE;
     }
 
     private int index(int x, int z) {
