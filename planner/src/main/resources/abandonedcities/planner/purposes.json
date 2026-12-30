@@ -1,0 +1,11 @@
+[
+  {"id": "port", "name": "Port", "weight": 5, "requires": {"sea": [0.2, 0.75], "near_water": [0.04, 1]}, "names": ["Port {n}", "{n} Harbour", "{n}"]},
+  {"id": "river_crossing", "name": "River crossing", "weight": 3, "requires": {"near_water": [0.04, 0.6], "sea": [0, 0.2]}, "names": ["{n} Bridge", "{n} Ford", "{n}"]},
+  {"id": "mining", "name": "Mining city", "weight": 5, "requires": {"relief": [13, 999]}, "names": ["{n} Pass", "{n} Deep", "{n}"]},
+  {"id": "rail_hub", "name": "Rail hub", "weight": 1.6, "requires": {"relief": [0, 13]}, "names": ["{n} Junction", "{n}"]},
+  {"id": "industrial", "name": "Factory city", "weight": 1.5, "requires": {"relief": [0, 14]}, "names": ["{n}"]},
+  {"id": "capital", "name": "Capital", "weight": 0.7, "names": ["{n}", "{n} City"]},
+  {"id": "university", "name": "University city", "weight": 0.9, "names": ["{n}"]},
+  {"id": "resort", "name": "Resort", "weight": 2.5, "requires": {"sea": [0.2, 0.75], "temperature": [0.5, 1]}, "names": ["{n} Sands", "{n} Bay"]},
+  {"id": "spa", "name": "Mountain resort", "weight": 1.2, "requires": {"relief": [13, 999]}, "names": ["{n} Springs", "{n} Heights"]}
+]

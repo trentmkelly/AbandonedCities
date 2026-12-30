@@ -1,0 +1,10 @@
+[
+  {"id": "flood", "name": "Drowned by floods", "weight": 2.5, "requires": {"near_water": [0.04, 1], "elevation": [-99, 14]}},
+  {"id": "quarantine", "name": "Sealed in quarantine", "weight": 1.5, "favours": {"port": 1.6, "rail_hub": 1.5}},
+  {"id": "fire", "name": "Gutted by fire", "weight": 1.5, "favours": {"timber": 3, "concrete": 0.4}},
+  {"id": "exodus", "name": "Slowly abandoned", "weight": 1.6, "favours": {"peaked_early": 2.5, "mining": 1.8, "boomed": 0.4}},
+  {"id": "siege", "name": "Fell to a siege", "weight": 0.9, "favours": {"capital": 3}},
+  {"id": "sand", "name": "Buried by sand", "weight": 3, "requires": {"temperature": [0.65, 1], "moisture": [0, 0.4]}},
+  {"id": "freeze", "name": "Lost to an endless winter", "weight": 3, "requires": {"temperature": [0, 0.3]}},
+  {"id": "overgrown", "name": "Swallowed by the jungle", "weight": 3, "requires": {"temperature": [0.55, 1], "moisture": [0.62, 1]}}
+]

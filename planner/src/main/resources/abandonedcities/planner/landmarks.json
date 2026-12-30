@@ -1,0 +1,33 @@
+[
+  {"id": "town_hall", "name": "Town hall", "tier": "CIVIC", "chance": 0.85, "size": 40, "siting": "CENTRE", "favours": {"capital": 0}},
+  {"id": "central_station", "name": "Central station", "tier": "CIVIC", "chance": 0.7, "min_radius": 250, "size": 64, "siting": "GATE", "favours": {"rail_hub": 2}},
+  {"id": "hospital", "name": "Hospital", "tier": "CIVIC", "chance": 0.8, "per_radius": 450, "size": 56, "siting": "NEIGHBOURHOOD", "favours": {"always_poor": 0.6}},
+  {"id": "police_station", "name": "Police station", "tier": "CIVIC", "chance": 0.75, "per_radius": 350, "size": 32, "siting": "NEIGHBOURHOOD"},
+  {"id": "fire_station", "name": "Fire station", "tier": "CIVIC", "chance": 0.65, "per_radius": 350, "size": 28, "siting": "NEIGHBOURHOOD"},
+  {"id": "school", "name": "School", "tier": "CIVIC", "chance": 0.8, "per_radius": 220, "size": 44, "siting": "NEIGHBOURHOOD"},
+  {"id": "library", "name": "Library", "tier": "CIVIC", "chance": 0.55, "size": 36, "siting": "CENTRE", "favours": {"university": 1.8, "always_poor": 0.5}},
+  {"id": "market_hall", "name": "Market hall", "tier": "CIVIC", "chance": 0.5, "size": 44, "siting": "CENTRE", "favours": {"river_crossing": 1.6}},
+  {"id": "shopping_mall", "name": "Shopping mall", "tier": "CIVIC", "chance": 0.5, "min_radius": 300, "size": 88, "siting": "EDGE", "favours": {"peaked_early": 0.2, "always_poor": 0.4}},
+  {"id": "power_plant", "name": "Power plant", "tier": "CIVIC", "chance": 0.7, "min_radius": 250, "size": 80, "siting": "INDUSTRIAL"},
+  {"id": "prison", "name": "Prison", "tier": "CIVIC", "chance": 0.3, "min_radius": 250, "size": 72, "siting": "EDGE"},
+
+  {"id": "docks", "name": "Docks and cranes", "tier": "TRADE", "chance": 0.1, "size": 96, "siting": "WATERFRONT", "requires": {"sea": [0.2, 1]}, "favours": {"port": 9.5, "resort": 0}},
+  {"id": "fish_market", "name": "Fish market", "tier": "TRADE", "chance": 0.15, "size": 36, "siting": "WATERFRONT", "requires": {"near_water": [0.04, 1]}, "favours": {"port": 4}},
+  {"id": "mine_headframe", "name": "Mine headframe", "tier": "TRADE", "chance": 0.02, "size": 48, "siting": "HILLTOP", "favours": {"mining": 47}},
+  {"id": "smelter", "name": "Smelter", "tier": "TRADE", "chance": 0.05, "size": 64, "siting": "INDUSTRIAL", "favours": {"mining": 12, "industrial": 8}},
+  {"id": "rail_yard", "name": "Rail yard", "tier": "TRADE", "chance": 0.08, "size": 120, "siting": "INDUSTRIAL", "favours": {"rail_hub": 12, "industrial": 5}},
+  {"id": "factory", "name": "Great factory", "tier": "TRADE", "chance": 0.08, "per_radius": 300, "size": 88, "siting": "INDUSTRIAL", "favours": {"industrial": 11, "port": 3}},
+  {"id": "campus", "name": "University campus", "tier": "TRADE", "chance": 0.08, "size": 120, "siting": "NEIGHBOURHOOD", "favours": {"university": 12, "capital": 5}},
+  {"id": "parliament", "name": "Parliament", "tier": "TRADE", "chance": 0.01, "size": 88, "siting": "CENTRE", "favours": {"capital": 96}},
+  {"id": "grand_hotel", "name": "Grand hotel", "tier": "TRADE", "chance": 0.12, "size": 56, "siting": "WATERFRONT", "requires": {"near_water": [0.04, 1]}, "favours": {"resort": 8}},
+  {"id": "bath_house", "name": "Bath house", "tier": "TRADE", "chance": 0.02, "size": 56, "siting": "HILLTOP", "favours": {"spa": 45}},
+  {"id": "pleasure_pier", "name": "Pleasure pier", "tier": "TRADE", "chance": 0.02, "size": 64, "siting": "WATERFRONT", "requires": {"sea": [0.2, 1]}, "favours": {"resort": 35}},
+
+  {"id": "cathedral", "name": "Cathedral", "tier": "WONDER", "chance": 0.22, "min_radius": 280, "size": 64, "siting": "HILLTOP", "favours": {"peaked_early": 2, "capital": 1.6}},
+  {"id": "stadium", "name": "Stadium", "tier": "WONDER", "chance": 0.18, "min_radius": 380, "size": 120, "siting": "EDGE", "favours": {"boomed": 1.6, "always_poor": 0.3}},
+  {"id": "zoo", "name": "Zoo", "tier": "WONDER", "chance": 0.12, "min_radius": 350, "size": 128, "siting": "EDGE", "favours": {"resort": 1.6}},
+  {"id": "airport", "name": "Airport", "tier": "WONDER", "chance": 0.15, "min_radius": 420, "size": 200, "siting": "EDGE", "requires": {"relief": [0, 14]}, "favours": {"boomed": 1.8, "peaked_early": 0}},
+  {"id": "observatory", "name": "Observatory", "tier": "WONDER", "chance": 0.07, "size": 40, "siting": "HILLTOP", "favours": {"university": 5}},
+  {"id": "opera_house", "name": "Opera house", "tier": "WONDER", "chance": 0.1, "min_radius": 350, "size": 64, "siting": "CENTRE", "favours": {"capital": 3, "always_poor": 0}},
+  {"id": "lighthouse", "name": "Great lighthouse", "tier": "WONDER", "chance": 0.12, "size": 28, "siting": "WATERFRONT", "requires": {"sea": [0.2, 1]}, "favours": {"port": 2}}
+]

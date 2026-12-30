@@ -1,0 +1,12 @@
+[
+  {"id": "canals", "name": "Canals", "weight": 3, "requires": {"near_water": [0.04, 1], "relief": [0, 14]}},
+  {"id": "terraces", "name": "Stacked terraces", "weight": 3.5, "requires": {"relief": [13, 999]}},
+  {"id": "cable_cars", "name": "Cable cars", "weight": 2.5, "requires": {"relief": [13, 999]}},
+  {"id": "skybridges", "name": "Skybridges", "weight": 1, "favours": {"glass_towers": 5, "always_poor": 0.1}},
+  {"id": "one_tall_tower", "name": "One absurdly tall tower", "weight": 0.9, "favours": {"boomed": 3, "always_poor": 0.1}},
+  {"id": "trams", "name": "Trams everywhere", "weight": 1.3, "favours": {"rail_hub": 2, "industrial": 1.5}},
+  {"id": "city_wall", "name": "Surviving city wall", "weight": 1, "favours": {"peaked_early": 3, "rebuilt": 0.2}},
+  {"id": "roof_gardens", "name": "Roof gardens", "weight": 1, "favours": {"courtyards": 3, "steep_gables": 0.1}},
+  {"id": "great_avenue", "name": "One grand avenue", "weight": 1, "favours": {"capital": 4}},
+  {"id": "undercity", "name": "Streets beneath the streets", "weight": 0.8, "favours": {"mining": 2, "freeze": 2, "flood": 0.2}}
+]

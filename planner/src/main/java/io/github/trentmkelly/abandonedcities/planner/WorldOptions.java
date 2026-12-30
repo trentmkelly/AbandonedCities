@@ -1,0 +1,34 @@
+package io.github.trentmkelly.abandonedcities.planner;
+
+/**
+ * World creation options. These must be saved with the world: changing them moves every city.
+ *
+ * @param citySpacing    average distance between major cities, in blocks
+ * @param cityChance     chance that a suitable spot actually got a city
+ * @param minCityRadius  radius of the smallest city, before its fortunes are applied
+ * @param maxCityRadius  radius of the largest city, before its fortunes are applied
+ * @param townSpacing    average distance between towns, in blocks
+ * @param townChance     chance that a suitable spot actually got a town
+ * @param extraHighways  false links cities sparsely, true adds alternative routes
+ */
+public record WorldOptions(int citySpacing, double cityChance, int minCityRadius, int maxCityRadius,
+                           int townSpacing, double townChance, boolean extraHighways) {
+
+    public static final WorldOptions DEFAULT = withSpacing(4000);
+
+    public WorldOptions {
+        if (citySpacing < 512 || townSpacing < 256) {
+            throw new IllegalArgumentException("Spacing is too small");
+        }
+        if (minCityRadius < 64 || maxCityRadius < minCityRadius) {
+            throw new IllegalArgumentException("Bad city radius range");
+        }
+    }
+
+    /** Scales sensibly from very rare cities to a nearly endless one. */
+    public static WorldOptions withSpacing(int citySpacing) {
+        int max = Math.min(720, (int) (citySpacing * 0.42));
+        return new WorldOptions(citySpacing, 0.9, Math.max(64, (int) (max * 0.45)), Math.max(64, max),
+                Math.max(700, Math.min(1500, citySpacing / 2)), 0.55, false);
+    }
+}

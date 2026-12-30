@@ -1,0 +1,69 @@
+// Decides where cities go and what they are like. Must never depend on Minecraft, so that plans can be
+// drawn as images and tested without launching the game.
+plugins {
+    id 'java-library'
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(java_version)
+}
+
+repositories {
+    mavenCentral()
+}
+
+sourceSets {
+    // Map drawing. Kept out of 'main' so it never ships in the mod.
+    preview {
+        compileClasspath += main.output
+        runtimeClasspath += main.output
+    }
+}
+
+dependencies {
+    // Minecraft already ships Gson, so it is not bundled
+    compileOnly("com.google.code.gson:gson:${gson_version}")
+    testImplementation("com.google.code.gson:gson:${gson_version}")
+    previewImplementation("com.google.code.gson:gson:${gson_version}")
+
+    testImplementation(platform("org.junit:junit-bom:${junit_version}"))
+    testImplementation('org.junit.jupiter:junit-jupiter')
+    testRuntimeOnly('org.junit.platform:junit-platform-launcher')
+}
+
+test {
+    useJUnitPlatform()
+    testLogging.showStandardStreams = true
+    // The tests share nothing that can change, so they can overlap
+    systemProperty('junit.jupiter.execution.parallel.enabled', 'true')
+    systemProperty('junit.jupiter.execution.parallel.mode.default', 'concurrent')
+    systemProperty('junit.jupiter.execution.parallel.config.strategy', 'fixed')
+    systemProperty('junit.jupiter.execution.parallel.config.fixed.parallelism', '4')
+}
+
+tasks.register('renderMaps', JavaExec) {
+    group = 'planner'
+    description = 'Draws region and city maps. Options: -Pseed=N -Pspan=BLOCKS -Pspacing=BLOCKS -Pcities=N'
+    classpath = sourceSets.preview.runtimeClasspath
+    mainClass = 'io.github.trentmkelly.abandonedcities.preview.RenderMaps'
+    systemProperty('java.awt.headless', 'true')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    args(rootProject.file('maps').absolutePath, findProperty('seed') ?: '1', findProperty('span') ?: '16000',
+            findProperty('spacing') ?: '4000', findProperty('cities') ?: '4')
+}
+
+configurations {
+    commonJava {
+        canBeResolved = false
+        canBeConsumed = true
+    }
+    commonResources {
+        canBeResolved = false
+        canBeConsumed = true
+    }
+}
+
+artifacts {
+    commonJava sourceSets.main.java.sourceDirectories.singleFile
+    commonResources sourceSets.main.resources.sourceDirectories.singleFile
+}

@@ -1,0 +1,9 @@
+[
+  {"id": "steep_gables", "name": "Steep gabled roofs", "weight": 3, "requires": {"temperature": [0, 0.45]}},
+  {"id": "courtyards", "name": "Flat roofs and courtyards", "weight": 3, "requires": {"temperature": [0.58, 1], "moisture": [0, 0.6]}},
+  {"id": "arcades", "name": "Arcaded streets", "weight": 2, "requires": {"temperature": [0.4, 1]}, "favours": {"resort": 2, "white_plaster": 2}},
+  {"id": "stilts", "name": "Raised houses on stilts", "weight": 2, "requires": {"temperature": [0.5, 1], "moisture": [0.6, 1]}},
+  {"id": "terraced_rows", "name": "Terraced rows", "weight": 2, "requires": {"temperature": [0.2, 0.65]}, "favours": {"red_brick": 2.5, "industrial": 2}},
+  {"id": "grand_facades", "name": "Grand stone facades", "weight": 1, "favours": {"capital": 5, "pale_limestone": 2, "timber": 0.1, "mud_brick": 0.2}},
+  {"id": "glass_towers", "name": "Glass towers", "weight": 0.9, "favours": {"concrete": 4, "timber": 0.1}}
+]

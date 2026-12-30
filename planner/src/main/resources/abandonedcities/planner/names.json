@@ -1,0 +1,5 @@
+{
+  "starts": ["Har", "Cin", "Ash", "Bel", "Vel", "Mar", "Tor", "Cal", "Dun", "Eld", "Fen", "Gal", "Hol", "Kes", "Lor", "Mer", "Nor", "Ost", "Pel", "Rav", "Sel", "Tam", "Ul", "Var", "Wex", "Yar", "Bram", "Crow", "Stan", "Thorn", "Aven", "Corr", "Drey", "Quar", "Sorrel", "Winter"],
+  "ends": ["row", "der", "ford", "mont", "wick", "holm", "mere", "bury", "gate", "ton", "mouth", "stead", "by", "ley", "garde", "haven", "croft", "march", "dale", "low", "ris", "ova", "essa", "enne", "or"],
+  "town_patterns": ["{n}", "{n}", "{n}", "Little {n}", "{n} Cross", "{n} End"]
+}

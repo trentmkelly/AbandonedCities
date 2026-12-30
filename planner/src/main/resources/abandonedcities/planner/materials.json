@@ -1,0 +1,12 @@
+[
+  {"id": "sandstone", "name": "Sandstone", "weight": 4, "requires": {"temperature": [0.6, 1], "moisture": [0, 0.55]}, "colour": "#d8bd83"},
+  {"id": "red_sandstone", "name": "Red sandstone", "weight": 2, "requires": {"temperature": [0.62, 1], "moisture": [0, 0.45]}, "colour": "#b8683a"},
+  {"id": "white_plaster", "name": "White plaster", "weight": 2.5, "requires": {"temperature": [0.52, 1], "sea": [0.15, 1]}, "colour": "#e8e2d4"},
+  {"id": "mud_brick", "name": "Mud brick", "weight": 2, "requires": {"temperature": [0.55, 1], "moisture": [0.45, 1]}, "colour": "#94705a"},
+  {"id": "red_brick", "name": "Red brick", "weight": 2, "requires": {"temperature": [0.25, 0.7]}, "favours": {"industrial": 3, "port": 1.5}, "colour": "#a5533f"},
+  {"id": "pale_limestone", "name": "Pale limestone", "weight": 1.6, "requires": {"temperature": [0.3, 0.75]}, "favours": {"capital": 3, "university": 2}, "colour": "#cfc6ae"},
+  {"id": "dark_stone", "name": "Dark stone", "weight": 1.8, "requires": {"temperature": [0, 0.65]}, "favours": {"mining": 3}, "colour": "#5d6068"},
+  {"id": "timber", "name": "Timber", "weight": 1.8, "requires": {"temperature": [0, 0.6], "moisture": [0.4, 1]}, "favours": {"spa": 3, "capital": 0.3}, "colour": "#7d5a3a"},
+  {"id": "grey_granite", "name": "Grey granite", "weight": 2, "requires": {"temperature": [0, 0.4]}, "colour": "#8d9399"},
+  {"id": "concrete", "name": "Concrete", "weight": 0.8, "favours": {"industrial": 2}, "colour": "#a7a59d"}
+]
