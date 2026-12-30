@@ -1,0 +1,43 @@
+{
+  "landmarks": [
+    "airport",
+    "bath_house",
+    "campus",
+    "cathedral",
+    "central_station",
+    "docks",
+    "factory",
+    "fire_station",
+    "fish_market",
+    "grand_hotel",
+    "hospital",
+    "library",
+    "lighthouse",
+    "market_hall",
+    "mine_headframe",
+    "observatory",
+    "opera_house",
+    "parliament",
+    "pleasure_pier",
+    "police_station",
+    "power_plant",
+    "prison",
+    "rail_yard",
+    "school",
+    "shopping_mall",
+    "smelter",
+    "stadium",
+    "town_hall",
+    "zoo"
+  ],
+  "monuments": [
+    "armillary_sphere",
+    "endgame",
+    "hourglass",
+    "lamp_keeper",
+    "reaching_hand",
+    "rearing_rider",
+    "ship_column",
+    "whales_tail"
+  ]
+}

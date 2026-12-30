@@ -14,6 +14,7 @@ public final class WorldBuilder {
 
     private static final Map<String, Palette> PALETTES = Palette.all();
     private static final Map<String, List<String>> WORN = Palette.worn();
+    private static final Map<String, List<Design>> DESIGNS = Design.all();
 
     /** Cities and highways hold a lot of data, so they are remembered by where they are. */
     private record Place(int cellX, int cellZ) {
@@ -60,6 +61,6 @@ public final class WorldBuilder {
 
     private Site site(City city) {
         return sites.get(Place.of(city), () -> new Site(seed, planner.layout(city),
-                PALETTES.get(city.identity().material().id()), WORN));
+                PALETTES.get(city.identity().material().id()), WORN, DESIGNS));
     }
 }

@@ -21,7 +21,8 @@ final class StreetPlanner {
     private static final double STEP = 6;
     private static final int BUCKET = 32;
     private static final int LONGEST_CITY_BRIDGE = 170;
-    private static final int PLAZA_RADIUS = 17;
+    /** From the middle of the main square to the middle of the street around it. */
+    static final int PLAZA_RADIUS = 17;
 
     private record Mark(double x, double z, double dirX, double dirZ, int street) {
     }
@@ -117,7 +118,7 @@ final class StreetPlanner {
                 double dirZ = Math.signum(corners[side + 1][1] - corners[side][1]);
                 for (double t = 0; t <= r * 2; t += Math.min(STEP, r)) {
                     Vec vec = new Vec(landmark.x() + corners[side][0] + dirX * t, landmark.z() + corners[side][1] + dirZ * t);
-                    clear &= plan.contains(vec.x(), vec.z()) && !inPlot(vec.x(), vec.z())
+                    clear &= plan.contains(vec.x(), vec.z()) && !inPlot(vec.x(), vec.z(), Kind.STREET)
                             && !crowded(vec.x(), vec.z(), dirX, dirZ, 16);
                     line.add(vec);
                 }
@@ -149,7 +150,7 @@ final class StreetPlanner {
         List<Vec> spots = new ArrayList<>();
         for (int x = plan.minX() + 12; x < plan.minX() + plan.width(); x += 24) {
             for (int z = plan.minZ() + 12; z < plan.minZ() + plan.width(); z += 24) {
-                if (plan.contains(x, z) && !inPlot(x, z)) {
+                if (plan.contains(x, z) && !inPlot(x, z, Kind.STREET)) {
                     spots.add(new Vec(x, z));
                 }
             }
@@ -244,7 +245,7 @@ final class StreetPlanner {
         for (int i = 1; i < steps; i++) {
             double px = x + (toX - x) * i / steps;
             double pz = z + (toZ - z) * i / steps;
-            if (plan.isWater(px, pz) || inPlot(px, pz)) {
+            if (plan.isWater(px, pz) || inPlot(px, pz, Kind.STREET)) {
                 return false;
             }
         }
@@ -312,7 +313,7 @@ final class StreetPlanner {
             double dirZ = Math.sin(heading);
             double nx = x + dirX * STEP;
             double nz = z + dirZ * STEP;
-            if (inPlot(nx, nz)) {
+            if (inPlot(nx, nz, kind)) {
                 break;
             }
             if (!plan.contains(nx, nz)) {
@@ -330,7 +331,7 @@ final class StreetPlanner {
             double spacing = spacing(kind, nx, nz);
             if (crowded(nx, nz, dirX, dirZ, spacing * 0.62)) {
                 Vec meet = join(nx, nz, dirX, dirZ, spacing * 0.95);
-                if (meet != null && line.size() > 2) {
+                if (meet != null && line.size() > 2 && !inPlot((nx + meet.x()) / 2, (nz + meet.z()) / 2, kind)) {
                     line.add(meet);
                 }
                 break;
@@ -350,7 +351,7 @@ final class StreetPlanner {
             double nz = z + dirZ * t;
             water |= plan.isWater(nx, nz);
             if (plan.contains(nx, nz)) {
-                return water && !inPlot(nx, nz) ? t : 0;
+                return water && !inPlot(nx, nz, Kind.AVENUE) ? t : 0;
             }
         }
         return 0;
@@ -427,9 +428,10 @@ final class StreetPlanner {
         return street;
     }
 
-    private boolean inPlot(double x, double z) {
+    /** True if a street through here would take something off the plot of a specialty building. */
+    private boolean inPlot(double x, double z, Kind kind) {
         for (Landmark landmark : plan.landmarks()) {
-            double r = landmark.type().size() / 2.0 + 4;
+            double r = (landmark.type().size() + kind.width) / 2.0 + kind.pavement + 1;
             if (Math.abs(x - landmark.x()) < r && Math.abs(z - landmark.z()) < r) {
                 return true;
             }

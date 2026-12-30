@@ -167,7 +167,7 @@ final class StreetProps {
                     int pz = prop.z + dz;
                     double far = Math.sqrt(dx * dx + dz * dz + dy * dy * 1.6);
                     boolean trunk = dx == 0 && dz == 0 && dy < 0;
-                    if (!trunk && far < 2.6 && site.decay.roll(px, dy, pz) < (alive ? 0.85 : 0.12) && site.building(site.layout.lots().lotAt(px, pz)) == null) {
+                    if (!trunk && far < 2.6 && site.decay.roll(px, dy, pz) < (alive ? 0.85 : 0.12) && site.structure(site.layout.lots().lotAt(px, pz)) == null) {
                         canvas.set(px, y + height + dy, pz, wood + "_leaves[persistent=true]");
                     }
                 }

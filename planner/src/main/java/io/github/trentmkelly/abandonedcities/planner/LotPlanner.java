@@ -19,6 +19,8 @@ import java.util.List;
 final class LotPlanner {
 
     private static final int CELL = LotMap.CELL;
+    /** Width of the strip around the plot of a specialty building that belongs to it, if nothing else is there. */
+    private static final int VERGE = 4;
     private static final int MAX_LOTS = Short.MAX_VALUE - 1;
 
     private final CityPlan plan;
@@ -43,6 +45,7 @@ final class LotPlanner {
     LotMap plan() {
         reserveHighways();
         paintStreets();
+        reservePlaza();
         reserveLandmarks();
         boolean[] seen = new boolean[cells.length];
         for (int i = 0; i < cells.length; i++) {
@@ -107,23 +110,47 @@ final class LotPlanner {
         }
     }
 
+    /** The round space in the very middle, which the first street runs around, stays open. */
+    private void reservePlaza() {
+        List<Integer> plaza = new ArrayList<>();
+        int middleX = (plan.city().x() - plan.minX()) / CELL;
+        int middleZ = (plan.city().z() - plan.minZ()) / CELL;
+        int reach = StreetPlanner.PLAZA_RADIUS / CELL;
+        for (int cz = middleZ - reach; cz <= middleZ + reach; cz++) {
+            for (int cx = middleX - reach; cx <= middleX + reach; cx++) {
+                if (cells[cx + cz * size] == LotMap.NOTHING && Math.hypot(cx - middleX, cz - middleZ) <= reach) {
+                    plaza.add(cx + cz * size);
+                }
+            }
+        }
+        if (!plaza.isEmpty()) {
+            claim(toArray(plaza), Use.PLAZA, plan.districtAt(plan.city().x(), plan.city().z()), 0, -1);
+        }
+    }
+
+    /** Claims each plot, with whatever is left between it and the pavement so that nobody else fences it off. */
     private void reserveLandmarks() {
         List<Landmark> landmarks = plan.landmarks();
         for (int n = 0; n < landmarks.size(); n++) {
             Landmark landmark = landmarks.get(n);
             int half = landmark.type().size() / 2;
+            List<Integer> lot = new ArrayList<>();
             List<Integer> plot = new ArrayList<>();
-            for (int z = landmark.z() - half; z < landmark.z() + half; z += CELL) {
-                for (int x = landmark.x() - half; x < landmark.x() + half; x += CELL) {
+            for (int z = landmark.z() - half - VERGE; z < landmark.z() + half + VERGE; z += CELL) {
+                for (int x = landmark.x() - half - VERGE; x < landmark.x() + half + VERGE; x += CELL) {
                     int cx = (x - plan.minX()) / CELL;
                     int cz = (z - plan.minZ()) / CELL;
                     if (cx >= 0 && cz >= 0 && cx < size && cz < size && cells[cx + cz * size] == LotMap.NOTHING) {
-                        plot.add(cx + cz * size);
+                        lot.add(cx + cz * size);
+                        if (x >= landmark.x() - half && x < landmark.x() + half && z >= landmark.z() - half && z < landmark.z() + half) {
+                            plot.add(cx + cz * size);
+                        }
                     }
                 }
             }
             if (!plot.isEmpty()) {
-                claim(toArray(plot), Use.LANDMARK, plan.districtAt(landmark.x(), landmark.z()), 3, n);
+                claim(toArray(lot), Use.LANDMARK, plan.districtAt(landmark.x(), landmark.z()), 3, n);
+                plot.forEach(i -> built[i] = true);
             }
         }
     }
@@ -248,7 +275,7 @@ final class LotPlanner {
             cells[i] = id;
             total += plan.heightAt(x(i), z(i));
         }
-        if (storeys > 0) {
+        if (storeys > 0 && use != Use.LANDMARK) {
             build(lot, use, box, id);
         }
         lots.add(new Lot(use, district, plan.minX() + box[0] * CELL, plan.minZ() + box[1] * CELL,
@@ -260,7 +287,7 @@ final class LotPlanner {
     private void build(int[] lot, Use use, int[] box, short id) {
         int gap = switch (use) {
             case HOUSE -> 2;
-            case WAREHOUSE, LANDMARK -> 1;
+            case WAREHOUSE -> 1;
             default -> 0;
         };
         List<Integer> inner = new ArrayList<>();

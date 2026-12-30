@@ -3,8 +3,15 @@
 A Minecraft mod about ruined cities that were built for a reason, fit the land around them, and ended in a way you can
 still read from what is left. For Minecraft 26.4.1 on Fabric and NeoForge.
 
-**Status:** early, but cities generate: streets, buildings with rooms and stairs, subways, and highways between cities.
-Specialty buildings are planned but still look like large ordinary ones, and towns are not built yet.
+**Status:** early, but cities generate: streets, buildings with rooms and stairs, 29 kinds of specialty buildings,
+monuments, subways, and highways between cities. Towns are not built yet.
+
+## City maps
+
+Chests in a city may hold a **city map**, most often in libraries and shops. Unfold it to see the streets, the landmarks
+and yourself. Use it to turn it over: the whole city, a close-up that follows you, and the subway if there is one. While
+you hold it, it names the closest landmarks or stations and points the way. It works in item frames, and the cartography
+table copies it.
 
 `/abandonedcities` (for operators) lists the nearest cities. New worlds take the distance between cities from
 `config/abandonedcities.json`; each world then keeps its own copy, since changing it would move every city.
@@ -23,11 +30,13 @@ Specialty buildings are planned but still look like large ordinary ones, and tow
   on any thread, and must always get the same result.
 - Decide first, build later. A city's identity is chosen before its layout, and its layout before any block.
 - Content is data. Traits and specialty buildings live in `planner/src/main/resources/abandonedcities/planner`.
+- `CityMap` draws the maps players find. It uses the same plan as the builder, so a map is right even where nobody has been.
 - No specialty building is guaranteed. Each has a chance, a place it wants to be, and traits that make it more or less
   likely. The tests check that every type can appear and that none always does.
 
 ## Builder rules
 
+- Specialty buildings and monuments are drawn by scripts in `designs`, in materials that each city swaps for its own. See `designs/README.md`.
 - A building is a function from position to block. Chunks can ask for any part of it, in any order.
 - Cities are built right after a chunk's terrain and before its heightmaps, so vanilla lights them and grows plants on
   them like any other land.
@@ -43,6 +52,7 @@ Specialty buildings are planned but still look like large ordinary ones, and tow
 ```
 ./gradlew :planner:test
 ./gradlew :planner:renderMaps -Pseed=1        # writes to maps/
+./gradlew :planner:renderCityMaps -Pseed=1    # the maps players find, also in maps/
 ./gradlew :planner:renderScene -Pcity=? -Pclient=path/to/minecraft-client.jar
 ./gradlew :fabric:build :neoforge:build
 CI=true ./gradlew :fabric:runClient           # play it; CI=true is explained below

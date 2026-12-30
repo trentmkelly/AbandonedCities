@@ -1,14 +1,18 @@
 package io.github.trentmkelly.abandonedcities.builder;
 
 import io.github.trentmkelly.abandonedcities.planner.CityLayout;
+import io.github.trentmkelly.abandonedcities.planner.CityPlan;
 import io.github.trentmkelly.abandonedcities.planner.Identity;
 import io.github.trentmkelly.abandonedcities.planner.Lot;
 import io.github.trentmkelly.abandonedcities.planner.Rand;
 import io.github.trentmkelly.abandonedcities.planner.Street;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 
 /** One city, ready to be built: its layout plus everything worked out once and shared by all of its chunks. */
@@ -24,10 +28,15 @@ final class Site {
     final StreetProps props;
     final SubwayBuilder subway;
 
+    private final Map<String, List<Design>> designs;
+    /** In the order in which this city's parks use them, so that none appears twice before all have. */
+    private final List<Design> monuments;
+    private final AtomicReferenceArray<Optional<Designed>> centrepieces;
     private final Map<Lot, Integer> numbers = new IdentityHashMap<>();
-    private final AtomicReferenceArray<Building> buildings;
+    private final AtomicReferenceArray<Structure> buildings;
 
-    Site(long worldSeed, CityLayout layout, Palette palette, Map<String, List<String>> worn) {
+    Site(long worldSeed, CityLayout layout, Palette palette, Map<String, List<String>> worn, Map<String, List<Design>> designs) {
+        this.designs = designs;
         this.layout = layout;
         this.identity = layout.plan().city().identity();
         this.palette = palette;
@@ -49,23 +58,111 @@ final class Site {
             numbers.put(lots.get(i), i);
         }
         this.buildings = new AtomicReferenceArray<>(lots.size());
+        this.centrepieces = new AtomicReferenceArray<>(lots.size());
+        this.monuments = new ArrayList<>(designs.getOrDefault("park", List.of()));
+        Rand rand = Rand.at(seed, "monuments", 0, 0);
+        for (int i = monuments.size(); i > 1; i--) {
+            Collections.swap(monuments, i - 1, rand.nextInt(i));
+        }
         this.props = new StreetProps(this);
         this.subway = new SubwayBuilder(this);
     }
 
     /** The building on this lot, or null if nothing stood there. */
-    Building building(Lot lot) {
+    Structure structure(Lot lot) {
         if (lot == null || lot.storeys() <= 0) {
             return null;
         }
         int i = numbers.get(lot);
-        Building building = buildings.get(i);
+        Structure building = buildings.get(i);
         if (building == null) {
             // Two threads may both build it. They get the same result, so it does not matter which is kept.
-            building = new Building(seed, layout.lots(), lot, ground, palette, decay, identity);
+            building = make(lot);
             buildings.set(i, building);
         }
         return building;
+    }
+
+    /** The same, or null for buildings that were designed by hand. */
+    Building building(Lot lot) {
+        return structure(lot) instanceof Building building ? building : null;
+    }
+
+    private Structure make(Lot lot) {
+        if (lot.landmark() >= 0) {
+            CityPlan.Landmark landmark = layout.plan().landmarks().get(lot.landmark());
+            List<Design> choices = designs.getOrDefault(landmark.type().id(), List.of());
+            int minX = landmark.x() - landmark.type().size() / 2;
+            int minZ = landmark.z() - landmark.type().size() / 2;
+            if (!choices.isEmpty() && isWhole(lot, minX, minZ, landmark.type().size())) {
+                Rand rand = Rand.at(seed, "landmark design", lot.minX(), lot.minZ());
+                Design design = choices.get(rand.nextInt(choices.size()));
+                Skin skin = new Skin(palette, Skin.walls(palette, rand.nextInt(1 << 20)));
+                return Designed.facingStreet(seed, design, skin, decay, minX, minZ, layout.lots(), ground);
+            }
+        }
+        return new Building(seed, layout.lots(), lot, ground, palette, decay, identity);
+    }
+
+    /** What stands in the middle of a park or square, or null if that is only a fountain. */
+    Designed monument(Lot lot) {
+        int i = numbers.get(lot);
+        Optional<Designed> monument = centrepieces.get(i);
+        if (monument == null) {
+            monument = Optional.ofNullable(raise(lot, i));
+            centrepieces.set(i, monument);
+        }
+        return monument.orElse(null);
+    }
+
+    private Designed raise(Lot lot, int number) {
+        Rand rand = Rand.at(seed, "monument", lot.minX(), lot.minZ());
+        boolean plaza = lot.use() == Lot.Use.PLAZA;
+        List<Design> grand = designs.getOrDefault("plaza", List.of());
+        if (plaza ? grand.isEmpty() : monuments.isEmpty() || rand.chance(0.25)) {
+            return null;
+        }
+        int before = (int) layout.lots().lots().subList(0, number).stream().filter(other -> other.use() == Lot.Use.PARK).count();
+        int middleX = plaza ? layout.plan().city().x() : (lot.minX() + lot.maxX()) / 2;
+        int middleZ = plaza ? layout.plan().city().z() : (lot.minZ() + lot.maxZ()) / 2;
+        List<Design> choices = plaza ? grand : monuments;
+        int first = plaza ? rand.nextInt(grand.size()) : before;
+        for (int n = 0; n < choices.size(); n++) {
+            Design design = choices.get((first + n) % choices.size());
+            int minX = middleX - design.size / 2;
+            int minZ = middleZ - design.size / 2;
+            Skin skin = new Skin(palette, Skin.walls(palette, rand.nextInt(1 << 20)));
+            Designed monument = new Designed(seed, design, skin, decay, minX, minZ,
+                    (int) Math.round(ground.level(middleX + 0.5, middleZ + 0.5)), rand.nextInt(4), 0);
+            // One block to walk around it. The round square may cut the corners off the paving, but nothing else.
+            if (plaza ? standsOn(lot, monument, minX, minZ) : isWhole(lot, minX - 1, minZ - 1, design.size + 2)) {
+                return monument;
+            }
+        }
+        return null;
+    }
+
+    private boolean standsOn(Lot lot, Designed monument, int minX, int minZ) {
+        for (int x = minX; x < minX + monument.design.size; x++) {
+            for (int z = minZ; z < minZ + monument.design.size; z++) {
+                if (layout.lots().lotAt(x, z) != lot && !monument.isOpen(x, z)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** False if a street took a corner off the plot, which leaves too little space for a design. */
+    private boolean isWhole(Lot lot, int minX, int minZ, int size) {
+        for (int x = minX; x < minX + size; x++) {
+            for (int z = minZ; z < minZ + size; z++) {
+                if (layout.lots().lotAt(x, z) != lot) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /**

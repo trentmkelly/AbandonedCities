@@ -1,0 +1,115 @@
+package io.github.trentmkelly.abandonedcities.builder;
+
+import io.github.trentmkelly.abandonedcities.planner.Catalog;
+import io.github.trentmkelly.abandonedcities.planner.Trait;
+import io.github.trentmkelly.abandonedcities.preview.Blocks;
+import io.github.trentmkelly.abandonedcities.preview.Tracer;
+
+import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.zip.ZipFile;
+
+/** Takes pictures of one design on an empty street, new or ruined. */
+public final class RenderDesign {
+
+    private static final int BOTTOM = -8;
+    private static final int TOP = 130;
+
+    private final Design design;
+    private final Skin skin;
+    /** Null shows the building as it was drawn. */
+    private final Designed ruin;
+    private final Blocks blocks;
+
+    private RenderDesign(Design design, Skin skin, Designed ruin, Blocks blocks) {
+        this.design = design;
+        this.skin = skin;
+        this.ruin = ruin;
+        this.blocks = blocks;
+    }
+
+    /**
+     * Arguments: client jar, design file, image to write, material of the city, number of the wall blocks to use, id of
+     * the city's ending or {@code new}, columns, width and height of each picture, then the pictures as
+     * {@code title:x,y,z,yaw,pitch,cut}. Positions are those of the drawing; layers from {@code cut} upwards are left out.
+     */
+    public static void main(String[] args) throws IOException {
+        Path file = Path.of(args[1]);
+        Design design;
+        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            design = Design.read(file.getFileName().toString().replace(".json", ""), reader);
+        }
+        Palette palette = Palette.all().get(args[3]);
+        Skin skin = new Skin(palette, Skin.walls(palette, Integer.parseInt(args[4])));
+        Designed ruin = null;
+        if (!args[5].equals("new")) {
+            Trait ending = Catalog.builtIn().endings().stream().filter(each -> each.id().equals(args[5])).findFirst().orElseThrow();
+            ruin = new Designed(3, design, skin, new Decay(3, ending, Palette.worn()), 0, 0, 1, 0, 0);
+        }
+        int columns = Integer.parseInt(args[6]);
+        int width = Integer.parseInt(args[7]);
+        int height = Integer.parseInt(args[8]);
+        String[] shots = Arrays.copyOfRange(args, 9, args.length);
+        BufferedImage sheet = new BufferedImage(width * columns, height * Math.ceilDiv(shots.length, columns), BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = sheet.createGraphics();
+        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
+        try (ZipFile client = new ZipFile(args[0])) {
+            RenderDesign render = new RenderDesign(design, skin, ruin, new Blocks(client));
+            for (int i = 0; i < shots.length; i++) {
+                String title = shots[i].substring(0, shots[i].indexOf(':'));
+                double[] v = Arrays.stream(shots[i].substring(title.length() + 1).split(",")).mapToDouble(Double::parseDouble).toArray();
+                int x = i % columns * width;
+                int y = i / columns * height;
+                g.drawImage(render.photograph(width, height, v), x, y, null);
+                g.setColor(new Color(0, 0, 0, 150));
+                g.fillRect(x, y, g.getFontMetrics().stringWidth(title) + 14, 22);
+                g.setColor(Color.WHITE);
+                g.drawString(title, x + 7, y + 16);
+            }
+        }
+        ImageIO.write(sheet, "png", new File(args[2]));
+    }
+
+    private BufferedImage photograph(int width, int height, double[] v) {
+        int cut = v.length > 5 ? (int) v[5] : TOP;
+        ConcurrentHashMap<Long, Tracer.Chunk> chunks = new ConcurrentHashMap<>();
+        Tracer tracer = new Tracer(blocks, BOTTOM, TOP, (cx, cz) -> chunks.computeIfAbsent((long) cx << 32 ^ cz & 0xffffffffL, key -> chunk(cx, cz, cut)));
+        return tracer.photograph(width, height, v[0], v[1], v[2], v[3], v[4]);
+    }
+
+    private Tracer.Chunk chunk(int cx, int cz, int cut) {
+        short[] cells = new short[256 * (TOP - BOTTOM)];
+        for (int i = 0; i < cells.length; i++) {
+            int x = cx * 16 + i % 16;
+            int z = cz * 16 + i / 16 % 16;
+            int y = i / 256 + BOTTOM;
+            cells[i] = y >= cut ? 0 : blocks.id(blockAt(x, y, z));
+        }
+        return (x, y, z) -> y < BOTTOM || y >= TOP ? 0 : cells[(x & 15) + (z & 15) * 16 + (y - BOTTOM) * 256];
+    }
+
+    private String blockAt(int x, int y, int z) {
+        boolean plot = x >= 0 && z >= 0 && x < design.size && z < design.size;
+        String drawn = !plot ? null : ruin != null ? ruin.blockAt(x, y, z) : design.at(x, y, z, 0);
+        if (drawn != null) {
+            String block = ruin != null ? drawn : skin.block(drawn);
+            return block.startsWith(Building.LOOT) ? "chest" : block;
+        }
+        if (y > 0) {
+            return "air";
+        }
+        int street = z - design.size;
+        return y < 0 ? "dirt" : street >= 0 && street < 3 ? skin.block("paving") : street >= 3 && street < 10 ? skin.block("road") : "grass_block";
+    }
+}

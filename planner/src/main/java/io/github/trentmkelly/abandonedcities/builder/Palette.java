@@ -21,10 +21,11 @@ import java.util.Objects;
  * @param walls   pairs of a main and a trim block for ordinary buildings
  * @param towers  the same for tall ones
  * @param wood    wood type of doors, fences and furniture
+ * @param carved  a stone that also comes as stairs, slabs and walls, for the details of grand buildings
  */
 record Palette(List<List<String>> walls, List<List<String>> towers, String foundation, String roof, String roofStairs,
                String roofSlab, String flatRoof, String floor, String wood, List<String> paving, String pavingSlab,
-               String cobbles, String cobblesSlab) {
+               String cobbles, String cobblesSlab, String carved, String carvedStairs, String carvedSlab, String carvedWall) {
 
     private static final Gson GSON = new GsonBuilder()
             .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES).create();

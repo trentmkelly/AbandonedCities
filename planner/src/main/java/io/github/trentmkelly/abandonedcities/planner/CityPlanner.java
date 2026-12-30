@@ -13,6 +13,8 @@ import java.util.PriorityQueue;
 final class CityPlanner {
 
     private static final int CELL = CityPlan.CELL;
+    /** How far a highway and its pavements reach to each side of its middle, and a little more. */
+    private static final int ROADSIDE = 11;
     private static final int MAX_WONDERS = 2;
     /** Cheapest ground to spread over. A city can never reach further than its radius divided by this. */
     private static final double MIN_PRICE = 100.0 / CityPlan.REACH_PERCENT;
@@ -78,11 +80,7 @@ final class CityPlanner {
                     Road.Point a = points.get(i - 1);
                     Road.Point b = points.get(i);
                     for (int t = 0; t < 4; t++) {
-                        int cx = Math.floorDiv(a.x() + (b.x() - a.x()) * t / 4 - minX, CELL);
-                        int cz = Math.floorDiv(a.z() + (b.z() - a.z()) * t / 4 - minZ, CELL);
-                        if (cx >= 0 && cz >= 0 && cx < size && cz < size) {
-                            paved[cx + cz * size] = true;
-                        }
+                        pave(a.x() + (b.x() - a.x()) * t / 4, a.z() + (b.z() - a.z()) * t / 4);
                     }
                 }
                 for (Road.Point point : outward) {
@@ -218,6 +216,19 @@ final class CityPlanner {
             return best;
         }
 
+        /** Marks every cell that a highway through this point takes something of. */
+        private void pave(int x, int z) {
+            for (int dx = -ROADSIDE; dx <= ROADSIDE; dx += ROADSIDE) {
+                for (int dz = -ROADSIDE; dz <= ROADSIDE; dz += ROADSIDE) {
+                    int cx = Math.floorDiv(x + dx - minX, CELL);
+                    int cz = Math.floorDiv(z + dz - minZ, CELL);
+                    if (cx >= 0 && cz >= 0 && cx < size && cz < size) {
+                        paved[cx + cz * size] = true;
+                    }
+                }
+            }
+        }
+
         void placeLandmarks() {
             List<String> traits = city.identity().ids();
             int wonders = 0;
@@ -263,9 +274,13 @@ final class CityPlanner {
                     continue;
                 }
                 score *= 0.75 + taste * 0.5;
-                if (score > bestScore && isFree(type, i)) {
-                    bestScore = score;
-                    best = i;
+                if (score > bestScore) {
+                    // Slopes cost points, because one end of the building will have to be dug in or propped up
+                    score *= 1 - 0.4 * steepness(type, i);
+                    if (score > bestScore) {
+                        bestScore = score;
+                        best = i;
+                    }
                 }
             }
             return best < 0 ? null : new Landmark(type, x(best), z(best));
@@ -293,13 +308,17 @@ final class CityPlanner {
             };
         }
 
-        /** Dry, level enough, inside the city and clear of other landmarks. */
-        private boolean isFree(LandmarkType type, int i) {
+        /** From 0 for level land to 1 for the steepest that will do. Infinite where the building cannot stand at all. */
+        private double steepness(LandmarkType type, int i) {
             double half = type.size() / 2.0;
+            double fromPlaza = Math.hypot(Math.max(0, Math.abs(x(i) - city.x()) - half), Math.max(0, Math.abs(z(i) - city.z()) - half));
+            if (fromPlaza < StreetPlanner.PLAZA_RADIUS + Street.Kind.STREET.width / 2.0 + Street.Kind.STREET.pavement + 2) {
+                return Double.POSITIVE_INFINITY;
+            }
             for (Landmark other : landmarks) {
                 double gap = (other.type().size() + type.size()) / 2.0 + (other.type() == type ? 220 : 24);
                 if (Math.max(Math.abs(other.x() - x(i)), Math.abs(other.z() - z(i))) < gap) {
-                    return false;
+                    return Double.POSITIVE_INFINITY;
                 }
             }
             double low = Double.POSITIVE_INFINITY;
@@ -313,13 +332,14 @@ final class CityPlanner {
                     if (cx < 0 || cz < 0 || cx >= size || cz >= size || water(cx + cz * size)
                             || paved[cx + cz * size]
                             || effort[cx + cz * size] > 1.1) {
-                        return false;
+                        return Double.POSITIVE_INFINITY;
                     }
                     low = Math.min(low, heights[cx + cz * size]);
                     high = Math.max(high, heights[cx + cz * size]);
                 }
             }
-            return high - low < 6 + type.size() * 0.14;
+            double steepness = (high - low) / (6 + type.size() * 0.14);
+            return steepness < 1 ? steepness : Double.POSITIVE_INFINITY;
         }
 
         private boolean waterNearby(int i, int plot) {

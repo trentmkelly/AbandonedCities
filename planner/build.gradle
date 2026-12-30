@@ -54,6 +54,17 @@ tasks.register('renderMaps', JavaExec) {
             findProperty('spacing') ?: '4000', findProperty('cities') ?: '4')
 }
 
+tasks.register('renderCityMaps', JavaExec) {
+    group = 'planner'
+    description = 'Draws the maps players find, for cities from large to small. Options: -Pseed=N -Pcities=N'
+    classpath = sourceSets.preview.runtimeClasspath
+    mainClass = 'io.github.trentmkelly.abandonedcities.preview.RenderCityMaps'
+    systemProperty('java.awt.headless', 'true')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    args(rootProject.file('maps/city-maps.png').absolutePath, findProperty('seed') ?: '1',
+            rootProject.file('common/src/main/resources/assets/abandonedcities/textures/map/decorations').absolutePath, findProperty('cities') ?: '4')
+}
+
 tasks.register('renderScene', JavaExec) {
     group = 'planner'
     description = 'Takes pictures of a generated city. Options: -Pclient=JAR -Pseed=N -Pcity=NAME -Pcameras="name:x,height,z,yaw,pitch ..."'

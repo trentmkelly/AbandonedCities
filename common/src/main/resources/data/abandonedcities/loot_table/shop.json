@@ -165,6 +165,20 @@
           "weight": 2
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:empty",
+          "weight": 85
+        },
+        {
+          "type": "minecraft:item",
+          "name": "abandonedcities:city_map",
+          "weight": 15
+        }
+      ]
     }
   ]
 }

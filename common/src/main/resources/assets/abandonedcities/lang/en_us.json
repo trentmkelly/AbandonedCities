@@ -1,0 +1,11 @@
+{
+  "item.abandonedcities.city_map": "City Map",
+  "item.abandonedcities.city_map.of": "Map of %s",
+  "abandonedcities.map.landmarks": "Landmarks:",
+  "abandonedcities.map.several": "%s ×%s",
+  "abandonedcities.map.hint": "Use to turn it over: city, district, subway",
+  "abandonedcities.map.nowhere": "There is no city near here",
+  "abandonedcities.map.reading": "Unfolding the map…",
+  "abandonedcities.map.here": "At: %s",
+  "abandonedcities.map.away": "%s %s %s"
+}

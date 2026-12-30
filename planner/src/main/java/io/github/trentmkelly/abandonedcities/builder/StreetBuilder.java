@@ -55,10 +55,17 @@ final class StreetBuilder {
             return;
         }
         Lot lot = lots.lotAt(x, z);
-        Building building = lots.isBuilt(x, z) ? site.building(lot) : null;
-        if (building != null) {
-            house(x, z, building);
-            return;
+        switch (lots.isBuilt(x, z) ? site.structure(lot) : null) {
+            case Building building -> {
+                house(x, z, building);
+                return;
+            }
+            case Designed designed -> {
+                designed(x, z, designed);
+                return;
+            }
+            case null, default -> {
+            }
         }
         double influence = site.ground.influence(x + 0.5, z + 0.5);
         int surface = canvas.surface(x, z);
@@ -253,6 +260,41 @@ final class StreetBuilder {
         }
     }
 
+    private void designed(int x, int z, Designed building) {
+        int ground = building.floor() - 1;
+        boolean monument = !lots.isBuilt(x, z);
+        boolean edge = !lots.isBuilt(x + 1, z) || !lots.isBuilt(x - 1, z) || !lots.isBuilt(x, z + 1) || !lots.isBuilt(x, z - 1);
+        fill(x, z, ground, edge ? palette.foundation() : "dirt");
+        boolean open = building.isOpen(x, z);
+        String below = null;
+        for (int y = building.bottom(); y < Math.max(building.top(), canvas.surface(x, z)); y++) {
+            String block = y < building.top() ? building.blockAt(x, y, z) : AIR;
+            if (block == null) {
+                if (y == ground) {
+                    canvas.set(x, y, z, monument ? decay.wear(palette.paving().getFirst(), x, y, z) : ground < sea ? "dirt" : "grass_block");
+                }
+                continue;
+            }
+            if (block.startsWith(Building.LOOT)) {
+                String table = Skin.nameOf(block);
+                canvas.container(x, y, z, "chest" + block.substring(table.length()), table.substring(Building.LOOT.length()));
+                below = null;
+                continue;
+            }
+            if (block.equals("grass_block")) {
+                String top = canvas.topBlock(x, z);
+                block = top.endsWith("sand") || top.equals("podzol") || top.equals("mycelium") ? top : block;
+            }
+            boolean empty = block.equals(AIR);
+            String filling = empty && !(open && y == ground + 1) ? indoors(x, y, z, below) : block;
+            canvas.set(x, y, z, filling);
+            below = Decay.isFloor(filling) ? filling : null;
+        }
+        if (open && !AIR.equals(building.blockAt(x, ground, z))) {
+            settle(x, z, ground + 1, 0, 1);
+        }
+    }
+
     /** What drifted, dripped or flowed into an empty space, given the full block under it if there is one. */
     private String indoors(int x, int y, int z, String below) {
         if (y < sea) {
@@ -274,7 +316,16 @@ final class StreetBuilder {
     private void openLot(int x, int z, int y, Lot lot) {
         double roll = decay.roll(x, 5, z);
         switch (lot.use()) {
-            case PARK -> park(x, z, y, lot, roll);
+            case PARK, PLAZA -> {
+                Designed monument = site.monument(lot);
+                if (monument != null && monument.covers(x, z)) {
+                    designed(x, z, monument);
+                } else if (lot.use() == Lot.Use.PLAZA) {
+                    square(x, z, y, roll);
+                } else {
+                    park(x, z, y, lot, monument == null ? 0 : monument.design.size, roll);
+                }
+            }
             case YARD, WAREHOUSE -> {
                 boolean industrial = lot.district() == CityPlan.District.INDUSTRIAL;
                 if (industrial || decay.patch(x, z) > 0.45) {
@@ -291,9 +342,9 @@ final class StreetBuilder {
                 }
             }
             default -> {
-                Building building = site.building(lot);
-                if (building != null && onPath(x, z, building)) {
-                    canvas.set(x, y - 1, z, palette.cobbles());
+                Structure building = site.structure(lot);
+                if (building != null && building.isPath(x, z)) {
+                    canvas.set(x, y - 1, z, lot.use() == Lot.Use.LANDMARK ? palette.paving().getFirst() : palette.cobbles());
                     settle(x, z, y, 0, 0.3);
                 } else if (lot.use() == Lot.Use.HOUSE && boundary(x, z, lot) && decay.patch(z, x) > 0.4) {
                     canvas.set(x, y, z, lot.minX() % 3 == 0 ? palette.wood() + "_leaves[persistent=true]" : palette.wood() + "_fence");
@@ -304,19 +355,33 @@ final class StreetBuilder {
         }
     }
 
-    private static boolean onPath(int x, int z, Building building) {
-        int dx = SIDES[building.doorSide][0];
-        int dz = SIDES[building.doorSide][1];
-        int step = (x - building.stepX) * dx + (z - building.stepZ) * dz;
-        return step >= 0 && step < building.walk && (x - building.stepX) * dz + (z - building.stepZ) * dx == 0;
+    /** The main square: rings of paving around the middle, with a few benches. */
+    private void square(int x, int z, int y, double roll) {
+        double dx = x - plan.city().x();
+        double dz = z - plan.city().z();
+        double centre = Math.hypot(dx, dz);
+        List<String> paving = palette.paving();
+        boolean weeds = decay.patch(x, z) < decay.plants * 0.3;
+        canvas.set(x, y - 1, z, weeds ? roll < 0.6 ? "grass_block" : "coarse_dirt"
+                : Math.floorMod((int) Math.round(centre), 4) == 1 ? paving.getLast() : decay.wear(paving.getFirst(), x, 0, z));
+        boolean bench = Math.abs(centre - 10.4) < 0.7 && Math.abs(Math.abs(dx) - Math.abs(dz)) <= 1;
+        if (bench) {
+            canvas.set(x, y, z, palette.wood() + "_stairs[facing=" + (dz > 0 ? "south" : "north") + "]");
+        } else {
+            settle(x, z, y, 0, weeds ? 1 : 0.2);
+        }
     }
 
-    /** Two paths crossing at a fountain, with trees in the quarters between them. */
-    private void park(int x, int z, int y, Lot lot, double roll) {
+    /**
+     * Two paths crossing at a monument or a fountain, with trees in the quarters between them.
+     *
+     * @param monument  how wide the monument is, or 0
+     */
+    private void park(int x, int z, int y, Lot lot, int monument, double roll) {
         int middleX = (lot.minX() + lot.maxX()) / 2;
         int middleZ = (lot.minZ() + lot.maxZ()) / 2;
         double centre = Math.hypot(x - middleX, z - middleZ);
-        if (centre < 4.5) {
+        if (monument == 0 && centre < 4.5) {
             if (centre > 3.4) {
                 canvas.set(x, y, z, palette.foundation());
             } else {
@@ -329,7 +394,11 @@ final class StreetBuilder {
             }
             return;
         }
-        if (centre < 7 || Math.abs(x - middleX) <= 1 || Math.abs(z - middleZ) <= 1) {
+        if (monument > 0 && Math.max(Math.abs(x - middleX), Math.abs(z - middleZ)) <= monument / 2 + 1) {
+            canvas.set(x, y - 1, z, decay.wear(palette.paving().getFirst(), x, 0, z));
+            return;
+        }
+        if (centre < Math.max(7, monument * 0.75 + 1) || Math.abs(x - middleX) <= 1 || Math.abs(z - middleZ) <= 1) {
             canvas.set(x, y - 1, z, decay.patch(x, z) < decay.plants * 0.5 ? "grass_block" : "dirt_path");
             return;
         }
@@ -402,7 +471,7 @@ final class StreetBuilder {
         for (int side = 0; side < 4 && decay.vines > 0; side++) {
             int wx = x + SIDES[side][0];
             int wz = z + SIDES[side][1];
-            Building building = lots.isBuilt(wx, wz) ? site.building(lots.lotAt(wx, wz)) : null;
+            Structure building = lots.isBuilt(wx, wz) ? site.structure(lots.lotAt(wx, wz)) : null;
             if (building == null || decay.patch(x * 1.7, z * 1.7) < 1 - decay.vines) {
                 continue;
             }

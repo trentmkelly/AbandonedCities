@@ -18,7 +18,7 @@ import static io.github.trentmkelly.abandonedcities.builder.Decay.AIR;
  * <p>Shapes are described by depth: how many blocks a column is from the nearest edge of the footprint. That works for
  * any outline, however crooked the street in front of it.
  */
-final class Building {
+final class Building implements Structure {
 
     /** Marks a container; what follows is the name of its loot table. */
     static final String LOOT = "loot:";
@@ -381,7 +381,8 @@ final class Building {
         return base[storeys] + (roof == Roof.FLAT ? 6 : roofCap + 4);
     }
 
-    boolean isRuined() {
+    @Override
+    public boolean isRuined() {
         return ruined;
     }
 
@@ -410,8 +411,21 @@ final class Building {
         return palette.foundation();
     }
 
-    /** True if there is a solid outer wall here. */
-    boolean isWall(int x, int y, int z) {
+    @Override
+    public int floor() {
+        return floor;
+    }
+
+    @Override
+    public boolean isPath(int x, int z) {
+        int dx = SIDES[doorSide][0];
+        int dz = SIDES[doorSide][1];
+        int step = (x - stepX) * dx + (z - stepZ) * dz;
+        return step >= 0 && step < walk && (x - stepX) * dz + (z - stepZ) * dx == 0;
+    }
+
+    @Override
+    public boolean isWall(int x, int y, int z) {
         String block = y < floor ? null : blockAt(x, y, z);
         return block != null && !block.equals(AIR) && !block.contains("[") && !block.contains("glass");
     }

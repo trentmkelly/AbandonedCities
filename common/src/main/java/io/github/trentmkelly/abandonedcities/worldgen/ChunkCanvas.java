@@ -8,6 +8,7 @@ import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.CrossCollisionBlock;
@@ -19,6 +20,8 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Writes straight into a chunk that has terrain but no light, features or heightmaps yet. */
@@ -36,6 +39,8 @@ final class ChunkCanvas implements Canvas {
     private final int minZ;
     private final int[] surface = new int[256];
     private final String[] top = new String[256];
+    /** Where blocks stand that hold more than their state. */
+    private final Set<BlockPos> special = new HashSet<>();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
     ChunkCanvas(ChunkAccess chunk, long seed) {
@@ -92,7 +97,24 @@ final class ChunkCanvas implements Canvas {
             if (entry.connects) {
                 chunk.markPosForPostProcessing(pos.set(x, y, z));
             }
+            if (!special.isEmpty() && special.remove(pos.set(x, y, z))) {
+                chunk.removeBlockEntity(pos);
+            }
+            if (entry.state.hasBlockEntity()) {
+                register(new BlockPos(x, y, z));
+            }
         }
+    }
+
+    /** Leaves a note for the game to create what belongs to this block, such as a banner's cloth, once the chunk is loaded. */
+    private void register(BlockPos at) {
+        CompoundTag note = new CompoundTag();
+        note.putInt("x", at.getX());
+        note.putInt("y", at.getY());
+        note.putInt("z", at.getZ());
+        note.putString("id", "DUMMY");
+        chunk.setBlockEntityNbt(note);
+        special.add(at);
     }
 
     @Override

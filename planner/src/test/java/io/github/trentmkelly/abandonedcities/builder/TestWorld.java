@@ -11,6 +11,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
 /** A square of generated blocks, and a walker that moves through it roughly as a player could. */
@@ -18,6 +20,11 @@ final class TestWorld {
 
     private static final int BOTTOM = -32;
     private static final int HEIGHT = 340;
+    private static final int MARGIN = 3;
+    private static final Map<String, Boolean> PASSABLE = new ConcurrentHashMap<>();
+    private static final Pattern THIN = Pattern.compile("^(air|water|cobweb|bush|fern|large_fern|dead_bush|flower_pot|leaf_litter|lever|sugar_cane|bamboo|end_rod|pointed_dripstone|tripwire_hook|tripwire|redstone_wire|sea_pickle|hanging_roots|glow_lichen"
+            + "|dandelion|poppy|cornflower|azure_bluet|oxeye_daisy|allium|lily_of_the_valley|lilac|peony|wildflowers|ladder|vine|scaffolding)$"
+            + "|_carpet$|_door$|_fence_gate$|_button$|_plate$|_sign$|_banner$|torch$|rail$|_grass$|_bush$|_sapling$|_tulip$|_mushroom$|_shelf$|_rod$|_coral$|_coral_fan$|_petals$");
 
     final int minX;
     final int minZ;
@@ -37,6 +44,23 @@ final class TestWorld {
             Chunk chunk = new Chunk(minX + i % (radius * 2 + 1) * 16, minZ + i / (radius * 2 + 1) * 16);
             builder.build(() -> chunk, chunk.minX, chunk.minZ);
         });
+    }
+
+    /** Only this design, on level ground whose first empty layer is 1, exactly as it was drawn. */
+    TestWorld(Design design, Skin skin, int turns) {
+        this.terrain = null;
+        this.minX = -MARGIN;
+        this.minZ = -MARGIN;
+        this.size = design.size + MARGIN * 2;
+        this.blocks = new String[size * size * HEIGHT];
+        for (int x = minX; x < minX + size; x++) {
+            for (int z = minZ; z < minZ + size; z++) {
+                for (int y = design.bottom; y < Math.max(design.top, 1); y++) {
+                    String drawn = design.at(x, y, z, turns);
+                    blocks[index(x, y, z)] = drawn == null ? y <= 0 ? "dirt" : null : drawn.startsWith(Building.LOOT) ? "chest" : skin.block(drawn);
+                }
+            }
+        }
     }
 
     private final class Chunk implements Canvas {
@@ -125,14 +149,19 @@ final class TestWorld {
     }
 
     static boolean passable(String block) {
-        return List.of("air", "water", "cobweb", "short_grass", "fern", "bush", "dead_bush", "flower_pot").contains(block)
-                || block.startsWith("rail") || block.startsWith("powered_rail") || block.startsWith("ladder") || block.startsWith("vine") || block.startsWith("leaf_litter")
-                || block.endsWith("_carpet") || block.startsWith("snow[layers=1]") || block.startsWith("snow[layers=2]") || block.startsWith("snow[layers=3]");
+        return PASSABLE.computeIfAbsent(block, name -> THIN.matcher(Skin.nameOf(name)).find()
+                || name.endsWith("_trapdoor") || name.contains("_trapdoor[") && (name.contains("open=true") || !name.contains("half=top"))
+                || name.startsWith("snow[layers=1]") || name.startsWith("snow[layers=2]") || name.startsWith("snow[layers=3]"));
+    }
+
+    private static boolean climbable(String block) {
+        return block.startsWith("ladder") || block.startsWith("vine") || block.startsWith("scaffolding");
     }
 
     /** Height of the block's top in half blocks, for standing on. */
     private static int halves(String block) {
-        return block.contains("_slab") && !block.contains("type=top") || block.startsWith("snow[") ? 1 : 2;
+        return block.contains("_slab") && !block.contains("type=top") && !block.contains("type=double") || block.startsWith("snow[") || block.contains("_bed[") ? 1
+                : block.contains("_fence") || block.contains("_wall") && !block.contains("_wall_") ? 3 : 2;
     }
 
     /** Every position, as feet at a whole or half block, that can be reached from these starting columns. */
@@ -160,10 +189,10 @@ final class TestWorld {
                 }
             }
             int y = Math.floorDiv(feet, 2);
-            if (at(x, y, z).startsWith("ladder")) {
+            if (climbable(at(x, y, z))) {
                 visit(seen, open, x, (y + 1) * 2, z);
             }
-            if (at(x, y - 1, z).startsWith("ladder")) {
+            if (climbable(at(x, y - 1, z))) {
                 visit(seen, open, x, (y - 1) * 2, z);
             }
         }
@@ -180,16 +209,16 @@ final class TestWorld {
         return ((long) x & 0x3ffffff) << 38 | ((long) z & 0x3ffffff) << 12 | feet + 512;
     }
 
-    private boolean stands(int x, int feet, int z) {
+    boolean stands(int x, int feet, int z) {
         String under = at(x, Math.floorDiv(feet - 1, 2), z);
-        if (at(x, Math.floorDiv(feet, 2), z).startsWith("ladder")) {
+        if (climbable(at(x, Math.floorDiv(feet, 2), z))) {
             return true;
         }
-        return !passable(under) && Math.floorDiv(feet - 1, 2) * 2 + halves(under) == feet;
+        return !passable(under) && halves(under) < 3 && Math.floorDiv(feet - 1, 2) * 2 + halves(under) == feet;
     }
 
     /** True if nothing is in the way for this many half blocks upwards. */
-    private boolean clear(int x, int z, int feet, int halves) {
+    boolean clear(int x, int z, int feet, int halves) {
         for (int y = Math.floorDiv(feet, 2); y * 2 < feet + halves; y++) {
             String block = at(x, y, z);
             boolean standingInIt = y * 2 < feet && !passable(block) && y * 2 + halves(block) <= feet;

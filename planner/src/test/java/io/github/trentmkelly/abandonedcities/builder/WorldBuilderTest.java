@@ -14,6 +14,7 @@ import io.github.trentmkelly.abandonedcities.planner.Terrain;
 import io.github.trentmkelly.abandonedcities.planner.WorldOptions;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -38,7 +39,7 @@ class WorldBuilderTest {
         }
 
         Site site(City city) {
-            return new Site(7, planner.layout(city), Palette.all().get(city.identity().material().id()), Palette.worn());
+            return new Site(7, planner.layout(city), Palette.all().get(city.identity().material().id()), Palette.worn(), Design.all());
         }
     }
 
@@ -87,6 +88,44 @@ class WorldBuilderTest {
             }
         }
         return false;
+    }
+
+    @Test
+    void landmarksCanBeEnteredFromTheStreet() {
+        int landmarks = 0;
+        int whole = 0;
+        List<String> closed = new ArrayList<>();
+        for (long seed = 1; seed <= 3; seed++) {
+            Place place = Place.of(seed);
+            for (City city : place.cities) {
+                Site site = place.site(city);
+                for (Lot lot : site.layout.lots().lots()) {
+                    if (lot.landmark() < 0) {
+                        continue;
+                    }
+                    landmarks++;
+                    if (!(site.structure(lot) instanceof Designed building)) {
+                        continue;
+                    }
+                    whole++;
+                    int[] street = building.street();
+                    TestWorld world = place.build(street[0], street[1], 2);
+                    Set<Long> reached = world.walk(world.standingPlaces(street[0], street[1], 1, site.ground.halves(street[0], street[1])));
+                    int[] door = building.door();
+                    boolean open = false;
+                    for (int feet = building.floor() * 2 - 1; feet <= building.floor() * 2 + 2; feet++) {
+                        for (int side = -2; side <= 2; side++) {
+                            open |= reached.contains(TestWorld.key(door[0] + side, feet, door[1])) || reached.contains(TestWorld.key(door[0], feet, door[1] + side));
+                        }
+                    }
+                    if (!open) {
+                        closed.add(building.design.id + " in " + city.identity().name() + " at " + door[0] + " " + building.floor() + " " + door[1]);
+                    }
+                }
+            }
+        }
+        System.out.printf("Of %d landmarks, %d have a design and %d of those cannot be entered: %s%n", landmarks, whole, closed.size(), closed);
+        assertTrue(whole > 0 && closed.size() <= whole * 0.05, closed + " cannot be entered");
     }
 
     /** True if every line's platform was reached. */
@@ -147,7 +186,12 @@ class WorldBuilderTest {
                         .ifPresent(lot -> loot.addAll(place.build(lot.minX(), lot.minZ(), 3).loot));
             }
         }
-        assertEquals(Set.of("home", "shop", "office", "warehouse"), loot);
+        // A specialty building next door may add its own
+        assertTrue(loot.containsAll(Set.of("home", "shop", "office", "warehouse")), "Ordinary buildings only have " + loot);
+        for (List<Design> designs : Design.all().values()) {
+            designs.forEach(design -> loot.addAll(design.loot()));
+        }
+        assertEquals(Set.of("home", "shop", "office", "warehouse", "medical", "armory", "tools", "books", "kitchen", "treasure"), loot);
     }
 
     /** Sides a rail leads to, as steps in x and z, and how much higher the rail there is. */
@@ -179,7 +223,7 @@ class WorldBuilderTest {
     void everySubwayLineIsAnUnbrokenLoop() {
         int loops = 0;
         int wet = 0;
-        for (long seed = 1; seed <= 6; seed++) {
+        for (long seed = 1; seed <= 8; seed++) {
             Place place = Place.of(seed);
             for (City city : place.cities) {
                 Map<Long, Rail> taken = new HashMap<>();

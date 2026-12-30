@@ -3,60 +3,70 @@
     "walls": [["smooth_sandstone", "cut_sandstone"], ["sandstone", "smooth_sandstone"], ["cut_sandstone", "chiseled_sandstone"], ["white_terracotta", "smooth_sandstone"], ["yellow_terracotta", "cut_sandstone"]],
     "towers": [["smooth_sandstone", "cut_sandstone"], ["white_concrete", "smooth_sandstone"], ["orange_terracotta", "smooth_sandstone"]],
     "foundation": "cut_sandstone", "roof": "terracotta", "roof_stairs": "brick_stairs", "roof_slab": "brick_slab", "flat_roof": "smooth_sandstone",
-    "floor": "acacia_planks", "wood": "acacia", "paving": ["cut_sandstone", "smooth_sandstone"], "paving_slab": "cut_sandstone_slab", "cobbles": "sandstone", "cobbles_slab": "sandstone_slab"
+    "floor": "acacia_planks", "wood": "acacia", "paving": ["cut_sandstone", "smooth_sandstone"], "paving_slab": "cut_sandstone_slab", "cobbles": "sandstone", "cobbles_slab": "sandstone_slab",
+    "carved": "smooth_sandstone", "carved_stairs": "smooth_sandstone_stairs", "carved_slab": "smooth_sandstone_slab", "carved_wall": "sandstone_wall"
   },
   "red_sandstone": {
     "walls": [["smooth_red_sandstone", "cut_red_sandstone"], ["red_sandstone", "smooth_sandstone"], ["terracotta", "cut_red_sandstone"], ["orange_terracotta", "smooth_red_sandstone"]],
     "towers": [["smooth_red_sandstone", "cut_red_sandstone"], ["terracotta", "smooth_sandstone"], ["brown_terracotta", "cut_red_sandstone"]],
     "foundation": "cut_red_sandstone", "roof": "terracotta", "roof_stairs": "granite_stairs", "roof_slab": "granite_slab", "flat_roof": "smooth_red_sandstone",
-    "floor": "acacia_planks", "wood": "acacia", "paving": ["cut_red_sandstone", "smooth_red_sandstone"], "paving_slab": "cut_red_sandstone_slab", "cobbles": "red_sandstone", "cobbles_slab": "red_sandstone_slab"
+    "floor": "acacia_planks", "wood": "acacia", "paving": ["cut_red_sandstone", "smooth_red_sandstone"], "paving_slab": "cut_red_sandstone_slab", "cobbles": "red_sandstone", "cobbles_slab": "red_sandstone_slab",
+    "carved": "smooth_red_sandstone", "carved_stairs": "smooth_red_sandstone_stairs", "carved_slab": "smooth_red_sandstone_slab", "carved_wall": "red_sandstone_wall"
   },
   "white_plaster": {
     "walls": [["white_concrete", "calcite"], ["smooth_quartz", "polished_diorite"], ["white_concrete", "light_blue_terracotta"], ["calcite", "stripped_oak_log"], ["white_terracotta", "white_concrete"]],
     "towers": [["white_concrete", "light_gray_concrete"], ["smooth_quartz", "light_blue_concrete"], ["white_terracotta", "white_concrete"]],
     "foundation": "stone_bricks", "roof": "terracotta", "roof_stairs": "brick_stairs", "roof_slab": "brick_slab", "flat_roof": "smooth_quartz",
-    "floor": "birch_planks", "wood": "birch", "paving": ["polished_diorite", "smooth_stone"], "paving_slab": "polished_diorite_slab", "cobbles": "diorite", "cobbles_slab": "diorite_slab"
+    "floor": "birch_planks", "wood": "birch", "paving": ["polished_diorite", "smooth_stone"], "paving_slab": "polished_diorite_slab", "cobbles": "diorite", "cobbles_slab": "diorite_slab",
+    "carved": "polished_calcite", "carved_stairs": "polished_calcite_stairs", "carved_slab": "polished_calcite_slab", "carved_wall": "polished_calcite_wall"
   },
   "mud_brick": {
     "walls": [["mud_bricks", "packed_mud"], ["packed_mud", "stripped_mangrove_log"], ["brown_terracotta", "mud_bricks"], ["mud_bricks", "stripped_jungle_log"]],
     "towers": [["mud_bricks", "polished_granite"], ["light_gray_terracotta", "mud_bricks"], ["brown_terracotta", "smooth_sandstone"]],
     "foundation": "mud_bricks", "roof": "mangrove_planks", "roof_stairs": "mangrove_stairs", "roof_slab": "mangrove_slab", "flat_roof": "packed_mud",
-    "floor": "jungle_planks", "wood": "jungle", "paving": ["mud_bricks", "packed_mud"], "paving_slab": "mud_brick_slab", "cobbles": "granite", "cobbles_slab": "granite_slab"
+    "floor": "jungle_planks", "wood": "jungle", "paving": ["mud_bricks", "packed_mud"], "paving_slab": "mud_brick_slab", "cobbles": "granite", "cobbles_slab": "granite_slab",
+    "carved": "mud_bricks", "carved_stairs": "mud_brick_stairs", "carved_slab": "mud_brick_slab", "carved_wall": "mud_brick_wall"
   },
   "red_brick": {
     "walls": [["bricks", "stone_bricks"], ["bricks", "smooth_sandstone"], ["red_terracotta", "bricks"], ["bricks", "polished_andesite"], ["granite", "bricks"]],
     "towers": [["bricks", "smooth_stone"], ["bricks", "polished_deepslate"], ["light_gray_concrete", "bricks"]],
-    "foundation": "stone_bricks", "roof": "deepslate_tiles", "roof_stairs": "deepslate_tile_stairs", "roof_slab": "deepslate_tile_slab", "flat_roof": "gravel",
-    "floor": "oak_planks", "wood": "oak", "paving": ["smooth_stone", "stone_bricks"], "paving_slab": "smooth_stone_slab", "cobbles": "cobblestone", "cobbles_slab": "cobblestone_slab"
+    "foundation": "stone_bricks", "roof": "deepslate_tiles", "roof_stairs": "deepslate_tile_stairs", "roof_slab": "deepslate_tile_slab", "flat_roof": "andesite",
+    "floor": "oak_planks", "wood": "oak", "paving": ["smooth_stone", "stone_bricks"], "paving_slab": "smooth_stone_slab", "cobbles": "cobblestone", "cobbles_slab": "cobblestone_slab",
+    "carved": "stone_bricks", "carved_stairs": "stone_brick_stairs", "carved_slab": "stone_brick_slab", "carved_wall": "stone_brick_wall"
   },
   "pale_limestone": {
     "walls": [["polished_diorite", "smooth_quartz"], ["calcite", "quartz_bricks"], ["smooth_sandstone", "polished_calcite"], ["polished_calcite_bricks", "smooth_quartz"], ["stone_bricks", "calcite"]],
     "towers": [["polished_calcite", "polished_andesite"], ["polished_calcite_bricks", "smooth_quartz"], ["light_gray_concrete", "calcite"]],
     "foundation": "stone_bricks", "roof": "oxidized_cut_copper", "roof_stairs": "waxed_oxidized_cut_copper_stairs", "roof_slab": "waxed_oxidized_cut_copper_slab", "flat_roof": "polished_andesite",
-    "floor": "dark_oak_planks", "wood": "dark_oak", "paving": ["polished_calcite", "smooth_stone"], "paving_slab": "polished_calcite_slab", "cobbles": "andesite", "cobbles_slab": "andesite_slab"
+    "floor": "dark_oak_planks", "wood": "dark_oak", "paving": ["polished_calcite", "smooth_stone"], "paving_slab": "polished_calcite_slab", "cobbles": "andesite", "cobbles_slab": "andesite_slab",
+    "carved": "polished_calcite_bricks", "carved_stairs": "polished_calcite_brick_stairs", "carved_slab": "polished_calcite_brick_slab", "carved_wall": "polished_calcite_brick_wall"
   },
   "dark_stone": {
     "walls": [["deepslate_bricks", "polished_deepslate"], ["cobbled_deepslate", "stone_bricks"], ["polished_blackstone_bricks", "polished_andesite"], ["tuff_bricks", "polished_tuff"], ["deepslate_tiles", "stone_bricks"]],
     "towers": [["polished_deepslate", "smooth_stone"], ["tuff_bricks", "deepslate_tiles"], ["gray_concrete", "polished_tuff"]],
     "foundation": "cobbled_deepslate", "roof": "blackstone", "roof_stairs": "polished_blackstone_brick_stairs", "roof_slab": "polished_blackstone_brick_slab", "flat_roof": "deepslate_tiles",
-    "floor": "spruce_planks", "wood": "spruce", "paving": ["polished_tuff", "tuff_bricks"], "paving_slab": "polished_tuff_slab", "cobbles": "cobbled_deepslate", "cobbles_slab": "cobbled_deepslate_slab"
+    "floor": "spruce_planks", "wood": "spruce", "paving": ["polished_tuff", "tuff_bricks"], "paving_slab": "polished_tuff_slab", "cobbles": "cobbled_deepslate", "cobbles_slab": "cobbled_deepslate_slab",
+    "carved": "polished_deepslate", "carved_stairs": "polished_deepslate_stairs", "carved_slab": "polished_deepslate_slab", "carved_wall": "polished_deepslate_wall"
   },
   "timber": {
     "walls": [["spruce_planks", "stripped_spruce_log"], ["white_terracotta", "dark_oak_log"], ["oak_planks", "spruce_log"], ["stripped_spruce_wood", "cobblestone"], ["brown_terracotta", "stripped_dark_oak_log"]],
     "towers": [["bricks", "stripped_spruce_log"], ["white_terracotta", "stripped_dark_oak_log"], ["stone_bricks", "spruce_planks"]],
     "foundation": "cobblestone", "roof": "dark_oak_planks", "roof_stairs": "dark_oak_stairs", "roof_slab": "dark_oak_slab", "flat_roof": "spruce_planks",
-    "floor": "spruce_planks", "wood": "spruce", "paving": ["cobblestone", "stone_bricks"], "paving_slab": "stone_brick_slab", "cobbles": "mossy_cobblestone", "cobbles_slab": "cobblestone_slab"
+    "floor": "spruce_planks", "wood": "spruce", "paving": ["cobblestone", "stone_bricks"], "paving_slab": "stone_brick_slab", "cobbles": "mossy_cobblestone", "cobbles_slab": "cobblestone_slab",
+    "carved": "dark_oak_planks", "carved_stairs": "dark_oak_stairs", "carved_slab": "dark_oak_slab", "carved_wall": "dark_oak_fence"
   },
   "grey_granite": {
     "walls": [["stone_bricks", "polished_andesite"], ["polished_andesite", "stone_bricks"], ["andesite", "smooth_stone"], ["light_gray_terracotta", "stone_bricks"], ["tuff_bricks", "smooth_stone"]],
     "towers": [["polished_andesite", "smooth_stone"], ["stone_bricks", "deepslate_tiles"], ["light_gray_concrete", "stone_bricks"]],
     "foundation": "stone_bricks", "roof": "deepslate_tiles", "roof_stairs": "deepslate_tile_stairs", "roof_slab": "deepslate_tile_slab", "flat_roof": "smooth_stone",
-    "floor": "spruce_planks", "wood": "spruce", "paving": ["polished_andesite", "smooth_stone"], "paving_slab": "polished_andesite_slab", "cobbles": "andesite", "cobbles_slab": "andesite_slab"
+    "floor": "spruce_planks", "wood": "spruce", "paving": ["polished_andesite", "smooth_stone"], "paving_slab": "polished_andesite_slab", "cobbles": "andesite", "cobbles_slab": "andesite_slab",
+    "carved": "polished_andesite", "carved_stairs": "polished_andesite_stairs", "carved_slab": "polished_andesite_slab", "carved_wall": "andesite_wall"
   },
   "concrete": {
     "walls": [["light_gray_concrete", "gray_concrete"], ["white_concrete", "light_gray_concrete"], ["smooth_stone", "light_gray_concrete"], ["light_gray_concrete", "orange_terracotta"], ["light_gray_concrete", "cyan_terracotta"]],
     "towers": [["light_gray_concrete", "gray_concrete"], ["white_concrete", "gray_concrete"], ["gray_concrete", "light_gray_concrete"]],
-    "foundation": "smooth_stone", "roof": "gray_concrete", "roof_stairs": "gray_concrete_stairs", "roof_slab": "gray_concrete_slab", "flat_roof": "gravel",
-    "floor": "birch_planks", "wood": "birch", "paving": ["smooth_stone", "light_gray_concrete"], "paving_slab": "smooth_stone_slab", "cobbles": "stone_bricks", "cobbles_slab": "stone_brick_slab"
+    "foundation": "smooth_stone", "roof": "gray_concrete", "roof_stairs": "gray_concrete_stairs", "roof_slab": "gray_concrete_slab", "flat_roof": "andesite",
+    "floor": "birch_planks", "wood": "birch", "paving": ["smooth_stone", "light_gray_concrete"], "paving_slab": "smooth_stone_slab", "cobbles": "stone_bricks", "cobbles_slab": "stone_brick_slab",
+    "carved": "light_gray_concrete", "carved_stairs": "light_gray_concrete_stairs", "carved_slab": "light_gray_concrete_slab", "carved_wall": "andesite_wall"
   }
 }

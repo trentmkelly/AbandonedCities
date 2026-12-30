@@ -25,3 +25,6 @@ bin/
 
 # Map previews from the planner
 /maps/
+
+# Python
+__pycache__/
