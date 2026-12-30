@@ -32,7 +32,8 @@ public final class CityMap {
         PAPER(0xd5c98d), FRAME(0x4c3223), LABEL(0xfffcf5), WATER(0x6699d8), SHORE(0x486c98),
         GROUND(0xd1b1a1), PARK(0x6d9930), SQUARE(0xd8af93), HOUSE(0xb4998b), BUILDING(0x937c71),
         TOWER(0x745c55), LANDMARK(0x7a3427), LANE(0xd9d9d3), STREET(0xfffcf5), AVENUE(0xf7e9a3), HIGHWAY(0xd87f33),
-        FAINT(0xb4b2ad), RED(0xdc0000), BLUE(0x334cb2), GREEN(0x007c00), AMBER(0xba6e2c);
+        FAINT(0xb4b2ad), RED(0xdc0000), BLUE(0x334cb2), GREEN(0x007c00), AMBER(0xba6e2c),
+        LAVA(0xbd3031), LAVA_SHORE(0x852122);
 
         public final int rgb;
 
@@ -286,6 +287,9 @@ public final class CityMap {
             if (sheet.style() != Style.DISTRICT) {
                 decorate(subway);
             }
+            if (planner.realm() == Realm.NETHER) {
+                Arrays.setAll(pixels, i -> pixels[i] == Ink.WATER ? Ink.LAVA : pixels[i] == Ink.SHORE ? Ink.LAVA_SHORE : pixels[i]);
+            }
             return pixels;
         }
 
@@ -372,9 +376,13 @@ public final class CityMap {
         }
 
         private void tracks() {
-            Ink[] inks = {Ink.RED, Ink.BLUE, Ink.GREEN, Ink.AMBER};
             for (Subway.Line line : layout.subway().lines()) {
-                Ink ink = inks[Math.max(0, List.of("Red Line", "Blue Line", "Green Line", "Amber Line").indexOf(line.name()))];
+                Ink ink = switch (line.name()) {
+                    case "Blue Line" -> Ink.BLUE;
+                    case "Green Line", "Envy Line" -> Ink.GREEN;
+                    case "Amber Line" -> Ink.AMBER;
+                    default -> Ink.RED;
+                };
                 line(line.track(), 2.3, ink, 0);
             }
         }

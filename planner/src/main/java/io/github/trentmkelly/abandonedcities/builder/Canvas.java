@@ -20,6 +20,16 @@ public interface Canvas {
 
     void set(int x, int y, int z, String block);
 
+    /** The same for hand-drawn buildings, which already name the exact blocks they want. */
+    default void place(int x, int y, int z, String block) {
+        set(x, y, z, block);
+    }
+
+    /** False where there is only rock, so that no street or garden can be here. */
+    default boolean isOpen(int x, int z) {
+        return true;
+    }
+
     /** Places a container filled from a loot table of this mod. */
     void container(int x, int y, int z, String block, String loot);
 }

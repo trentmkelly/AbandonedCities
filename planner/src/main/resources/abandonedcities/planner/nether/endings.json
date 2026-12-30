@@ -1,0 +1,9 @@
+[
+  {"id": "fire", "name": "Burned itself out", "weight": 2, "favours": {"industrial": 2}, "values": {"lights": 0.3, "glass": 0.12, "collapse": 0.3, "holes": 0.32, "char": 0.6, "plants": 0.04}},
+  {"id": "siege", "name": "Torn apart by revolt", "weight": 1.6, "favours": {"capital": 2, "garrison": 2}, "values": {"lights": 0.3, "glass": 0.12, "collapse": 0.4, "holes": 0.22, "char": 0.15, "plants": 0.05, "craters": 1}},
+  {"id": "exodus", "name": "Its souls were called away", "weight": 2, "favours": {"necropolis": 2, "pilgrimage": 2}, "values": {"lights": 0.5, "glass": 0.55, "collapse": 0.1, "holes": 0.08, "plants": 0.12, "boards": 0.2}},
+  {"id": "flood", "name": "Drowned in lava", "weight": 2, "requires": {"near_water": [0.04, 1], "elevation": [-99, 14]}, "values": {"lights": 0.25, "glass": 0.25, "collapse": 0.2, "holes": 0.15, "char": 0.35, "plants": 0.03}},
+  {"id": "sand", "name": "Buried in ash", "weight": 1.6, "favours": {"industrial": 1.5}, "values": {"lights": 0.3, "glass": 0.35, "collapse": 0.14, "holes": 0.1, "drifts": 3.5}},
+  {"id": "overgrown", "name": "Swallowed by the fungus", "weight": 1.6, "favours": {"warped": 2}, "values": {"lights": 0.4, "glass": 0.2, "collapse": 0.18, "holes": 0.18, "moss": 0.6, "plants": 0.8}},
+  {"id": "freeze", "name": "The day hell froze over", "weight": 0.25, "values": {"lights": 0.12, "glass": 0.6, "collapse": 0.08, "holes": 0.05, "drifts": 2.5}}
+]

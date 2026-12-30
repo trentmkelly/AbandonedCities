@@ -25,6 +25,12 @@ public record WorldOptions(int citySpacing, double cityChance, int minCityRadius
         }
     }
 
+    /** Cities of the Nether are closer together, because distances there count eight times, and never too big for its caves. */
+    public static WorldOptions forNether(int citySpacing, int maxCityRadius) {
+        int max = Math.max(64, Math.min(maxCityRadius, (int) (citySpacing * 0.42)));
+        return new WorldOptions(citySpacing, 0.9, Math.max(64, (int) (max * 0.5)), max, Math.max(700, citySpacing / 2), 0, false);
+    }
+
     /** Scales sensibly from very rare cities to a nearly endless one. */
     public static WorldOptions withSpacing(int citySpacing) {
         int max = Math.min(720, (int) (citySpacing * 0.42));

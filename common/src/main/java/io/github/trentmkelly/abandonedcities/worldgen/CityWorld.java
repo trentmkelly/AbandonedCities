@@ -3,22 +3,35 @@ package io.github.trentmkelly.abandonedcities.worldgen;
 import io.github.trentmkelly.abandonedcities.AbandonedCities;
 import io.github.trentmkelly.abandonedcities.builder.WorldBuilder;
 import io.github.trentmkelly.abandonedcities.planner.Catalog;
+import io.github.trentmkelly.abandonedcities.planner.Cavern;
 import io.github.trentmkelly.abandonedcities.planner.City;
 import io.github.trentmkelly.abandonedcities.planner.CityPlan;
+import io.github.trentmkelly.abandonedcities.planner.NetherTerrain;
 import io.github.trentmkelly.abandonedcities.planner.Planner;
+import io.github.trentmkelly.abandonedcities.planner.Realm;
 import io.github.trentmkelly.abandonedcities.planner.WorldOptions;
+import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
+
+import java.util.List;
 
 /** The cities of one dimension. */
 public final class CityWorld {
 
     /** Implemented by {@link RandomState} through a mixin. */
-    public interface Holder {
+    public interface Keeper {
 
         CityWorld abandonedcities$get();
 
@@ -26,31 +39,40 @@ public final class CityWorld {
     }
 
     /** Stands for "looked at this dimension, and it cannot have cities". */
-    private static final CityWorld NONE = new CityWorld(0, null, null);
+    private static final CityWorld NONE = new CityWorld(0, null, null, null);
+    private static final ResourceKey<Biome> INFERNAL_CITY = ResourceKey.create(Registries.BIOME,
+            Identifier.fromNamespaceAndPath(AbandonedCities.MOD_ID, "infernal_city"));
+    /** How open a cavern has to be to belong to the biome of its city, so that its rim is still that of the land around. */
+    private static final double SETTLED = 0.35;
     /** How far a village would have to stay from the outskirts, in blocks. */
     private static final int ELBOW_ROOM = 80;
+    /** The same in the Nether, where fortresses sprawl much further. */
+    private static final int NETHER_ELBOW_ROOM = 176;
 
     private final long seed;
     private final Planner planner;
     private final WorldBuilder builder;
+    /** What cities are in biome maps, or null if they leave the land's own biomes alone. */
+    private final Holder<Biome> biome;
 
-    private CityWorld(long seed, Planner planner, WorldBuilder builder) {
+    private CityWorld(long seed, Planner planner, WorldBuilder builder, Holder<Biome> biome) {
         this.seed = seed;
         this.planner = planner;
         this.builder = builder;
+        this.biome = biome;
     }
 
     /** Null if this dimension has no cities. */
     public static CityWorld of(ServerLevel level) {
         RandomState random = level.getChunkSource().randomState();
-        Holder holder = (Holder) (Object) random;
-        CityWorld cities = holder.abandonedcities$get();
+        Keeper keeper = (Keeper) (Object) random;
+        CityWorld cities = keeper.abandonedcities$get();
         if (cities == null) {
             synchronized (random) {
-                cities = holder.abandonedcities$get();
+                cities = keeper.abandonedcities$get();
                 if (cities == null) {
                     cities = create(level, random);
-                    holder.abandonedcities$set(cities);
+                    keeper.abandonedcities$set(cities);
                 }
             }
         }
@@ -59,23 +81,63 @@ public final class CityWorld {
 
     /** Like {@link #of}, for places that do not know the level. Null too if {@link #of} was never asked. */
     public static CityWorld known(RandomState random) {
-        CityWorld cities = ((Holder) (Object) random).abandonedcities$get();
+        CityWorld cities = ((Keeper) (Object) random).abandonedcities$get();
         return cities == NONE ? null : cities;
     }
 
     private static CityWorld create(ServerLevel level, RandomState random) {
-        if (level.dimension() != Level.OVERWORLD
-                || !(level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator generator)) {
+        if (!(level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator generator)) {
             return NONE;
         }
-        VanillaTerrain terrain = new VanillaTerrain(random, generator.generatorSettings().value());
+        NoiseGeneratorSettings settings = generator.generatorSettings().value();
+        if (level.dimension() == Level.NETHER) {
+            return createNether(level, settings);
+        }
+        if (level.dimension() != Level.OVERWORLD) {
+            return NONE;
+        }
+        VanillaTerrain terrain = new VanillaTerrain(random, settings);
         if (!terrain.isUsable()) {
             AbandonedCities.LOG.warn("This world's terrain cannot be planned ahead, so it will have no cities");
             return NONE;
         }
-        WorldOptions options = SavedOptions.load(level.getServer());
+        WorldOptions options = SavedOptions.load(level, Realm.OVERWORLD);
         Planner planner = new Planner(level.getSeed(), terrain, options, Catalog.builtIn());
-        return new CityWorld(level.getSeed(), planner, new WorldBuilder(level.getSeed(), planner, terrain.seaLevel()));
+        return new CityWorld(level.getSeed(), planner, new WorldBuilder(level.getSeed(), planner, terrain.seaLevel()), null);
+    }
+
+    private static CityWorld createNether(ServerLevel level, NoiseGeneratorSettings settings) {
+        WorldOptions options = SavedOptions.load(level, Realm.NETHER);
+        if (options == null) {
+            return NONE;
+        }
+        if (settings.seaLevel() != NetherTerrain.SEA || settings.noiseSettings().minY() != 0 || settings.noiseSettings().height() != 128) {
+            AbandonedCities.LOG.warn("The Nether has an unusual height in this world, so it will have no cities");
+            return NONE;
+        }
+        Planner planner = new Planner(level.getSeed(), new NetherTerrain(level.getSeed()), options, Catalog.of(Realm.NETHER));
+        return new CityWorld(level.getSeed(), planner, new WorldBuilder(level.getSeed(), planner, NetherTerrain.SEA),
+                level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(INFERNAL_CITY));
+    }
+
+    public Realm realm() {
+        return planner.realm();
+    }
+
+    /** Puts the biome of cities where they are, on top of the ones the land would have. */
+    public NoiseBiomeResolver settle(NoiseBiomeResolver biomes, ChunkPos pos) {
+        int x = pos.getMinBlockX();
+        int z = pos.getMinBlockZ();
+        List<City> near = biome == null ? List.of() : planner.citiesTouching(x, z, x + 15, z + 15);
+        if (near.isEmpty()) {
+            return biomes;
+        }
+        List<Cavern> caverns = near.stream().map(planner::cavern).toList();
+        return (quartX, quartY, quartZ) -> {
+            double middleX = QuartPos.toBlock(quartX) + 2;
+            double middleZ = QuartPos.toBlock(quartZ) + 2;
+            return caverns.stream().anyMatch(cavern -> cavern.openness(middleX, middleZ) > SETTLED) ? biome : biomes.getNoiseBiome(quartX, quartY, quartZ);
+        };
     }
 
     public Planner planner() {
@@ -88,7 +150,8 @@ public final class CityWorld {
         try {
             builder.build(() -> new ChunkCanvas(chunk, seed), pos.getMinBlockX(), pos.getMinBlockZ(), !ruined);
         } catch (RuntimeException e) {
-            // Vanilla reports a failed chunk without saying what we were doing
+            // The game may wait for this chunk for ever before it reports anything, so say it now
+            AbandonedCities.LOG.error("Could not build the city at chunk {}", pos, e);
             throw new IllegalStateException("Could not build the city at chunk " + pos, e);
         }
     }
@@ -97,10 +160,11 @@ public final class CityWorld {
     public boolean isBuiltUp(ChunkPos pos) {
         int x = pos.getMinBlockX() + 8;
         int z = pos.getMinBlockZ() + 8;
-        for (City city : planner.citiesTouching(x - ELBOW_ROOM, z - ELBOW_ROOM, x + ELBOW_ROOM, z + ELBOW_ROOM)) {
+        int room = realm() == Realm.NETHER ? NETHER_ELBOW_ROOM : ELBOW_ROOM;
+        for (City city : planner.citiesTouching(x - room, z - room, x + room, z + room)) {
             CityPlan plan = planner.plan(city);
-            for (int dx = -ELBOW_ROOM; dx <= ELBOW_ROOM; dx += CityPlan.CELL) {
-                for (int dz = -ELBOW_ROOM; dz <= ELBOW_ROOM; dz += CityPlan.CELL) {
+            for (int dx = -room; dx <= room; dx += CityPlan.CELL) {
+                for (int dz = -room; dz <= room; dz += CityPlan.CELL) {
                     if (plan.contains(x + dx, z + dz)) {
                         return true;
                     }

@@ -1,0 +1,9 @@
+[
+  {"id": "nether_brick", "name": "Nether brick", "weight": 2.5, "favours": {"industrial": 2, "garrison": 2}, "colour": "#3a1d22"},
+  {"id": "blood_brick", "name": "Blood-red brick", "weight": 2, "favours": {"vice": 2, "capital": 1.5}, "colour": "#6b1414"},
+  {"id": "blackstone", "name": "Gilded blackstone", "weight": 2, "favours": {"capital": 3, "vice": 2}, "colour": "#3b3540"},
+  {"id": "basalt", "name": "Basalt", "weight": 2, "favours": {"port": 1.6, "mining": 2}, "colour": "#55555c"},
+  {"id": "bone", "name": "Bone", "weight": 1.4, "favours": {"necropolis": 4, "pilgrimage": 1.6}, "colour": "#d8d2b8"},
+  {"id": "warped", "name": "Warped timber", "weight": 1.5, "requires": {"temperature": [0, 0.55]}, "favours": {"mining": 1.5}, "colour": "#2b7a78"},
+  {"id": "obsidian", "name": "Obsidian", "weight": 1.2, "favours": {"gateway": 4, "pilgrimage": 1.5}, "colour": "#2a1c40"}
+]

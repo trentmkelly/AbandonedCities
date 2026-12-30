@@ -1,6 +1,7 @@
 package io.github.trentmkelly.abandonedcities.builder;
 
 import com.google.gson.Gson;
+import io.github.trentmkelly.abandonedcities.planner.Realm;
 
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -82,12 +83,12 @@ final class Design {
     }
 
     /** Every design that ships with the mod: buildings by the kind of landmark, monuments by the place they are meant for. */
-    static Map<String, List<Design>> all() {
-        Index index = load("index", reader -> new Gson().fromJson(reader, Index.class));
+    static Map<String, List<Design>> all(Realm realm) {
+        Index index = load(realm, "index", reader -> new Gson().fromJson(reader, Index.class));
         Map<String, List<Design>> result = new HashMap<>();
         for (List<String> ids : List.of(index.landmarks, index.monuments)) {
             for (String id : ids) {
-                Design design = load(id, reader -> read(id, reader));
+                Design design = load(realm, id, reader -> read(id, reader));
                 result.computeIfAbsent(design.type, key -> new ArrayList<>()).add(design);
             }
         }
@@ -109,8 +110,8 @@ final class Design {
         T parse(Reader reader);
     }
 
-    private static <T> T load(String name, Parser<T> parser) {
-        String path = "/abandonedcities/builder/designs/" + name + ".json";
+    private static <T> T load(Realm realm, String name, Parser<T> parser) {
+        String path = "/abandonedcities/builder/" + realm.folder + "designs/" + name + ".json";
         try (Reader reader = new InputStreamReader(Objects.requireNonNull(Design.class.getResourceAsStream(path), path), StandardCharsets.UTF_8)) {
             return parser.parse(reader);
         } catch (IOException e) {

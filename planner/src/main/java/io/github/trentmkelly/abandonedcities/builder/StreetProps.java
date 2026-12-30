@@ -17,6 +17,8 @@ final class StreetProps {
     private static final int REACH = 5;
     private static final String[] PAINT = {"white", "light_gray", "gray", "black", "red", "blue", "yellow", "green", "brown", "orange"};
 
+    private static final String[] DARK_PAINT = {"black", "red", "gray", "black", "brown", "purple", "red", "orange"};
+
     enum Type { LAMP, CAR, TREE, BENCH, BARRICADE, CRATER }
 
     /** @param side  the direction it faces: north, east, south, west */
@@ -152,8 +154,8 @@ final class StreetProps {
             int dz = SIDES[prop.side][1];
             canvas.set(prop.x, y + 5, prop.z, "smooth_stone_slab");
             canvas.set(prop.x + dx, y + 5, prop.z + dz, "smooth_stone_slab");
-            // A few still work, which is worse
-            canvas.set(prop.x + dx, y + 4, prop.z + dz, intact || prop.variant < 40 ? "lantern[hanging=true]" : "iron_chain");
+            // Some still work, which is worse
+            canvas.set(prop.x + dx, y + 4, prop.z + dz, prop.variant < site.decay.lights * 1000 ? "lantern[hanging=true]" : "iron_chain");
         }
     }
 
@@ -199,7 +201,8 @@ final class StreetProps {
             }
         }
         int y = Math.ceilDiv(site.ground.halves(prop.x, prop.z), 2);
-        String paint = PAINT[prop.variant % PAINT.length];
+        String[] paints = site.layout.cavern() == null ? PAINT : DARK_PAINT;
+        String paint = paints[prop.variant % paints.length];
         boolean intact = site.decay.intact;
         boolean burnt = !intact && (site.decay.soot > 0.5 || prop.variant % 11 == 0);
         for (int i = -2; i < 2; i++) {

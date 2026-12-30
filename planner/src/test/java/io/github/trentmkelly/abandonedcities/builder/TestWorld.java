@@ -1,5 +1,7 @@
 package io.github.trentmkelly.abandonedcities.builder;
 
+import io.github.trentmkelly.abandonedcities.planner.FakeNether;
+import io.github.trentmkelly.abandonedcities.planner.NetherTerrain;
 import io.github.trentmkelly.abandonedcities.planner.Terrain;
 
 import java.util.ArrayDeque;
@@ -22,7 +24,7 @@ final class TestWorld {
     private static final int HEIGHT = 340;
     private static final int MARGIN = 3;
     private static final Map<String, Boolean> PASSABLE = new ConcurrentHashMap<>();
-    private static final Pattern THIN = Pattern.compile("^(air|water|cobweb|bush|fern|large_fern|dead_bush|flower_pot|potted_[a-z_]+|leaf_litter|lever|sugar_cane|bamboo|end_rod|pointed_dripstone|tripwire_hook|tripwire|redstone_wire|sea_pickle|hanging_roots|glow_lichen"
+    private static final Pattern THIN = Pattern.compile("^(air|water|lava|cobweb|soul_fire|crimson_roots|warped_roots|crimson_fungus|warped_fungus|nether_sprouts|weeping_vines|twisting_vines|bush|fern|large_fern|dead_bush|flower_pot|potted_[a-z_]+|leaf_litter|lever|sugar_cane|bamboo|end_rod|pointed_dripstone|tripwire_hook|tripwire|redstone_wire|sea_pickle|hanging_roots|glow_lichen"
             + "|dandelion|poppy|cornflower|azure_bluet|oxeye_daisy|allium|lily_of_the_valley|lilac|peony|wildflowers|ladder|vine|scaffolding)$"
             + "|_carpet$|_door$|_fence_gate$|_button$|_plate$|_sign$|_banner$|torch$|rail$|_grass$|_bush$|_sapling$|_tulip$|_mushroom$|_shelf$|_rod$|_coral$|_coral_fan$|_petals$");
 
@@ -71,8 +73,16 @@ final class TestWorld {
         Chunk(int minX, int minZ) {
             this.minX = minX;
             this.minZ = minZ;
+            FakeNether nether = terrain instanceof NetherTerrain ? new FakeNether(7) : null;
             for (int x = minX; x < minX + 16; x++) {
                 for (int z = minZ; z < minZ + 16; z++) {
+                    if (nether != null) {
+                        int[] cave = nether.caveAt(x, z);
+                        for (int y = 0; y < 128; y++) {
+                            set(x, y, z, nether.blockAt(cave, y));
+                        }
+                        continue;
+                    }
                     int surface = surface(x, z);
                     for (int y = BOTTOM; y < Math.max(surface, terrain.seaLevel()); y++) {
                         set(x, y, z, y < surface ? "stone" : "water");

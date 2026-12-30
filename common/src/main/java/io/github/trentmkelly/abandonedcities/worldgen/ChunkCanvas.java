@@ -11,6 +11,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CrossCollisionBlock;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.WallBlock;
@@ -136,13 +137,15 @@ final class ChunkCanvas implements Canvas {
         return x >> 4 == minX >> 4 && z >> 4 == minZ >> 4 && y >= chunk.getMinY() && y <= chunk.getMaxY();
     }
 
+    /** A block the game does not know is left out: an error here would leave the whole world waiting for this chunk. */
     private static Entry parse(String block) {
         try {
             BlockState state = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, "minecraft:" + block, false).blockState();
             boolean shaped = state.getBlock() instanceof CrossCollisionBlock || state.getBlock() instanceof WallBlock;
             return new Entry(state, shaped && !block.contains("["));
         } catch (CommandSyntaxException e) {
-            throw new IllegalArgumentException("Not a block: " + block, e);
+            AbandonedCities.LOG.error("Not a block: {}", block, e);
+            return new Entry(Blocks.AIR.defaultBlockState(), false);
         }
     }
 }

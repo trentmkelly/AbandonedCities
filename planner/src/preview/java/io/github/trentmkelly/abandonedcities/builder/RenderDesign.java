@@ -1,6 +1,7 @@
 package io.github.trentmkelly.abandonedcities.builder;
 
 import io.github.trentmkelly.abandonedcities.planner.Catalog;
+import io.github.trentmkelly.abandonedcities.planner.Realm;
 import io.github.trentmkelly.abandonedcities.planner.Trait;
 import io.github.trentmkelly.abandonedcities.preview.Blocks;
 import io.github.trentmkelly.abandonedcities.preview.Tracer;
@@ -26,13 +27,15 @@ public final class RenderDesign {
     private static final int BOTTOM = -8;
     private static final int TOP = 130;
 
+    private final Realm realm;
     private final Design design;
     private final Skin skin;
     /** Null shows the building as it was drawn. */
     private final Designed ruin;
     private final Blocks blocks;
 
-    private RenderDesign(Design design, Skin skin, Designed ruin, Blocks blocks) {
+    private RenderDesign(Realm realm, Design design, Skin skin, Designed ruin, Blocks blocks) {
+        this.realm = realm;
         this.design = design;
         this.skin = skin;
         this.ruin = ruin;
@@ -50,13 +53,14 @@ public final class RenderDesign {
         try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             design = Design.read(file.getFileName().toString().replace(".json", ""), reader);
         }
-        Palette palette = Palette.all().get(args[3]);
+        Realm realm = Palette.all(Realm.NETHER).containsKey(args[3]) ? Realm.NETHER : Realm.OVERWORLD;
+        Palette palette = Palette.all(realm).get(args[3]);
         Skin skin = new Skin(palette, Skin.walls(palette, Integer.parseInt(args[4])));
         Designed ruin = null;
         if (!args[5].equals("new")) {
             boolean intact = args[5].equals("intact");
-            Trait ending = Catalog.builtIn().endings().stream().filter(each -> intact || each.id().equals(args[5])).findFirst().orElseThrow();
-            ruin = new Designed(3, design, skin, new Decay(3, ending, Palette.worn(), intact), 0, 0, 1, 0, 0);
+            Trait ending = Catalog.of(realm).endings().stream().filter(each -> intact || each.id().equals(args[5])).findFirst().orElseThrow();
+            ruin = new Designed(3, design, skin, new Decay(3, ending, Palette.worn(realm), intact), 0, 0, 1, 0, 0);
         }
         int columns = Integer.parseInt(args[6]);
         int width = Integer.parseInt(args[7]);
@@ -66,7 +70,7 @@ public final class RenderDesign {
         Graphics2D g = sheet.createGraphics();
         g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
         try (ZipFile client = new ZipFile(args[0])) {
-            RenderDesign render = new RenderDesign(design, skin, ruin, new Blocks(client));
+            RenderDesign render = new RenderDesign(realm, design, skin, ruin, new Blocks(client));
             for (int i = 0; i < shots.length; i++) {
                 String title = shots[i].substring(0, shots[i].indexOf(':'));
                 double[] v = Arrays.stream(shots[i].substring(title.length() + 1).split(",")).mapToDouble(Double::parseDouble).toArray();
@@ -107,10 +111,14 @@ public final class RenderDesign {
             String block = ruin != null ? drawn : skin.block(drawn);
             return block.startsWith(Building.LOOT) ? "chest" : block;
         }
+        if (design.type.equals("ceiling")) {
+            // Hangs from the rock
+            return y >= design.top ? "netherrack" : "air";
+        }
         if (y > 0) {
             return "air";
         }
         int street = z - design.size;
-        return y < 0 ? "dirt" : street >= 0 && street < 3 ? skin.block("paving") : street >= 3 && street < 10 ? skin.block("road") : "grass_block";
+        return y < 0 ? realm == Realm.NETHER ? "netherrack" : "dirt" : street >= 0 && street < 3 ? skin.block("paving") : street >= 3 && street < 10 ? skin.block("road") : skin.block("grass");
     }
 }

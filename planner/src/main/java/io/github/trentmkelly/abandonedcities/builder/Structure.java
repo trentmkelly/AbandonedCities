@@ -6,6 +6,9 @@ interface Structure {
     /** The first empty layer inside, level with the pavement in front. */
     int floor();
 
+    /** The first layer above everything that belongs to it. */
+    int top();
+
     /** True if there is a solid outer wall here. */
     boolean isWall(int x, int y, int z);
 

@@ -32,6 +32,8 @@ final class Decay {
     final double boards;
     final double vines;
     final double drifts;
+    /** Share of the lamps that still burn. */
+    final double lights;
     final boolean craters;
     /** What ended the city, or {@code none} if it is intact. */
     final String ending;
@@ -57,6 +59,7 @@ final class Decay {
         this.boards = intact ? 0 : ending.value("boards", 0.05);
         this.vines = intact ? 0 : ending.value("vines", 0);
         this.drifts = intact ? 0 : ending.value("drifts", 0);
+        this.lights = intact ? 1 : ending.value("lights", 0.04);
         this.craters = !intact && ending.value("craters", 0) > 0;
         this.patches = new Noise(seed ^ 0x51f1L);
         this.fine = new Noise(seed ^ 0x92a7L);

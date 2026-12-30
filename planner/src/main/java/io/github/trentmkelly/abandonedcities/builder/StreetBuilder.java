@@ -45,6 +45,9 @@ final class StreetBuilder {
     }
 
     private void column(int x, int z) {
+        if (!canvas.isOpen(x, z)) {
+            return;
+        }
         Street.Kind road = lots.roadAt(x, z);
         if (road == Kind.CANAL) {
             canal(x, z);
@@ -150,6 +153,7 @@ final class StreetBuilder {
         if (!decay.intact && patch < 0.12 + decay.plants * 0.22) {
             return roll < decay.plants * 0.7 ? "grass_block" : roll < 0.8 ? "gravel" : "coarse_dirt";
         }
+        boolean paved = !palette.road().equals("gray_concrete");
         boolean old = plan.districtAt(x, z) == CityPlan.District.OLD_CORE;
         if (kind == Kind.LANE || old && kind != Kind.HIGHWAY && kind != Kind.GRAND_AVENUE) {
             return decay.wear(palette.cobbles(), x, 1, z);
@@ -170,6 +174,9 @@ final class StreetBuilder {
                 return "yellow_concrete";
             }
         }
+        if (paved) {
+            return decay.wear(palette.road(), x, 1, z);
+        }
         return decay.intact ? "gray_concrete" : roll < 0.10 ? "gray_concrete_powder" : roll < 0.16 ? "cyan_terracotta" : roll < 0.19 ? "tuff" : "gray_concrete";
     }
 
@@ -189,7 +196,7 @@ final class StreetBuilder {
             case "white_concrete", "yellow_concrete" -> block + "_slab";
             case "gray_concrete", "gray_concrete_powder", "cyan_terracotta" -> "gray_concrete_slab";
             case "tuff" -> "tuff_slab";
-            default -> palette.cobblesSlab();
+            default -> block.equals(palette.road()) ? Dress.slab(block) : palette.cobblesSlab();
         };
     }
 
@@ -285,9 +292,13 @@ final class StreetBuilder {
                 String top = canvas.topBlock(x, z);
                 block = top.endsWith("sand") || top.equals("podzol") || top.equals("mycelium") ? top : block;
             }
-            boolean empty = block.equals(AIR);
-            String filling = empty && !(open && y == ground + 1) ? indoors(x, y, z, below) : block;
-            canvas.set(x, y, z, filling);
+            boolean empty = block.equals(AIR) && !(open && y == ground + 1);
+            String filling = empty ? indoors(x, y, z, below) : block;
+            if (empty) {
+                canvas.set(x, y, z, filling);
+            } else {
+                canvas.place(x, y, z, filling);
+            }
             below = Decay.isFloor(filling) ? filling : null;
         }
         if (open && !AIR.equals(building.blockAt(x, ground, z))) {

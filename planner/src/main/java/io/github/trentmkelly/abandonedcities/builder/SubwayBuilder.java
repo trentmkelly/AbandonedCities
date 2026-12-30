@@ -22,6 +22,8 @@ final class SubwayBuilder {
 
     private static final int FIRST_DEPTH = 15;
     private static final int LINE_DEPTH = 9;
+    /** Above the bedrock of the Nether. */
+    private static final int LOWEST = 6;
     private static final int HALL_LENGTH = 24;
     private static final double HALL_WIDTH = 8.5;
     private static final double TUNNEL_WIDTH = 4;
@@ -126,6 +128,10 @@ final class SubwayBuilder {
         for (int i = 0; i < n; i++) {
             Vec p = line.track().get(i);
             level[i] = Math.min(site.ground.level(p.x(), p.z()), site.layout.plan().heightAt(p.x(), p.z())) - depth;
+            if (site.layout.cavern() != null) {
+                // Bedrock is not far away, and a second line has to fit in between
+                level[i] = Math.max(level[i], depth == FIRST_DEPTH ? LOWEST + LINE_DEPTH : LOWEST);
+            }
             // Stay well below any earlier line that is close, wherever the land made that one dip
             for (Lines.Segment<Track> other : tracks.near(p.x(), p.z())) {
                 level[i] = Math.min(level[i], Math.min(other.owner().level[other.index() - 1], other.owner().level[other.index()]) - LINE_DEPTH);
@@ -298,14 +304,14 @@ final class SubwayBuilder {
 
     /** Low sections of a drowned city's subway are full of water. */
     private boolean flooded(int level, int y) {
-        return site.decay.ending.equals("flood") && y < level + 2;
+        return site.decay.ending.equals("flood") && site.layout.cavern() == null && y < level + 2;
     }
 
     private static String colour(Line line) {
         return switch (line.name()) {
-            case "Red Line" -> "red";
+            case "Red Line", "Wrath Line" -> "red";
             case "Blue Line" -> "blue";
-            case "Green Line" -> "green";
+            case "Green Line", "Envy Line" -> "green";
             default -> "orange";
         };
     }

@@ -1,0 +1,5 @@
+{
+  "starts": ["Mal", "Mor", "Zar", "Gor", "Dis", "Ach", "Styg", "Nar", "Xul", "Vor", "Azg", "Bel", "Ker", "Thar", "Ur", "Skar", "Grim", "Cind", "Phleg", "Tar", "Hex", "Mol", "Cer", "Dread", "Brim", "Woe", "Char", "Khar", "Ob", "Vex"],
+  "ends": ["goth", "zur", "oth", "bane", "gash", "math", "rax", "ereth", "heim", "eron", "pyre", "maw", "rath", "aroth", "spire", "hollow", "fell", "moor", "agor", "ul", "ys", "thorn", "ezzar", "ion"],
+  "town_patterns": ["{n}"]
+}

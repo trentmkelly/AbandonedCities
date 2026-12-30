@@ -3,6 +3,7 @@ package io.github.trentmkelly.abandonedcities.map;
 import io.github.trentmkelly.abandonedcities.AbandonedCities;
 import io.github.trentmkelly.abandonedcities.planner.Catalog;
 import io.github.trentmkelly.abandonedcities.planner.LandmarkType;
+import io.github.trentmkelly.abandonedcities.planner.Realm;
 import io.github.trentmkelly.abandonedcities.worldgen.CityRules;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
@@ -17,6 +18,7 @@ import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.saveddata.maps.MapDecorationType;
 import net.minecraft.world.level.saveddata.maps.MapDecorationTypes;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -41,13 +43,15 @@ public final class CityItems {
     }
 
     public static void register(Registrar registrar) {
-        registrar.add(Registries.GAME_RULE, id("ruined_cities"), () -> CityRules.RUINED_CITIES);
+        for (String rule : List.of("ruined_cities", "city_spacing", "nether_cities", "nether_city_spacing", "nether_city_size")) {
+            registrar.add(Registries.GAME_RULE, id(rule), () -> CityRules.ALL.get(rule));
+        }
         registrar.add(Registries.DATA_COMPONENT_TYPE, id("open_sheet"), () -> OPEN_SHEET);
         registrar.add(Registries.ITEM, CITY_MAP,
                 () -> new CityMapItem(new Item.Properties().setId(ResourceKey.create(Registries.ITEM, CITY_MAP))
                         // The number of the map changes whenever it is turned over, and means nothing to players
                         .component(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT.withHidden(DataComponents.MAP_ID, true))));
-        Stream.concat(Catalog.builtIn().landmarks().stream().map(LandmarkType::id), OTHER_ICONS.stream())
+        Stream.concat(Arrays.stream(Realm.values()).flatMap(realm -> Catalog.of(realm).landmarks().stream()).map(LandmarkType::id), OTHER_ICONS.stream())
                 .forEach(icon -> registrar.add(Registries.MAP_DECORATION_TYPE, id(icon), () -> new MapDecorationType(id(icon), true, false)));
     }
 

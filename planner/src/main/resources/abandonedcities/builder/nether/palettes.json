@@ -1,0 +1,65 @@
+{
+  "nether_brick": {
+    "walls": [["nether_bricks", "polished_blackstone"], ["nether_bricks", "chiseled_nether_bricks"], ["red_nether_bricks", "nether_bricks"], ["polished_blackstone_bricks", "nether_bricks"], ["nether_bricks", "smooth_basalt"]],
+    "towers": [["nether_bricks", "polished_blackstone_bricks"], ["polished_blackstone", "nether_bricks"], ["red_nether_bricks", "polished_blackstone"]],
+    "foundation": "blackstone", "roof": "polished_blackstone_bricks", "roof_stairs": "polished_blackstone_brick_stairs", "roof_slab": "polished_blackstone_brick_slab", "flat_roof": "polished_blackstone",
+    "floor": "crimson_planks", "wood": "crimson", "paving": ["polished_blackstone_bricks", "nether_bricks"], "paving_slab": "polished_blackstone_brick_slab", "cobbles": "nether_bricks", "cobbles_slab": "nether_brick_slab",
+    "carved": "nether_bricks", "carved_stairs": "nether_brick_stairs", "carved_slab": "nether_brick_slab", "carved_wall": "nether_brick_wall",
+    "road": "blackstone", "grass": "netherrack",
+    "imports": [["quartz_bricks", "smooth_quartz"], ["purpur_block", "obsidian"], ["gilded_blackstone", "blackstone"], ["bone_block", "red_nether_bricks"], ["deepslate_tiles", "crying_obsidian"]]
+  },
+  "blood_brick": {
+    "walls": [["red_nether_bricks", "polished_blackstone_bricks"], ["red_nether_bricks", "polished_blackstone"], ["polished_blackstone_bricks", "red_nether_bricks"], ["crimson_planks", "polished_blackstone_bricks"], ["red_terracotta", "nether_bricks"]],
+    "towers": [["red_nether_bricks", "polished_blackstone"], ["polished_blackstone", "red_nether_bricks"], ["red_nether_bricks", "smooth_quartz"]],
+    "foundation": "polished_blackstone_bricks", "roof": "nether_bricks", "roof_stairs": "nether_brick_stairs", "roof_slab": "nether_brick_slab", "flat_roof": "nether_bricks",
+    "floor": "crimson_planks", "wood": "crimson", "paving": ["polished_blackstone", "red_nether_bricks"], "paving_slab": "polished_blackstone_slab", "cobbles": "nether_bricks", "cobbles_slab": "nether_brick_slab",
+    "carved": "red_nether_bricks", "carved_stairs": "red_nether_brick_stairs", "carved_slab": "red_nether_brick_slab", "carved_wall": "red_nether_brick_wall",
+    "road": "blackstone", "grass": "crimson_nylium",
+    "imports": [["quartz_bricks", "smooth_quartz"], ["purpur_block", "obsidian"], ["gilded_blackstone", "blackstone"], ["bone_block", "red_nether_bricks"], ["deepslate_tiles", "crying_obsidian"]]
+  },
+  "blackstone": {
+    "walls": [["polished_blackstone_bricks", "gilded_blackstone"], ["polished_blackstone", "chiseled_polished_blackstone"], ["blackstone", "gilded_blackstone"], ["polished_blackstone_bricks", "polished_blackstone"], ["deepslate_tiles", "gilded_blackstone"]],
+    "towers": [["polished_blackstone_bricks", "gilded_blackstone"], ["polished_blackstone", "polished_blackstone_bricks"], ["black_concrete", "gilded_blackstone"]],
+    "foundation": "blackstone", "roof": "red_nether_bricks", "roof_stairs": "red_nether_brick_stairs", "roof_slab": "red_nether_brick_slab", "flat_roof": "blackstone",
+    "floor": "crimson_planks", "wood": "crimson", "paving": ["polished_blackstone", "chiseled_polished_blackstone"], "paving_slab": "polished_blackstone_slab", "cobbles": "blackstone", "cobbles_slab": "blackstone_slab",
+    "carved": "polished_blackstone_bricks", "carved_stairs": "polished_blackstone_brick_stairs", "carved_slab": "polished_blackstone_brick_slab", "carved_wall": "polished_blackstone_brick_wall",
+    "road": "nether_bricks", "grass": "netherrack",
+    "imports": [["quartz_bricks", "smooth_quartz"], ["purpur_block", "obsidian"], ["gilded_blackstone", "blackstone"], ["bone_block", "red_nether_bricks"], ["deepslate_tiles", "crying_obsidian"]]
+  },
+  "basalt": {
+    "walls": [["smooth_basalt", "polished_blackstone_bricks"], ["polished_deepslate", "smooth_basalt"], ["smooth_basalt", "nether_bricks"], ["deepslate_bricks", "smooth_basalt"], ["gray_terracotta", "smooth_basalt"]],
+    "towers": [["smooth_basalt", "polished_deepslate"], ["polished_deepslate", "nether_bricks"], ["deepslate_tiles", "smooth_basalt"]],
+    "foundation": "smooth_basalt", "roof": "warped_planks", "roof_stairs": "warped_stairs", "roof_slab": "warped_slab", "flat_roof": "deepslate_tiles",
+    "floor": "warped_planks", "wood": "warped", "paving": ["polished_deepslate", "smooth_basalt"], "paving_slab": "polished_deepslate_slab", "cobbles": "cobbled_deepslate", "cobbles_slab": "cobbled_deepslate_slab",
+    "carved": "polished_deepslate", "carved_stairs": "polished_deepslate_stairs", "carved_slab": "polished_deepslate_slab", "carved_wall": "polished_deepslate_wall",
+    "road": "blackstone", "grass": "soul_soil",
+    "imports": [["quartz_bricks", "smooth_quartz"], ["purpur_block", "obsidian"], ["gilded_blackstone", "blackstone"], ["bone_block", "red_nether_bricks"], ["deepslate_tiles", "crying_obsidian"]]
+  },
+  "bone": {
+    "walls": [["bone_block", "nether_bricks"], ["quartz_bricks", "bone_block"], ["bone_block", "polished_blackstone_bricks"], ["calcite", "red_nether_bricks"], ["smooth_quartz", "bone_block"]],
+    "towers": [["quartz_bricks", "nether_bricks"], ["bone_block", "smooth_quartz"], ["smooth_quartz", "polished_blackstone_bricks"]],
+    "foundation": "polished_blackstone_bricks", "roof": "red_nether_bricks", "roof_stairs": "red_nether_brick_stairs", "roof_slab": "red_nether_brick_slab", "flat_roof": "bone_block",
+    "floor": "crimson_planks", "wood": "crimson", "paving": ["quartz_bricks", "polished_blackstone_bricks"], "paving_slab": "smooth_quartz_slab", "cobbles": "polished_blackstone_bricks", "cobbles_slab": "polished_blackstone_brick_slab",
+    "carved": "smooth_quartz", "carved_stairs": "smooth_quartz_stairs", "carved_slab": "smooth_quartz_slab", "carved_wall": "polished_calcite_wall",
+    "road": "blackstone", "grass": "soul_soil",
+    "imports": [["quartz_bricks", "smooth_quartz"], ["purpur_block", "obsidian"], ["gilded_blackstone", "blackstone"], ["bone_block", "red_nether_bricks"], ["deepslate_tiles", "crying_obsidian"]]
+  },
+  "warped": {
+    "walls": [["warped_planks", "stripped_warped_stem"], ["stripped_warped_hyphae", "polished_blackstone_bricks"], ["dark_prismarine", "warped_planks"], ["cyan_terracotta", "stripped_warped_stem"], ["polished_blackstone_bricks", "warped_planks"]],
+    "towers": [["dark_prismarine", "polished_blackstone_bricks"], ["polished_blackstone_bricks", "warped_planks"], ["cyan_terracotta", "polished_blackstone"]],
+    "foundation": "blackstone", "roof": "nether_bricks", "roof_stairs": "nether_brick_stairs", "roof_slab": "nether_brick_slab", "flat_roof": "warped_planks",
+    "floor": "crimson_planks", "wood": "warped", "paving": ["blackstone", "polished_blackstone_bricks"], "paving_slab": "blackstone_slab", "cobbles": "cobbled_deepslate", "cobbles_slab": "cobbled_deepslate_slab",
+    "carved": "polished_blackstone", "carved_stairs": "polished_blackstone_stairs", "carved_slab": "polished_blackstone_slab", "carved_wall": "polished_blackstone_wall",
+    "road": "nether_bricks", "grass": "warped_nylium",
+    "imports": [["quartz_bricks", "smooth_quartz"], ["purpur_block", "obsidian"], ["gilded_blackstone", "blackstone"], ["bone_block", "red_nether_bricks"], ["deepslate_tiles", "crying_obsidian"]]
+  },
+  "obsidian": {
+    "walls": [["obsidian", "polished_blackstone_bricks"], ["black_concrete", "obsidian"], ["purple_terracotta", "obsidian"], ["polished_blackstone", "crying_obsidian"], ["deepslate_tiles", "obsidian"]],
+    "towers": [["obsidian", "purpur_block"], ["black_concrete", "crying_obsidian"], ["polished_blackstone", "obsidian"]],
+    "foundation": "obsidian", "roof": "purpur_block", "roof_stairs": "purpur_stairs", "roof_slab": "purpur_slab", "flat_roof": "obsidian",
+    "floor": "warped_planks", "wood": "warped", "paving": ["polished_blackstone_bricks", "obsidian"], "paving_slab": "polished_blackstone_brick_slab", "cobbles": "blackstone", "cobbles_slab": "blackstone_slab",
+    "carved": "polished_blackstone_bricks", "carved_stairs": "polished_blackstone_brick_stairs", "carved_slab": "polished_blackstone_brick_slab", "carved_wall": "polished_blackstone_brick_wall",
+    "road": "blackstone", "grass": "soul_soil",
+    "imports": [["quartz_bricks", "smooth_quartz"], ["purpur_block", "obsidian"], ["gilded_blackstone", "blackstone"], ["bone_block", "red_nether_bricks"], ["deepslate_tiles", "crying_obsidian"]]
+  }
+}

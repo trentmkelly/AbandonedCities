@@ -2,7 +2,9 @@ package io.github.trentmkelly.abandonedcities.worldgen;
 
 import com.mojang.serialization.Codec;
 import io.github.trentmkelly.abandonedcities.AbandonedCities;
+import net.minecraft.advancements.predicates.MinMaxBounds;
 import net.minecraft.commands.arguments.BooleanArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.flag.FeatureFlagSet;
 import net.minecraft.world.level.gamerules.GameRule;
@@ -10,15 +12,45 @@ import net.minecraft.world.level.gamerules.GameRuleCategory;
 import net.minecraft.world.level.gamerules.GameRuleType;
 import net.minecraft.world.level.gamerules.GameRuleTypeVisitor;
 
-/** Game rules, which players can set for each world when they create it, or later with a command. */
+import java.util.Map;
+
+/**
+ * Game rules, because players can set those on the screen that creates a world. Where cities are is settled the first
+ * time a world is opened; only {@link #RUINED_CITIES} can still be changed later.
+ */
 public final class CityRules {
 
+    static final int LEAST_SPACING = 800;
+    static final int MOST_SPACING = 30000;
+    static final int LEAST_SIZE = 120;
+    static final int MOST_SIZE = 600;
+
     private static final GameRuleCategory CATEGORY = GameRuleCategory.register(Identifier.fromNamespaceAndPath(AbandonedCities.MOD_ID, "cities"));
+    private static final SavedOptions.Defaults DEFAULTS = SavedOptions.defaults();
 
     /** Whether cities are ruined, or look as they did before their end. Only matters while a chunk is generated. */
-    public static final GameRule<Boolean> RUINED_CITIES = new GameRule<>(CATEGORY, GameRuleType.BOOL, BooleanArgument.INSTANCE,
-            GameRuleTypeVisitor::visitBoolean, Codec.BOOL, value -> value ? 1 : 0, true, FeatureFlagSet.of());
+    public static final GameRule<Boolean> RUINED_CITIES = yesOrNo(true);
+    /** Average distance between cities, in blocks. */
+    static final GameRule<Integer> CITY_SPACING = number(DEFAULTS.citySpacing(), LEAST_SPACING, MOST_SPACING);
+    static final GameRule<Boolean> NETHER_CITIES = yesOrNo(DEFAULTS.netherCities());
+    static final GameRule<Integer> NETHER_CITY_SPACING = number(DEFAULTS.netherCitySpacing(), LEAST_SPACING, MOST_SPACING);
+    /** Radius of the largest city in the Nether, in blocks. */
+    static final GameRule<Integer> NETHER_CITY_SIZE = number(DEFAULTS.netherCitySize(), LEAST_SIZE, MOST_SIZE);
+
+    /** Every rule under the name it is registered with. */
+    public static final Map<String, GameRule<?>> ALL = Map.of("ruined_cities", RUINED_CITIES, "city_spacing", CITY_SPACING,
+            "nether_cities", NETHER_CITIES, "nether_city_spacing", NETHER_CITY_SPACING, "nether_city_size", NETHER_CITY_SIZE);
 
     private CityRules() {
+    }
+
+    private static GameRule<Boolean> yesOrNo(boolean normally) {
+        return new GameRule<>(CATEGORY, GameRuleType.BOOL, BooleanArgument.INSTANCE, GameRuleTypeVisitor::visitBoolean, Codec.BOOL,
+                value -> value ? 1 : 0, normally, FeatureFlagSet.of());
+    }
+
+    private static GameRule<Integer> number(int normally, int least, int most) {
+        return new GameRule<>(CATEGORY, GameRuleType.INT, new IntegerArgument(MinMaxBounds.Bounds.between(least, most)),
+                GameRuleTypeVisitor::visitInteger, Codec.intRange(least, most), value -> value, normally, FeatureFlagSet.of());
     }
 }

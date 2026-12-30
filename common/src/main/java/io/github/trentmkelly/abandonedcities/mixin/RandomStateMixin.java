@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.Unique;
 
 /** Keeps each dimension's cities next to the noise they were planned from, so both are forgotten together. */
 @Mixin(RandomState.class)
-abstract class RandomStateMixin implements CityWorld.Holder {
+abstract class RandomStateMixin implements CityWorld.Keeper {
 
     @Unique
     private volatile CityWorld abandonedcities$cities;

@@ -5,8 +5,9 @@
     python3 designs/look.py fire_station --at 14,2.6,20,180,5   from a point: x, y, z, yaw, pitch (repeat for more; write --at=-8,... if x is negative)
         yaw 0 looks south, 90 west, 180 north, 270 east; positive pitch looks down; eyes are 1.6 above the floor's top
     --city red_brick   one of: sandstone red_sandstone white_plaster mud_brick red_brick pale_limestone dark_stone timber grey_granite concrete
+                       and in the Nether: nether_brick blood_brick blackstone basalt bone warped obsidian
     --walls 1          another pair of wall blocks from the same city
-    --ending fire      ruined, by one of: flood quarantine fire exodus siege sand freeze overgrown
+    --ending fire      ruined, by one of: flood quarantine fire exodus siege sand freeze overgrown; or intact, with the lights on
     --out FILE         where to put the picture (printed at the end)
 """
 import argparse
@@ -20,7 +21,7 @@ import sys
 import time
 
 from check import client
-from kit import OUTPUT, ROOT
+from kit import ROOT, WORLDS, output
 
 PICTURES = os.path.join(ROOT, "build/designs")
 
@@ -39,7 +40,7 @@ def compile_renderer():
     sources = [os.path.join(folder, name) for kind in ("main", "preview") for folder, _, names in os.walk(os.path.join(ROOT, "planner/src", kind, "java"))
                for name in names if name.endswith(".java")]
     resources = os.path.join(ROOT, "planner/src/main/resources")
-    changed = max(map(os.path.getmtime, sources + glob.glob(os.path.join(resources, "abandonedcities/*/*.json"))))
+    changed = max(map(os.path.getmtime, sources + glob.glob(os.path.join(resources, "abandonedcities/*/*.json")) + glob.glob(os.path.join(resources, "abandonedcities/*/nether/*.json"))))
     os.makedirs(PICTURES, exist_ok=True)
     folder = os.path.join(PICTURES, f"classes-{int(changed)}")
     with open(os.path.join(PICTURES, "compile.lock"), "w") as lock:
@@ -79,13 +80,16 @@ def main():
     parser.add_argument("design")
     parser.add_argument("--floors", type=float, nargs="+")
     parser.add_argument("--at", action="append")
-    parser.add_argument("--city", default="red_brick")
+    parser.add_argument("--city", help="red_brick, or nether_brick for what belongs in the Nether")
     parser.add_argument("--walls", default="0")
     parser.add_argument("--ending", default="new")
     parser.add_argument("--out")
     options = parser.parse_args()
     classes = compile_renderer()
-    file = os.path.join(OUTPUT, options.design + ".json")
+    world = next((each for each in WORLDS if os.path.exists(os.path.join(output(each), options.design + ".json"))), None)
+    if not world:
+        raise SystemExit(f"There is no {options.design} yet; run its script first")
+    file = os.path.join(output(world), options.design + ".json")
     with open(file) as drawing:
         head = drawing.read(400)
     number = lambda key: int(head.split(f'"{key}":')[1].split(",")[0])
@@ -109,7 +113,7 @@ def main():
     slot = open(os.path.join(PICTURES, f"slot{os.getpid() % 2}.lock"), "w")
     fcntl.flock(slot, fcntl.LOCK_EX)
     subprocess.run([java("java"), "-Xmx500m", "-XX:ActiveProcessorCount=6", "-Djava.awt.headless=true", "-cp", classes + os.pathsep + gson(),
-                    "io.github.trentmkelly.abandonedcities.builder.RenderDesign", client(), file, out, options.city, options.walls, options.ending,
+                    "io.github.trentmkelly.abandonedcities.builder.RenderDesign", client(), file, out, options.city or {"overworld": "red_brick", "nether": "nether_brick"}[world], options.walls, options.ending,
                     str(columns), str(width), str(tall), *shots], check=True)
     print(out)
 

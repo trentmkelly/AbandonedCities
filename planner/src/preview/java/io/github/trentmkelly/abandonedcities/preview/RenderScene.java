@@ -4,7 +4,10 @@ import io.github.trentmkelly.abandonedcities.builder.Canvas;
 import io.github.trentmkelly.abandonedcities.builder.WorldBuilder;
 import io.github.trentmkelly.abandonedcities.planner.Catalog;
 import io.github.trentmkelly.abandonedcities.planner.City;
+import io.github.trentmkelly.abandonedcities.planner.FakeNether;
 import io.github.trentmkelly.abandonedcities.planner.FakeTerrain;
+import io.github.trentmkelly.abandonedcities.planner.NetherTerrain;
+import io.github.trentmkelly.abandonedcities.planner.Realm;
 import io.github.trentmkelly.abandonedcities.planner.Planner;
 import io.github.trentmkelly.abandonedcities.planner.Rand;
 import io.github.trentmkelly.abandonedcities.planner.Terrain;
@@ -26,6 +29,9 @@ public final class RenderScene {
     private static final int TOP = 320;
     /** Shows cities as they were before their end. */
     private static final boolean INTACT = Boolean.getBoolean("intact");
+    /** Shows cities of the Nether. */
+    private static final boolean NETHER = Boolean.getBoolean("nether");
+    private static final FakeNether CAVES = new FakeNether(5);
 
     private final Terrain terrain;
     private final Blocks blocks;
@@ -40,7 +46,7 @@ public final class RenderScene {
         this.blocks = blocks;
         this.builder = builder;
         this.saved = saved;
-        this.tracer = new Tracer(blocks, BOTTOM, TOP, this::chunk);
+        this.tracer = new Tracer(blocks, BOTTOM, TOP, this::chunk, NETHER);
     }
 
     /**
@@ -63,8 +69,9 @@ public final class RenderScene {
             return;
         }
         long seed = Long.parseLong(args[2]);
-        Terrain terrain = new FakeTerrain(seed);
-        Planner planner = new Planner(seed, terrain, WorldOptions.DEFAULT, Catalog.builtIn());
+        Terrain terrain = NETHER ? new NetherTerrain(seed) : new FakeTerrain(seed);
+        Planner planner = new Planner(seed, terrain, NETHER ? WorldOptions.forNether(2400, 420) : WorldOptions.DEFAULT,
+                Catalog.of(NETHER ? Realm.NETHER : Realm.OVERWORLD));
         List<City> cities = planner.citiesIn(-8000, -8000, 8000, 8000);
         City city = cities.stream().filter(c -> c.identity().name().toLowerCase(Locale.ROOT).contains(args[3].toLowerCase(Locale.ROOT)))
                 .findFirst().orElse(null);
@@ -114,6 +121,15 @@ public final class RenderScene {
                 saved.read(cx, cz, this::set);
                 return;
             }
+            if (NETHER) {
+                for (int i = 0; i < 256; i++) {
+                    int[] cave = CAVES.caveAt(minX + i % 16, minZ + i / 16);
+                    for (int y = 0; y < 128; y++) {
+                        set(minX + i % 16, y, minZ + i / 16, CAVES.blockAt(cave, y));
+                    }
+                }
+                return;
+            }
             for (int i = 0; i < 256; i++) {
                 int x = minX + i % 16;
                 int z = minZ + i / 16;
@@ -148,7 +164,7 @@ public final class RenderScene {
         @Override
         public boolean isSolid(int x, int y, int z) {
             Blocks.Model model = blocks.models.get(at(x, y, z));
-            return model != null && !model.name().equals("water");
+            return model != null && !model.name().equals("water") && !model.name().equals("lava");
         }
 
         @Override

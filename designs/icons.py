@@ -40,6 +40,21 @@ ICONS = {
     'observatory':     '.s.... sss.y. .sss.. ..sss. ..ns.. .n..n.',
     'opera_house':     'yyyyyy ykyyky yyyyyy ykkkky .ykky. ..yy..',
     'lighthouse':      'y.rr.y .yyyy. y.ww.y ..rr.. ..ww.. .rrrr.',
+    'tribunal':            '..dd.. yyyyyy y.dd.y yy..yy ..dd.. .dddd.',
+    'soul_registry':       'wwww.. wccw.. wwwwr. wccrr. wwrrw. wwww..',
+    'garrison':            'r....r .r..r. ..rr.. ..rr.. .d..d. d....d',
+    'house_of_correction': 'd.d... .d.d.. ..d... ..dddd ..dood ..dddd',
+    'bone_market':         'ww..ww wwwwww ..ww.. ..ww.. wwwwww ww..ww',
+    'infernal_engine':     '.d.dd. dddddd .doodd ddoyd. dddddd .dd.d.',
+    'soul_foundry':        'd....d d.cc.d dcwwcd dcwwcd .dccd. ..dd..',
+    'lava_docks':          '...w.. ..ww.. .www.. ...n.. nnnnnn oyooyo',
+    'portal_terminal':     'dddddd dvvpvd dvpvvd dvvvpd dpvvvd dddddd',
+    'overlord_palace':     'y.yy.y y.yy.y yyyyyy yryyry yyyyyy rrrrrr',
+    'gambling_den':        'rrrrrr rwrrwr rrwwrr rrwwrr rwrrwr rrrrrr',
+    'ossuary':             '.wwww. wwwwww wkwwkw wwkkww .wwww. .w..w.',
+    'black_cathedral':     '..dd.. ..dd.. ..dd.. ..dd.. dddddd ..dd..',
+    'blood_arena':         '.rrrr. rruurr ruuuur ruuuur rruurr .rrrr.',
+    'watcher':             '...... .oooo. oykkyo oykkyo .oooo. ......',
     'square':          '...... ..yy.. .yyyy. .yyyy. ..yy.. ......',
     'station':         '...... ..bb.. .bwwb. .bwwb. ..bb.. ......',
     'interchange':     '.rrrr. rwwwwr rwbbwr rwbbwr rwwwwr .rrrr.',
@@ -98,7 +113,8 @@ def outlined(rows):
 if __name__ == '__main__':
     textures = Path(sys.argv[1]) if len(sys.argv) > 1 else (
         Path(__file__).parent.parent / 'common/src/main/resources/assets/abandonedcities/textures')
-    landmarks = json.loads((Path(__file__).parent.parent / 'planner/src/main/resources/abandonedcities/planner/landmarks.json').read_text())
+    data = Path(__file__).parent.parent / 'planner/src/main/resources/abandonedcities/planner'
+    landmarks = [landmark for file in ('landmarks.json', 'nether/landmarks.json') for landmark in json.loads((data / file).read_text())]
     missing = {landmark['id'] for landmark in landmarks} - ICONS.keys()
     assert not missing, f'No icon for {missing}'
     for name, drawing in ICONS.items():

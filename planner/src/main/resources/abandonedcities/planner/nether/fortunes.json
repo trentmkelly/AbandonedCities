@@ -1,0 +1,7 @@
+[
+  {"id": "boomed", "name": "Grew fat on a great war", "weight": 1.2, "values": {"size": 1.2, "old_core": 0.16, "downtown": 1.35, "suburbs": 0.9}},
+  {"id": "steady", "name": "Never short of new arrivals", "weight": 2, "values": {"size": 1, "old_core": 0.24, "downtown": 1, "suburbs": 0.8}},
+  {"id": "peaked_early", "name": "Forgotten by its lord", "weight": 1.2, "values": {"size": 0.85, "old_core": 0.46, "downtown": 0.5, "suburbs": 0.3}},
+  {"id": "always_poor", "name": "Only the damned lived here", "weight": 1, "favours": {"capital": 0.1, "vice": 0.4}, "values": {"size": 0.75, "old_core": 0.3, "downtown": 0.6, "suburbs": 0.6}},
+  {"id": "rebuilt", "name": "Razed and rebuilt again and again", "weight": 0.8, "values": {"size": 1, "old_core": 0.1, "downtown": 1.2, "suburbs": 0.8}}
+]

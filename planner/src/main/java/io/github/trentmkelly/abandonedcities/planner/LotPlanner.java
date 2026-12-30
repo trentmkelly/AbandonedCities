@@ -26,14 +26,17 @@ final class LotPlanner {
     private final CityPlan plan;
     private final List<Street> streets;
     private final List<Highway> highways;
+    /** Null under the open sky. */
+    private final Cavern cavern;
     private final Rand rand;
     private final int size;
     private final short[] cells;
     private final boolean[] built;
     private final List<Lot> lots = new ArrayList<>();
 
-    LotPlanner(long seed, CityPlan plan, List<Street> streets, List<Highway> highways) {
+    LotPlanner(long seed, CityPlan plan, List<Street> streets, List<Highway> highways, Cavern cavern) {
         this.plan = plan;
+        this.cavern = cavern;
         this.streets = streets;
         this.highways = highways;
         this.rand = Rand.at(seed, "lots", plan.city().cellX(), plan.city().cellZ());
@@ -250,6 +253,19 @@ final class LotPlanner {
         claim(lot, use, district, storeys, -1);
     }
 
+    /** As many storeys as fit under the rock. Those that have to be cut differ a little, so that roofs do not line up. */
+    private int fit(int storeys, Use use, int[] box, int ground) {
+        if (cavern == null || storeys == 0 || use == Use.LANDMARK) {
+            return storeys;
+        }
+        int minX = plan.minX() + box[0] * CELL;
+        int minZ = plan.minZ() + box[1] * CELL;
+        int room = cavern.headroom(minX, minZ, plan.minX() + (box[2] + 1) * CELL, plan.minZ() + (box[3] + 1) * CELL) - ground;
+        // A shop is a block higher, and roofs take up to six
+        int most = Math.max(1, (room - 9) / (use == Use.WAREHOUSE ? 6 : 4));
+        return storeys <= most ? storeys : Math.max(1, most - Math.floorMod(minX * 7 + minZ * 13, 4));
+    }
+
     private boolean hasFrontage(int[] lot) {
         for (int i : lot) {
             int cx = i % size;
@@ -278,9 +294,10 @@ final class LotPlanner {
         if (storeys > 0 && use != Use.LANDMARK) {
             build(lot, use, box, id);
         }
+        int ground = (int) Math.round(total / lot.length);
         lots.add(new Lot(use, district, plan.minX() + box[0] * CELL, plan.minZ() + box[1] * CELL,
                 plan.minX() + (box[2] + 1) * CELL - 1, plan.minZ() + (box[3] + 1) * CELL - 1, lot.length * CELL * CELL,
-                storeys, (int) Math.round(total / lot.length), landmark));
+                fit(storeys, use, box, ground), ground, landmark));
     }
 
     /** Marks the part of a lot that its building covers. */
@@ -389,8 +406,13 @@ final class LotPlanner {
         if (best >= 0) {
             Lot lot = lots.get(best);
             lots.set(best, new Lot(Use.OFFICES, lot.district(), lot.minX(), lot.minZ(), lot.maxX(), lot.maxZ(), lot.area(),
-                    46, lot.ground(), lot.landmark()));
+                    cavern == null ? 46 : highest(lot), lot.ground(), lot.landmark()));
         }
+    }
+
+    /** Storeys of a tower that nearly touches the roof of the cavern. */
+    private int highest(Lot lot) {
+        return Math.max(lot.storeys(), (cavern.headroom(lot.minX(), lot.minZ(), lot.maxX(), lot.maxZ()) - lot.ground() - 7) / 4);
     }
 
     private int[] box(int[] piece) {

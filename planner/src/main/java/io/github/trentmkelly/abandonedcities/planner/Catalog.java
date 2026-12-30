@@ -15,7 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /** Everything a city's identity can be made of. */
-public record Catalog(List<Trait> purposes, List<Trait> materials, List<Trait> traditions, List<Trait> fortunes,
+public record Catalog(Realm realm, List<Trait> purposes, List<Trait> materials, List<Trait> traditions, List<Trait> fortunes,
                       List<Trait> endings, List<Trait> quirks, List<LandmarkType> landmarks, NameParts nameParts) {
 
     public record NameParts(List<String> starts, List<String> ends, List<String> townPatterns) {
@@ -25,13 +25,18 @@ public record Catalog(List<Trait> purposes, List<Trait> materials, List<Trait> t
     private static final Gson GSON = new GsonBuilder()
             .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES).create();
 
-    /** The catalogue that ships with the mod. */
+    /** The catalogue that ships with the mod, for ordinary cities. */
     public static Catalog builtIn() {
+        return of(Realm.OVERWORLD);
+    }
+
+    public static Catalog of(Realm realm) {
         Type traits = new TypeToken<List<Trait>>() { }.getType();
         Type landmarks = new TypeToken<List<LandmarkType>>() { }.getType();
-        return new Catalog(read("purposes", traits), read("materials", traits), read("traditions", traits),
-                read("fortunes", traits), read("endings", traits), read("quirks", traits),
-                read("landmarks", landmarks), read("names", NameParts.class));
+        String in = realm.folder;
+        return new Catalog(realm, read(in + "purposes", traits), read(in + "materials", traits), read(in + "traditions", traits),
+                read(in + "fortunes", traits), read(in + "endings", traits), read(in + "quirks", traits),
+                read(in + "landmarks", landmarks), read(in + "names", NameParts.class));
     }
 
     private static <T> T read(String name, Type type) {

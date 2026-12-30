@@ -4,6 +4,7 @@ import com.google.gson.FieldNamingPolicy;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
+import io.github.trentmkelly.abandonedcities.planner.Realm;
 
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -22,22 +23,32 @@ import java.util.Objects;
  * @param towers  the same for tall ones
  * @param wood    wood type of doors, fences and furniture
  * @param carved  a stone that also comes as stairs, slabs and walls, for the details of grand buildings
+ * @param road    what covers the streets, unless that is asphalt
+ * @param grass    what covers open ground, unless that is grass
+ * @param imports  pairs of wall blocks that came from elsewhere, for a few buildings
  */
 record Palette(List<List<String>> walls, List<List<String>> towers, String foundation, String roof, String roofStairs,
                String roofSlab, String flatRoof, String floor, String wood, List<String> paving, String pavingSlab,
-               String cobbles, String cobblesSlab, String carved, String carvedStairs, String carvedSlab, String carvedWall) {
+               String cobbles, String cobblesSlab, String carved, String carvedStairs, String carvedSlab, String carvedWall,
+               String road, String grass, List<List<String>> imports) {
 
     private static final Gson GSON = new GsonBuilder()
             .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES).create();
 
+    Palette {
+        road = road == null ? "gray_concrete" : road;
+        grass = grass == null ? "grass_block" : grass;
+        imports = imports == null ? Building.IMPORTED : imports;
+    }
+
     /** By the id of the city's material. */
-    static Map<String, Palette> all() {
-        return read("palettes", new TypeToken<Map<String, Palette>>() { }.getType());
+    static Map<String, Palette> all(Realm realm) {
+        return read(realm.folder + "palettes", new TypeToken<Map<String, Palette>>() { }.getType());
     }
 
     /** What each block looks like after years of neglect. */
-    static Map<String, List<String>> worn() {
-        return read("worn", new TypeToken<Map<String, List<String>>>() { }.getType());
+    static Map<String, List<String>> worn(Realm realm) {
+        return read(realm.folder + "worn", new TypeToken<Map<String, List<String>>>() { }.getType());
     }
 
     private static <T> T read(String name, Type type) {

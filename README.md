@@ -3,8 +3,8 @@
 A Minecraft mod about ruined cities that were built for a reason, fit the land around them, and ended in a way you can
 still read from what is left. For Minecraft 26.4.1 on Fabric and NeoForge.
 
-**Status:** early, but cities generate: streets, buildings with rooms and stairs, 29 kinds of specialty buildings,
-monuments, subways, and highways between cities. Towns are not built yet.
+**Status:** early, but cities generate, in the Overworld and in the Nether: streets, buildings with rooms and stairs, 44 kinds
+of specialty buildings, monuments, subways, and highways between cities. Towns are not built yet, and the End has no cities.
 
 ## City maps
 
@@ -13,8 +13,31 @@ and yourself. Use it to turn it over: the whole city, a close-up that follows yo
 you hold it, it names the closest landmarks or stations and points the way. It works in item frames, and the cartography
 table copies it.
 
-`/abandonedcities` (for operators) lists the nearest cities. New worlds take the distance between cities from
-`config/abandonedcities.json`; each world then keeps its own copy, since changing it would move every city.
+`/abandonedcities` (for operators) lists the nearest cities of the dimension you are in.
+
+## Cities in the Nether
+
+The Nether has cities of its own, in caverns hollowed out for them: brimstone ports, soul mines, seats of demon lords. They
+have their own materials, specialty buildings, loot and endings, and are a biome (`abandonedcities:infernal_city`) with its own fog,
+sounds and mobs. Lava runs in the canals. Towers grow down from the ceiling; if one has a shaft to the ground, there is a
+ladder in it. Highways between cities cut through rock and cross lava seas on viaducts. Fortresses and bastions keep away.
+
+In a world that already exists, Nether cities appear in chunks that have not been generated yet.
+
+## Settings
+
+These are game rules, on the Create World screen under *More > Game Rules*:
+
+| Game rule | Normally | What it does |
+|---|---|---|
+| `abandonedcities:ruined_cities` | true | See below. The only one that can be changed later. |
+| `abandonedcities:city_spacing` | 4000 | Average distance between cities, in blocks. 2000 is common, 10000 is very rare. |
+| `abandonedcities:nether_cities` | true | Whether the Nether has cities. |
+| `abandonedcities:nether_city_spacing` | 2400 | Average distance between Nether cities, in Nether blocks. |
+| `abandonedcities:nether_city_size` | 420 | Radius of the largest Nether city, in blocks. |
+
+Where cities are is decided when a world is first opened, and kept in `abandonedcities.json` in the world's folder, since
+changing it would move every city. `config/abandonedcities.json` sets what these rules start with in new worlds.
 
 ## Cities without damage
 
@@ -53,6 +76,8 @@ specialty building drew into it, such as a survivors' camp, stays.
 - Every subway line is one closed loop of powered rails, so a minecart can ride it forever. Nothing may be built over it.
 - The planner only knows roughly how high the land is. The ground between lots fills in ponds and caves it did not expect, and eases back to its natural shape beside real water.
 - Highways keep their gentle grade right up to the city's streets, on a viaduct or in a tunnel if they must.
+- The builder thinks in ordinary blocks and an open sky. In the Nether, `Underworld` first hollows out the cavern and lays the ground, then
+  turns those blocks into what the Nether has instead. Only hand-drawn buildings name blocks of the Nether themselves.
 - Damage comes from how the city ended and follows from the structure: corners give way, floors sag, panes break whole.
 
 ## Commands
@@ -73,7 +98,7 @@ Each city gets an overview and a `-streets` map at one pixel per block, with str
 It uses a made-up landscape, not real Minecraft terrain.
 
 `renderScene` takes pictures of blocks without starting the game. `-Pcity=?` lists the cities of `-Pseed`. Then give part of a
-name and one or more cameras (and `-Pintact=true` for a city without damage): `-Pcity=merstead -Pcameras=air:-250,130,250,-135,28`, meaning name:x,height,z,yaw,pitch from
+name and one or more cameras (and `-Pintact=true` for a city without damage, or `-Pnether=true` for a city of the Nether): `-Pcity=merstead -Pcameras=air:-250,130,250,-135,28`, meaning name:x,height,z,yaw,pitch from
 the centre. It reads textures from your own copy of the client, which Loom keeps in `~/.gradle/caches/fabric-loom`. To
 photograph a real world, use `-Pseed=saved -Pcity=path/to/region/folder` with in-game coordinates.
 

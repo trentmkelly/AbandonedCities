@@ -27,7 +27,7 @@ final class Building implements Structure {
     private static final int[][] SIDES = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
     private static final String[] NAMES = {"north", "east", "south", "west"};
     private static final String[] SHOP_COLOURS = {"red", "blue", "green", "yellow", "orange", "cyan", "purple", "white", "lime"};
-    private static final List<List<String>> IMPORTED = List.of(List.of("bricks", "smooth_stone"), List.of("orange_terracotta", "terracotta"),
+    static final List<List<String>> IMPORTED = List.of(List.of("bricks", "smooth_stone"), List.of("orange_terracotta", "terracotta"),
             List.of("cyan_terracotta", "light_gray_concrete"), List.of("polished_deepslate", "smooth_stone"),
             List.of("yellow_terracotta", "smooth_sandstone"), List.of("light_blue_terracotta", "white_concrete"),
             List.of("mud_bricks", "stripped_dark_oak_log"), List.of("dark_prismarine", "smooth_stone"));
@@ -142,7 +142,7 @@ final class Building implements Structure {
         this.roomSize = 6 + rand.nextInt(3);
         this.roomShift = rand.nextInt(roomSize);
         // Every city has some outsiders, built with money and materials from elsewhere
-        List<List<String>> choices = rand.chance(0.16) ? IMPORTED : tower ? palette.towers() : palette.walls();
+        List<List<String>> choices = rand.chance(0.16) ? palette.imports() : tower ? palette.towers() : palette.walls();
         List<String> walls = choices.get(rand.nextInt(choices.size()));
         this.main = walls.getFirst();
         this.trim = walls.getLast();
@@ -377,7 +377,8 @@ final class Building implements Structure {
     // ---- Blocks
 
     /** The first y above everything this building could place. */
-    int top() {
+    @Override
+    public int top() {
         return base[storeys] + (roof == Roof.FLAT ? 6 : roofCap + 4);
     }
 
@@ -618,6 +619,11 @@ final class Building implements Structure {
 
     // ---- Rooms
 
+    /** True if a lamp under this ceiling would still burn. */
+    private boolean isLit(int x, int y, int z) {
+        return decay.intact || decay.lights > 0.1 && decay.roll(x, y, z) < decay.lights * 0.5;
+    }
+
     private String inside(int x, int y, int z, int d, int storey, int rel) {
         int alongX = Math.floorMod(x + roomShift, roomSize);
         int alongZ = Math.floorMod(z + roomShift * 2, roomSize);
@@ -628,8 +634,9 @@ final class Building implements Structure {
             boolean fallen = decay.patch(x - storey * 13, z + storey * 29) < 0.2 + decay.holes * 0.5;
             return doorway || fallen ? null : lot.use() == Use.OFFICES ? "light_gray_concrete" : "white_terracotta";
         }
-        if (decay.intact && rel == base[storey + 1] - base[storey] - 2 && alongX == roomSize / 2 && alongZ == roomSize / 2 && !inCore(x, z, 1)) {
-            return "lantern[hanging=true]";
+        if (isLit(x, y, z) && rel == base[storey + 1] - base[storey] - 2 && alongX == roomSize / 2 && alongZ == roomSize / 2 && !inCore(x, z, 1)) {
+            String ceiling = decay.intact ? null : blockAt(x, y + 1, z);
+            return decay.intact || ceiling != null && Decay.isFloor(ceiling) ? "lantern[hanging=true]" : null;
         }
         if (rel != 0 && rel != 1 || inCore(x, z, 1) || storey == 0 && fromDoor <= 3) {
             return rel == 2 && !decay.intact && decay.roll(x, y, z) < 0.012 ? "cobweb" : null;

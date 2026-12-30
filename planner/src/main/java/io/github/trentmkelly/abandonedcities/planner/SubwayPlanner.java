@@ -18,6 +18,7 @@ final class SubwayPlanner {
 
     private static final String[][] LINES = {{"Red Line", "#d0312d"}, {"Blue Line", "#2166c4"}, {"Green Line", "#2c9a4b"},
             {"Amber Line", "#e59a1c"}};
+    private static final String[][] NETHER_LINES = {{"Wrath Line", "#d0312d"}, {"Envy Line", "#2c9a4b"}};
     private static final int GAP = 210;
 
     private record Wish(String name, double x, double z, double demand) {
@@ -44,11 +45,13 @@ final class SubwayPlanner {
             case "peaked_early" -> 0.5;
             default -> 0.8;
         };
-        if (city.radius() < 380 || !rand.chance(chance)) {
+        // Nether cities are smaller, but nobody down there asked what it would cost
+        if (city.radius() < (catalog.realm() == Realm.NETHER ? 280 : 380) || !rand.chance(chance)) {
             return Subway.NONE;
         }
         List<Station> stations = stations();
-        int lineCount = Math.min(LINES.length, Math.min(1 + city.radius() / 330, (stations.size() - 1) / 3));
+        String[][] names = catalog.realm() == Realm.NETHER ? NETHER_LINES : LINES;
+        int lineCount = Math.min(names.length, Math.min(1 + city.radius() / 330, (stations.size() - 1) / 3));
         if (lineCount < 1) {
             return Subway.NONE;
         }
@@ -76,7 +79,7 @@ final class SubwayPlanner {
             stops.add(0);
             stops.addAll(spoke(stations, spokes.get(i + lineCount)));
             if (stops.size() > 2) {
-                lines.add(new Line(LINES[i][0], LINES[i][1], List.copyOf(stops), track(stations, stops)));
+                lines.add(new Line(names[i][0], names[i][1], List.copyOf(stops), track(stations, stops)));
             }
         }
         return prune(stations, lines);

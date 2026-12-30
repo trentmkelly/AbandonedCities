@@ -2,6 +2,7 @@ package io.github.trentmkelly.abandonedcities.builder;
 
 import io.github.trentmkelly.abandonedcities.planner.Catalog;
 import io.github.trentmkelly.abandonedcities.planner.LandmarkType;
+import io.github.trentmkelly.abandonedcities.planner.Realm;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayDeque;
@@ -12,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -19,22 +21,43 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DesignTest {
 
     private static final int SMALLEST_ROOM = 8;
-    private static final Map<String, List<Design>> ALL = Design.all();
-    private static final Palette BRICK = Palette.all().get("red_brick");
-    private static final Skin SKIN = new Skin(BRICK, Skin.walls(BRICK, 0));
+    private static final Set<String> MONUMENTS = Set.of("park", "plaza", "ceiling");
 
     @Test
     void everyDesignFitsItsPlot() {
-        Map<String, Integer> sizes = Catalog.builtIn().landmarks().stream().collect(Collectors.toMap(LandmarkType::id, LandmarkType::size));
-        ALL.forEach((type, designs) -> {
+        for (Realm realm : Realm.values()) {
+            fits(realm);
+        }
+    }
+
+    private static void fits(Realm realm) {
+        Map<String, Integer> sizes = Catalog.of(realm).landmarks().stream().collect(Collectors.toMap(LandmarkType::id, LandmarkType::size));
+        Design.all(realm).forEach((type, designs) -> {
             for (Design design : designs) {
-                if (Set.of("park", "plaza").contains(type)) {
+                if (type.equals("ceiling")) {
+                    assertTrue(design.size <= 88 && design.top <= 50, design.id + " is too big to hang from a roof");
+                } else if (MONUMENTS.contains(type)) {
                     assertTrue(design.size <= 15, design.id + " is too big for a monument");
                 } else {
                     assertEquals(sizes.get(type), design.size, design.id);
                 }
             }
         });
+    }
+
+    /** The game refuses blocks with a property written twice. */
+    @Test
+    void noBlockSetsAPropertyTwice() {
+        for (Realm realm : Realm.values()) {
+            Design.all(realm).values().stream().flatMap(List::stream).forEach(design -> {
+                for (String block : design.names(1)) {
+                    if (block != null && block.contains("[")) {
+                        List<String> keys = Stream.of(block.substring(block.indexOf('[') + 1).split(",")).map(pair -> pair.split("=")[0]).toList();
+                        assertEquals(Set.copyOf(keys).size(), keys.size(), design.id + ": " + block);
+                    }
+                }
+            });
+        }
     }
 
     @Test
@@ -54,10 +77,21 @@ class DesignTest {
     /** Turned or not, whoever comes in at the front can get to nearly every room. */
     @Test
     void everyRoomCanBeReached() {
+        explore(Realm.OVERWORLD, "red_brick");
+    }
+
+    @Test
+    void everyRoomInTheNetherCanBeReached() {
+        explore(Realm.NETHER, "nether_brick");
+    }
+
+    private static void explore(Realm realm, String material) {
+        Palette palette = Palette.all(realm).get(material);
+        Skin skin = new Skin(palette, Skin.walls(palette, 0));
         Map<String, Double> shares = new ConcurrentHashMap<>();
-        ALL.values().stream().flatMap(List::stream).filter(design -> !Set.of("park", "plaza").contains(design.type)).parallel().forEach(design -> {
-            shares.put(design.id, explored(design, 0));
-            assertEquals(shares.get(design.id), explored(design, 1), 0.01, design.id + " changes when it is turned");
+        Design.all(realm).values().stream().flatMap(List::stream).filter(design -> !MONUMENTS.contains(design.type)).parallel().forEach(design -> {
+            shares.put(design.id, explored(design, skin, 0));
+            assertEquals(shares.get(design.id), explored(design, skin, 1), 0.01, design.id + " changes when it is turned");
         });
         System.out.println("Share of each building that can be reached on foot: " + shares.entrySet().stream()
                 .sorted(Map.Entry.comparingByValue()).map(entry -> "%s %.0f%%".formatted(entry.getKey(), entry.getValue() * 100))
@@ -67,8 +101,8 @@ class DesignTest {
     }
 
     /** The share of places with something overhead that can be walked to from the front. */
-    private static double explored(Design design, int turns) {
-        TestWorld world = new TestWorld(design, SKIN, turns);
+    private static double explored(Design design, Skin skin, int turns) {
+        TestWorld world = new TestWorld(design, skin, turns);
         int last = design.size - 1;
         Set<Long> reached = world.walk(world.standingPlaces(turns == 0 ? design.entrance : -1, turns == 0 ? last + 1 : design.entrance, 0, 2));
         Set<Long> missed = new HashSet<>();
@@ -80,7 +114,7 @@ class DesignTest {
                     highest--;
                 }
                 for (int feet = design.bottom * 2; feet <= highest * 2 - 4; feet++) {
-                    if (world.stands(x, feet, z) && world.clear(x, z, feet, 4)) {
+                    if (world.stands(x, feet, z) && world.clear(x, z, feet, 4) && !world.at(x, Math.floorDiv(feet, 2), z).startsWith("lava")) {
                         if (reached.contains(TestWorld.key(x, feet, z))) {
                             found++;
                         } else {

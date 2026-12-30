@@ -27,6 +27,9 @@ final class Site {
     final Lines<Street> streets = new Lines<>(18);
     final StreetProps props;
     final SubwayBuilder subway;
+    /** Both are null for cities under the open sky. */
+    final Dress dress;
+    final Ceiling ceiling;
 
     private final Map<String, List<Design>> designs;
     /** In the order in which this city's parks use them, so that none appears twice before all have. */
@@ -66,6 +69,9 @@ final class Site {
         }
         this.props = new StreetProps(this);
         this.subway = new SubwayBuilder(this);
+        boolean underground = layout.cavern() != null;
+        this.dress = underground ? new Dress(palette.road(), palette.grass(), decay.ending) : null;
+        this.ceiling = underground ? new Ceiling(this, designs.getOrDefault("ceiling", List.of())) : null;
     }
 
     /** The building on this lot, or null if nothing stood there. */

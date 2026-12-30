@@ -25,9 +25,14 @@ class PlannerTest {
 
     /** Plans for every city in several different worlds. */
     private static List<CityPlan> plans;
+    private static List<CityPlan> netherPlans;
 
     private static Planner planner(long seed) {
         return new Planner(seed, new FakeTerrain(seed), WorldOptions.DEFAULT, CATALOG);
+    }
+
+    private static Planner netherPlanner(long seed) {
+        return new Planner(seed, new NetherTerrain(seed), WorldOptions.forNether(2400, 420), Catalog.of(Realm.NETHER));
     }
 
     @BeforeAll
@@ -37,6 +42,11 @@ class PlannerTest {
             return planner.citiesIn(-HALF, -HALF, HALF, HALF).stream().map(planner::plan).toList();
         }).flatMap(List::stream).toList();
         assertTrue(plans.size() > 100, "Only " + plans.size() + " cities to test with");
+        netherPlans = IntStream.range(100, 106).parallel().mapToObj(seed -> {
+            Planner planner = netherPlanner(seed);
+            return planner.citiesIn(-HALF / 2, -HALF / 2, HALF / 2, HALF / 2).stream().map(planner::plan).toList();
+        }).flatMap(List::stream).toList();
+        assertTrue(netherPlans.size() > 60, "Only " + netherPlans.size() + " Nether cities to test with");
     }
 
     @Test
@@ -127,12 +137,17 @@ class PlannerTest {
 
     @Test
     void everyLandmarkIsPossibleButNoneIsGuaranteed() {
+        checkLandmarks(CATALOG, plans);
+        checkLandmarks(Catalog.of(Realm.NETHER), netherPlans);
+    }
+
+    private static void checkLandmarks(Catalog catalog, List<CityPlan> plans) {
         Map<String, Integer> counts = new HashMap<>();
         for (CityPlan plan : plans) {
             plan.landmarks().stream().map(l -> l.type().id()).distinct().forEach(id -> counts.merge(id, 1, Integer::sum));
         }
         System.out.println("Share of " + plans.size() + " cities with each landmark:");
-        for (LandmarkType type : CATALOG.landmarks()) {
+        for (LandmarkType type : catalog.landmarks()) {
             int count = counts.getOrDefault(type.id(), 0);
             System.out.printf("  %-16s %3d%%%n", type.id(), count * 100 / plans.size());
             assertTrue(count > 0, type.id() + " never appears");
@@ -142,10 +157,15 @@ class PlannerTest {
 
     @Test
     void everyTraitCanBeChosen() {
+        checkTraits(CATALOG, plans);
+        checkTraits(Catalog.of(Realm.NETHER), netherPlans);
+    }
+
+    private static void checkTraits(Catalog catalog, List<CityPlan> plans) {
         Map<String, Integer> counts = new HashMap<>();
         plans.forEach(plan -> plan.city().identity().ids().forEach(id -> counts.merge(id, 1, Integer::sum)));
-        for (List<Trait> kind : List.of(CATALOG.purposes(), CATALOG.materials(), CATALOG.traditions(), CATALOG.fortunes(),
-                CATALOG.endings(), CATALOG.quirks())) {
+        for (List<Trait> kind : List.of(catalog.purposes(), catalog.materials(), catalog.traditions(), catalog.fortunes(),
+                catalog.endings(), catalog.quirks())) {
             StringBuilder line = new StringBuilder();
             for (Trait trait : kind) {
                 int count = counts.getOrDefault(trait.id(), 0);
@@ -153,6 +173,31 @@ class PlannerTest {
                 assertTrue(count > 0, trait.id() + " never appears");
             }
             System.out.println(line);
+        }
+    }
+
+    /** Nothing in the Nether may be taller than the cavern, or be found under a roof that is too low for a street. */
+    @Test
+    void netherCitiesFitTheirCaverns() {
+        Planner planner = netherPlanner(3);
+        for (City city : planner.citiesIn(-4000, -4000, 4000, 4000)) {
+            CityLayout layout = planner.layout(city);
+            for (int x = layout.plan().minX(); x < layout.plan().minX() + layout.plan().width(); x += 3) {
+                for (int z = layout.plan().minZ(); z < layout.plan().minZ() + layout.plan().width(); z += 3) {
+                    Lot lot = layout.lots().lotAt(x, z);
+                    if (lot == null && layout.lots().roadAt(x, z) == null) {
+                        continue;
+                    }
+                    double floor = layout.plan().heightAt(x, z);
+                    int roof = layout.cavern().roofAt(x, z, floor);
+                    String at = city.name() + ": the roof is at " + roof + " over " + x + " " + floor + " " + z + " " + lot;
+                    assertTrue(roof - floor > 8, at);
+                    if (layout.lots().isBuilt(x, z) && lot.landmark() < 0) {
+                        assertTrue(lot.ground() + lot.storeys() * 4 < roof, at);
+                    }
+                }
+            }
+            assertTrue(layout.cavern().openness(city.x() + city.radius() * 2.5, city.z()) == 0, city.name() + " goes on for ever");
         }
     }
 }

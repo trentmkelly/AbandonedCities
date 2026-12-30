@@ -4,10 +4,13 @@ import io.github.trentmkelly.abandonedcities.builder.Rails.Rail;
 import io.github.trentmkelly.abandonedcities.planner.Catalog;
 import io.github.trentmkelly.abandonedcities.planner.City;
 import io.github.trentmkelly.abandonedcities.planner.CityLayout;
+import io.github.trentmkelly.abandonedcities.planner.FakeNether;
 import io.github.trentmkelly.abandonedcities.planner.FakeTerrain;
 import io.github.trentmkelly.abandonedcities.planner.Highway;
 import io.github.trentmkelly.abandonedcities.planner.Lot;
+import io.github.trentmkelly.abandonedcities.planner.NetherTerrain;
 import io.github.trentmkelly.abandonedcities.planner.Planner;
+import io.github.trentmkelly.abandonedcities.planner.Realm;
 import io.github.trentmkelly.abandonedcities.planner.Road;
 import io.github.trentmkelly.abandonedcities.planner.Subway;
 import io.github.trentmkelly.abandonedcities.planner.Terrain;
@@ -27,11 +30,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WorldBuilderTest {
 
-    private record Place(FakeTerrain terrain, Planner planner, List<City> cities) {
+    private record Place(Terrain terrain, Planner planner, List<City> cities) {
 
         static Place of(long seed) {
-            FakeTerrain terrain = new FakeTerrain(seed);
-            Planner planner = new Planner(seed, terrain, WorldOptions.DEFAULT, Catalog.builtIn());
+            return of(Realm.OVERWORLD, seed);
+        }
+
+        static Place of(Realm realm, long seed) {
+            boolean nether = realm == Realm.NETHER;
+            Terrain terrain = nether ? new NetherTerrain(seed) : new FakeTerrain(seed);
+            Planner planner = new Planner(seed, terrain, nether ? WorldOptions.forNether(2400, 420) : WorldOptions.DEFAULT, Catalog.of(realm));
+            if (nether) {
+                return new Place(terrain, planner, planner.citiesIn(-3000, -3000, 3000, 3000));
+            }
             return new Place(terrain, planner, planner.citiesIn(-5000, -5000, 5000, 5000));
         }
 
@@ -48,7 +59,8 @@ class WorldBuilderTest {
         }
 
         Site site(City city, boolean intact) {
-            return new Site(7, planner.layout(city), Palette.all().get(city.identity().material().id()), Palette.worn(), Design.all(), intact);
+            return new Site(7, planner.layout(city), Palette.all(planner.realm()).get(city.identity().material().id()),
+                    Palette.worn(planner.realm()), Design.all(planner.realm()), intact);
         }
     }
 
@@ -60,22 +72,34 @@ class WorldBuilderTest {
     }
 
     @Test
+    void chunksOfTheNetherDoNotDependOnOrder() {
+        City city = Place.of(Realm.NETHER, 1).cities.getFirst();
+        assertEquals(Place.of(Realm.NETHER, 1).build(city.x(), city.z(), 6).hash(), Place.of(Realm.NETHER, 1).build(city.x(), city.z(), 6).hash());
+    }
+
+    @Test
     void mostBuildingsCanBeExplored() {
-        explore(false);
+        explore(Realm.OVERWORLD, false);
+    }
+
+    @Test
+    void mostBuildingsInTheNetherCanBeExplored() {
+        explore(Realm.NETHER, false);
+        explore(Realm.NETHER, true);
     }
 
     /** Fences and front doors are only complete in a city without damage, so nothing else would notice one in the way. */
     @Test
     void mostIntactBuildingsCanBeExplored() {
-        explore(true);
+        explore(Realm.OVERWORLD, true);
     }
 
-    private static void explore(boolean intact) {
+    private static void explore(Realm realm, boolean intact) {
         int buildings = 0;
         int entered = 0;
         int climbed = 0;
         for (long seed = 1; seed <= 3; seed++) {
-            Place place = Place.of(seed);
+            Place place = Place.of(realm, seed);
             for (City city : place.cities) {
                 TestWorld world = place.build(city.x(), city.z(), 5, intact);
                 Site site = place.site(city, intact);
@@ -120,11 +144,20 @@ class WorldBuilderTest {
 
     @Test
     void landmarksCanBeEnteredFromTheStreet() {
+        enterLandmarks(Realm.OVERWORLD);
+    }
+
+    @Test
+    void landmarksInTheNetherCanBeEntered() {
+        enterLandmarks(Realm.NETHER);
+    }
+
+    private static void enterLandmarks(Realm realm) {
         int landmarks = 0;
         int whole = 0;
         List<String> closed = new ArrayList<>();
         for (long seed = 1; seed <= 3; seed++) {
-            Place place = Place.of(seed);
+            Place place = Place.of(realm, seed);
             for (City city : place.cities) {
                 Site site = place.site(city);
                 for (Lot lot : site.layout.lots().lots()) {
@@ -184,10 +217,19 @@ class WorldBuilderTest {
 
     @Test
     void platformsCanBeReachedFromTheStreet() {
+        reachPlatforms(Realm.OVERWORLD, 20);
+    }
+
+    @Test
+    void platformsInTheNetherCanBeReached() {
+        reachPlatforms(Realm.NETHER, 10);
+    }
+
+    private static void reachPlatforms(Realm realm, int least) {
         int stations = 0;
         int reachable = 0;
         for (long seed = 1; seed <= 3; seed++) {
-            Place place = Place.of(seed);
+            Place place = Place.of(realm, seed);
             for (City city : place.cities) {
                 CityLayout layout = place.planner.layout(city);
                 Site site = place.site(city);
@@ -200,7 +242,7 @@ class WorldBuilderTest {
             }
         }
         System.out.printf("%d of %d stations can be reached%n", reachable, stations);
-        assertTrue(stations > 20, "Only " + stations + " stations to test with");
+        assertTrue(stations > least, "Only " + stations + " stations to test with");
         assertTrue(reachable > stations * 0.9, reachable + " of " + stations + " can be reached");
     }
 
@@ -216,10 +258,76 @@ class WorldBuilderTest {
         }
         // A specialty building next door may add its own
         assertTrue(loot.containsAll(Set.of("home", "shop", "office", "warehouse")), "Ordinary buildings only have " + loot);
-        for (List<Design> designs : Design.all().values()) {
+        for (List<Design> designs : Design.all(Realm.OVERWORLD).values()) {
             designs.forEach(design -> loot.addAll(design.loot()));
         }
         assertEquals(Set.of("home", "shop", "office", "warehouse", "medical", "armory", "tools", "books", "kitchen", "treasure"), loot);
+    }
+
+    /** Some of the towers on the ceiling have a shaft that comes down to the ground. */
+    @Test
+    void hangingTowersCanBeClimbed() {
+        int cities = 0;
+        for (long seed = 1; seed <= 3; seed++) {
+            Place place = Place.of(Realm.NETHER, seed);
+            for (City city : place.cities) {
+                if (!city.identity().has("hanging_city") || cities >= 5) {
+                    continue;
+                }
+                cities++;
+                TestWorld world = place.build(city.x(), city.z(), 9);
+                Site site = place.site(city);
+                Map<Integer, Integer> starts = new HashMap<>();
+                for (int x = world.minX; x < world.minX + world.size; x += 6) {
+                    for (int z = world.minZ; z < world.minZ + world.size; z += 6) {
+                        if (site.layout.lots().roadAt(x, z) != null) {
+                            starts.putAll(world.standingPlaces(x, z, 0, site.ground.halves(x, z)));
+                        }
+                    }
+                }
+                Set<Long> reached = world.walk(starts);
+                int high = 0;
+                for (int x = world.minX; x < world.minX + world.size; x++) {
+                    for (int z = world.minZ; z < world.minZ + world.size; z++) {
+                        Lot lot = site.layout.lots().lotAt(x, z);
+                        Structure below = site.layout.lots().isBuilt(x, z) ? site.structure(lot) : null;
+                        int least = Math.max(below == null ? 0 : below.top() + 2, site.ground.halves(x, z) / 2 + 20);
+                        for (int y = least; y < 120 && lot != null && lot.use() != Lot.Use.PARK && lot.use() != Lot.Use.PLAZA; y++) {
+                            high += reached.contains(TestWorld.key(x, y * 2, z)) ? 1 : 0;
+                        }
+                    }
+                }
+                assertTrue(high > 150, city.identity().name() + ": only " + high + " places in hanging towers can be reached");
+            }
+        }
+        assertTrue(cities > 2, "Only " + cities + " cities to test with");
+    }
+
+    /** Between bedrock below and above, and without anything that has no business down there. */
+    @Test
+    void netherCitiesKeepToTheNether() {
+        Pattern foreign = Pattern.compile("^(water|dirt|grass_block|stone|cobblestone|stone_bricks|short_grass|oak_.*|spruce_.*|birch_.*|sand|vine|leaf_litter|moss.*|lantern|sea_lantern)$");
+        FakeNether nether = new FakeNether(7);
+        Set<String> drawn = new HashSet<>();
+        Design.all(Realm.NETHER).values().forEach(designs -> designs.forEach(design -> design.names(0).forEach(block -> drawn.add(Skin.nameOf(block)))));
+        for (long seed = 1; seed <= 2; seed++) {
+            Place place = Place.of(Realm.NETHER, seed);
+            for (City city : place.cities) {
+                TestWorld world = place.build(city.x(), city.z(), 14);
+                for (int x = world.minX; x < world.minX + world.size; x++) {
+                    for (int z = world.minZ; z < world.minZ + world.size; z++) {
+                        assertEquals("bedrock", world.at(x, 0, z), city.identity().name());
+                        for (int y = 123; y < 140; y++) {
+                            assertEquals(nether.blockAt(nether.caveAt(x, z), y), y > 127 ? "bedrock" : world.at(x, y, z), city.identity().name() + " at " + x + " " + y + " " + z);
+                        }
+                    }
+                }
+                for (String block : world.names()) {
+                    String name = Skin.nameOf(block);
+                    assertTrue(!foreign.matcher(name).find() || drawn.contains(name), city.identity().name() + ": " + block);
+                }
+            }
+        }
     }
 
     /** Sides a rail leads to, as steps in x and z, and how much higher the rail there is. */
@@ -338,7 +446,7 @@ class WorldBuilderTest {
         Pattern damage = Pattern.compile("cracked|mossy|coarse_dirt|concrete_powder|coal_block|^vine|^snow\\[|dead_bush");
         // Whatever a design was drawn with belongs to it
         Set<String> drawn = new HashSet<>();
-        Design.all().values().forEach(designs -> designs.forEach(design -> design.names(0).forEach(block -> drawn.add(Skin.nameOf(block)))));
+        Design.all(Realm.OVERWORLD).values().forEach(designs -> designs.forEach(design -> design.names(0).forEach(block -> drawn.add(Skin.nameOf(block)))));
         for (long seed = 1; seed <= 3; seed++) {
             Place place = Place.of(seed);
             for (City city : place.cities) {

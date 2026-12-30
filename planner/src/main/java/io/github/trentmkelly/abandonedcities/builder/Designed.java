@@ -121,7 +121,8 @@ final class Designed implements Structure {
         return floor - 1 + design.bottom;
     }
 
-    int top() {
+    @Override
+    public int top() {
         return floor - 1 + design.top;
     }
 

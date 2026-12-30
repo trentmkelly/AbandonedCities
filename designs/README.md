@@ -137,3 +137,28 @@ yourself, but do not rely on a single fragile block for the whole effect either:
 from all sides, with the front to the south. `type` is where it belongs: `park` for the middle of parks, `plaza` for the
 grandest ones, 13 or 15 wide, on the main square. The whole of layer 0 is yours; what lies around is paving. People
 should be able to walk up to it.
+
+## The Nether
+
+`Design("tribunal", "Hall of Judgement", world="nether")`, in `designs/nether/landmarks/` or `designs/nether/monuments/`
+(add two `..` to the path of `kit`). Everything above still holds, except for this:
+
+- **A city of demons.** Sinister, monstrous, grand, and lived in: it had an administration, queues, a rush hour and bad
+  coffee. The best designs are frightening from afar and darkly funny up close. Show menace with shapes: spikes, horns, ribs, claws,
+  teeth, eyes, chains, buttresses, narrow windows, things too large. No gore, no real religion's symbols, nobody's torture in detail.
+- **Roles** become nether brick, blackstone, basalt, bone, obsidian or warped wood. `grass` is netherrack, nylium or soul
+  soil, `road` is dark paving, `wood` is crimson or warped. Look at `--city nether_brick`, `bone`, `warped` and `obsidian`.
+- **Highest layer: 62.** The cavern has a roof. Aim for 25 to 45 for big buildings and let few parts reach 55.
+- **Light.** There is no sun. Lights that burn on their own fit here: `soul_lantern`, `lantern`, `shroomlight`, `glowstone`,
+  `magma_block`, `crying_obsidian`, `soul_campfire`, soul fire (`soul_fire` on `soul_soil`), fire (`fire` on `netherrack` or
+  `magma_block`), candles with `lit=true`. Use them to stage the building: a glowing eye, a lit altar, a furnace mouth. Keep some
+  `redstone_lamp` for ordinary rooms, which are dark now.
+- **Lava** is the water of this place: moats, fountains, canals, falls, forges. Contain it on every side and below with
+  blocks that do not burn, since it flows, and keep it at least 4 blocks from anything that does: overworld wood, wool, carpets,
+  books, hay, leaves. Crimson and warped wood never burn. The same goes for fire. No water at all. Do not let lava lie where people must walk.
+- Materials that fit: `nether_brick_fence`, `chiseled_nether_bricks`, `gilded_blackstone`, `gold_block`, `bone_block`, `basalt[axis=y]`,
+  `polished_basalt`, `crying_obsidian`, `shroomlight`, `nether_wart_block`, `soul_sand`, `iron_chain[axis=y]`, `iron_bars`, `copper_bars`,
+  `skeleton_skull[rotation=0]`, `wither_skeleton_skull`, `respawn_anchor[charges=4]`, `lodestone`, `red_stained_glass`, `nether_portal` never.
+- No beds: they explode here. Demons sleep on stone, in cages, in coffins, in nests of chain.
+- Monuments may also be of type `ceiling`: they hang from the roof of the cavern. Draw them the right way up, with the lowest
+  tip on layer 0. The top layer touches the rock, so that is where the chains or the masonry must end.

@@ -1,0 +1,11 @@
+[
+  {"id": "port", "name": "Brimstone port", "weight": 5, "requires": {"sea": [0.2, 0.75], "near_water": [0.04, 1]}, "names": ["Port {n}", "{n} Wharf", "{n}"]},
+  {"id": "mining", "name": "Soul mine", "weight": 2.5, "requires": {"relief": [3, 999]}, "names": ["{n} Deep", "{n} Pits", "{n}"]},
+  {"id": "industrial", "name": "City of furnaces", "weight": 2, "names": ["{n}", "{n} Forge"]},
+  {"id": "capital", "name": "Seat of a demon lord", "weight": 1, "names": ["{n}", "Throne of {n}"]},
+  {"id": "necropolis", "name": "City of the dead", "weight": 1.6, "names": ["{n}", "{n} Rest", "Barrows of {n}"]},
+  {"id": "garrison", "name": "War camp", "weight": 1.5, "names": ["{n}", "Fort {n}", "{n} Hold"]},
+  {"id": "pilgrimage", "name": "Place of worship", "weight": 1.4, "names": ["{n}", "Altar of {n}"]},
+  {"id": "gateway", "name": "City of gates", "weight": 1.5, "names": ["{n} Gate", "{n} Crossing", "{n}"]},
+  {"id": "vice", "name": "Den of greed", "weight": 1.2, "names": ["{n}", "Lucky {n}"]}
+]

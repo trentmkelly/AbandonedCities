@@ -160,7 +160,16 @@ final class HighwayBuilder {
         int top = Math.floorDiv(halves, 2) - (slab ? 0 : 1);
         int along = (int) Math.floor(hit.along());
 
-        if (overStreet) {
+        if (canvas instanceof Underworld under && !under.isOpen(x, z)) {
+            // No city made room here, so the road cuts through walls and leaps over caves as they come
+            boolean buried = under.isBuried(x, top, z);
+            kind = buried ? Kind.TUNNEL : Kind.VIADUCT;
+            if (buried) {
+                tunnel(canvas, x, z, top, across, along);
+            } else if (deck) {
+                bridge(canvas, x, z, top, across, along, top + 5);
+            }
+        } else if (overStreet) {
             if (!deck) {
                 return;
             }

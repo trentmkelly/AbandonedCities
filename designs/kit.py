@@ -18,7 +18,14 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESOURCES = os.path.join(ROOT, "planner/src/main/resources/abandonedcities")
-OUTPUT = os.path.join(RESOURCES, "builder/designs")
+
+# Where the data of each world lies
+WORLDS = {"overworld": "", "nether": "nether"}
+
+
+def output(world):
+    return os.path.join(RESOURCES, "builder", WORLDS[world], "designs")
+
 
 SIDES = {"north": (0, -1), "east": (1, 0), "south": (0, 1), "west": (-1, 0)}
 ORDER = ["north", "east", "south", "west"]
@@ -44,7 +51,10 @@ UNSEEN = {"waterlogged", "persistent", "distance", "powered", "occupied", "note"
 def split(block):
     """'oak_stairs[facing=north]' -> ('oak_stairs', {'facing': 'north'})"""
     name, _, state = block.partition("[")
-    return name, dict(pair.split("=") for pair in state.rstrip("]").split(",") if pair)
+    pairs = [pair.split("=") for pair in state.rstrip("]").split(",") if pair]
+    if len(dict(pairs)) < len(pairs):
+        raise ValueError(f"{block} sets a property twice, which the game refuses")
+    return name, dict(pairs)
 
 
 def join(name, state):
@@ -114,13 +124,14 @@ def mirrored(block, axis):
 
 
 class Design:
-    """A square plot, `size` blocks wide. Landmarks get their size from landmarks.json; monuments choose one."""
+    """A square plot, `size` blocks wide. Landmarks get their size from landmarks.json; monuments choose one. Whatever
+    belongs in the Nether says so with `world="nether"`."""
 
-    def __init__(self, id, name, type=None, size=None, entrance=None, monument=False):
-        self.id, self.name, self.monument = id, name, monument
+    def __init__(self, id, name, type=None, size=None, entrance=None, monument=False, world="overworld"):
+        self.id, self.name, self.monument, self.world = id, name, monument, world
         self.type = type or re.sub(r"_\d+$", "", id)
         if size is None:
-            with open(os.path.join(RESOURCES, "planner/landmarks.json")) as file:
+            with open(os.path.join(RESOURCES, "planner", WORLDS[world], "landmarks.json")) as file:
                 size = {each["id"]: each["size"] for each in json.load(file)}[self.type]
         self.size = size
         self.entrance = size // 2 if entrance is None else entrance
@@ -393,21 +404,21 @@ class Design:
                         runs.append([number, 1])
         drawing = {"name": self.name, "type": self.type, "size": self.size, "bottom": low, "height": high - low + 1, "entrance": self.entrance,
                    "blocks": names, "cells": " ".join(str(n) if r == 1 else f"{n}*{r}" for n, r in runs)}
-        os.makedirs(OUTPUT, exist_ok=True)
-        path = os.path.join(OUTPUT, self.id + ".json")
+        os.makedirs(output(self.world), exist_ok=True)
+        path = os.path.join(output(self.world), self.id + ".json")
         with open(path, "w") as file:
             json.dump(drawing, file, separators=(",", ":"))
             file.write("\n")
-        write_index()
+        write_index(self.world)
         print(f"Saved {self.id}: {len(self.blocks)} blocks, layers {low} to {high}, {os.path.getsize(path) // 1024} KB")
 
 
-def write_index():
+def write_index(world):
     """Lists every design, because the game cannot look into its own jar."""
-    here = os.path.dirname(os.path.abspath(__file__))
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), WORLDS[world])
     index = {kind: sorted(name[:-3] for name in os.listdir(os.path.join(here, kind))
-                          if name.endswith(".py") and os.path.exists(os.path.join(OUTPUT, name[:-3] + ".json"))) for kind in ("landmarks", "monuments")}
-    path = os.path.join(OUTPUT, "index.json")
+                          if name.endswith(".py") and os.path.exists(os.path.join(output(world), name[:-3] + ".json"))) for kind in ("landmarks", "monuments")}
+    path = os.path.join(output(world), "index.json")
     with open(f"{path}.{os.getpid()}", "w") as file:
         json.dump(index, file, indent=2)
         file.write("\n")

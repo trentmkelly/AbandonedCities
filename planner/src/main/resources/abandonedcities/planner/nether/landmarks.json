@@ -1,0 +1,19 @@
+[
+  {"id": "tribunal", "name": "Hall of Judgement", "tier": "CIVIC", "chance": 0.75, "size": 56, "siting": "CENTRE"},
+  {"id": "soul_registry", "name": "Registry of Souls", "tier": "CIVIC", "chance": 0.7, "size": 48, "siting": "CENTRE", "favours": {"always_poor": 0.6}},
+  {"id": "garrison", "name": "Legion barracks", "tier": "CIVIC", "chance": 0.55, "size": 64, "siting": "EDGE", "favours": {"garrison": 2, "capital": 1.6}},
+  {"id": "house_of_correction", "name": "House of Correction", "tier": "CIVIC", "chance": 0.7, "per_radius": 300, "size": 48, "siting": "NEIGHBOURHOOD"},
+  {"id": "bone_market", "name": "Bone market", "tier": "CIVIC", "chance": 0.6, "size": 44, "siting": "CENTRE", "favours": {"vice": 1.5, "necropolis": 1.5}},
+  {"id": "infernal_engine", "name": "Infernal Engine", "tier": "CIVIC", "chance": 0.6, "size": 80, "siting": "INDUSTRIAL", "favours": {"industrial": 1.7}},
+
+  {"id": "soul_foundry", "name": "Soul foundry", "tier": "TRADE", "chance": 0.2, "size": 88, "siting": "INDUSTRIAL", "favours": {"industrial": 5, "mining": 4}},
+  {"id": "lava_docks", "name": "Ferry of the damned", "tier": "TRADE", "chance": 0.15, "size": 80, "siting": "WATERFRONT", "requires": {"near_water": [0.04, 1]}, "favours": {"port": 6.5}},
+  {"id": "portal_terminal", "name": "Portal terminal", "tier": "TRADE", "chance": 0.22, "size": 88, "siting": "GATE", "favours": {"gateway": 4.5}},
+  {"id": "overlord_palace", "name": "Overlord's palace", "tier": "TRADE", "chance": 0.03, "size": 88, "siting": "CENTRE", "favours": {"capital": 32}},
+  {"id": "gambling_den", "name": "House of the last chance", "tier": "TRADE", "chance": 0.4, "size": 56, "siting": "CENTRE", "favours": {"vice": 4, "always_poor": 0.4}},
+  {"id": "ossuary", "name": "Great ossuary", "tier": "TRADE", "chance": 0.22, "size": 40, "siting": "HILLTOP", "favours": {"necropolis": 4.5}},
+
+  {"id": "black_cathedral", "name": "Black cathedral", "tier": "WONDER", "chance": 0.18, "size": 72, "siting": "HILLTOP", "favours": {"pilgrimage": 3.2, "capital": 1.5}},
+  {"id": "blood_arena", "name": "Arena of blood", "tier": "WONDER", "chance": 0.22, "min_radius": 200, "size": 112, "siting": "EDGE", "favours": {"garrison": 2, "vice": 2}},
+  {"id": "watcher", "name": "The Watcher", "tier": "WONDER", "chance": 0.25, "size": 36, "siting": "HILLTOP"}
+]

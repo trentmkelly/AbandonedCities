@@ -1,0 +1,27 @@
+{
+  "landmarks": [
+    "black_cathedral",
+    "blood_arena",
+    "bone_market",
+    "gambling_den",
+    "garrison",
+    "house_of_correction",
+    "infernal_engine",
+    "lava_docks",
+    "ossuary",
+    "overlord_palace",
+    "portal_terminal",
+    "soul_foundry",
+    "soul_registry",
+    "tribunal",
+    "watcher"
+  ],
+  "monuments": [
+    "beast_skull",
+    "chained_titan",
+    "gibbet_tree",
+    "horned_idol",
+    "inverted_spire",
+    "soul_chandelier"
+  ]
+}

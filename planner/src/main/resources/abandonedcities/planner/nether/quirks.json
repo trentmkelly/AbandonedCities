@@ -1,0 +1,8 @@
+[
+  {"id": "canals", "name": "Lava canals", "weight": 2, "requires": {"near_water": [0.04, 1]}},
+  {"id": "hanging_city", "name": "A second city on the ceiling", "weight": 2.5},
+  {"id": "great_chains", "name": "Chained to the roof", "weight": 2},
+  {"id": "one_tall_tower", "name": "The tower that holds up the roof", "weight": 1.5, "favours": {"boomed": 2, "capital": 2}},
+  {"id": "great_avenue", "name": "One grand processional", "weight": 1, "favours": {"capital": 3, "pilgrimage": 2}},
+  {"id": "pillars", "name": "Forest of stone pillars", "weight": 1.5}
+]

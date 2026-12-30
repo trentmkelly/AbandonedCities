@@ -1,0 +1,8 @@
+[
+  {"id": "steep_gables", "name": "Needle-sharp roofs", "weight": 3},
+  {"id": "courtyards", "name": "Walled courts", "weight": 1.6, "favours": {"garrison": 2}},
+  {"id": "arcades", "name": "Vaulted streets", "weight": 2, "favours": {"port": 1.5, "vice": 1.5}},
+  {"id": "stilts", "name": "Houses above the heat", "weight": 1.2, "favours": {"port": 2, "warped": 2}},
+  {"id": "grand_facades", "name": "Monstrous facades", "weight": 1.6, "favours": {"capital": 4, "pilgrimage": 2, "warped": 0.3}},
+  {"id": "glass_towers", "name": "Towers of stained glass", "weight": 1, "favours": {"obsidian": 3, "vice": 2}}
+]

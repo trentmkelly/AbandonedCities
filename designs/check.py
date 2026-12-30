@@ -9,7 +9,9 @@ import zipfile
 
 from kit import NOT_FULL, ROLES, SIDES, UNSEEN, LOOT, split
 
-DEEPEST, HIGHEST = -6, 110
+DEEPEST = -6
+# The Nether has a roof
+HIGHEST = {"overworld": 110, "nether": 62}
 PASSABLE = re.compile(r"^(air|water|cobweb|bush|fern|large_fern|leaf_litter|redstone_wire|tripwire_hook|lever|sugar_cane|bamboo|moss_carpet|end_rod|pointed_dripstone"
                       r"|dandelion|poppy|cornflower|azure_bluet|oxeye_daisy|allium|lily_of_the_valley|lilac|peony|wildflowers|sea_pickle|scaffolding|tripwire|hanging_roots|glow_lichen|flower_pot|dead_bush)$"
                       r"|_carpet$|_door$|_fence_gate$|_button$|_plate$|_sign$|_banner$|torch$|rail$|^ladder|vine$|_grass$|_bush$|_sapling$|_tulip$|_mushroom$|_coral$|_coral_fan$|_shelf$|_rod$|_petals$")
@@ -178,13 +180,14 @@ def outside(design, top):
 def check(design):
     """Prints a report and returns the number of mistakes that must be fixed."""
     blocks, size, errors = design.blocks, design.size, 0
+    highest = HIGHEST[design.world]
     if not blocks:
         print("ERROR: nothing was drawn")
         return 1
-    off = [at for at in blocks if not (0 <= at[0] < size and 0 <= at[2] < size and DEEPEST <= at[1] <= HIGHEST)]
+    off = [at for at in blocks if not (0 <= at[0] < size and 0 <= at[2] < size and DEEPEST <= at[1] <= highest)]
     if off:
         errors += 1
-        print(f"ERROR: {len(off)} blocks are off the plot (x and z run from 0 to {size - 1}, y from {DEEPEST} to {HIGHEST}), such as {sorted(off)[:4]}")
+        print(f"ERROR: {len(off)} blocks are off the plot (x and z run from 0 to {size - 1}, y from {DEEPEST} to {highest}), such as {sorted(off)[:4]}")
     where = collections.defaultdict(list)
     for at, block in blocks.items():
         where[block].append(at)
@@ -202,35 +205,39 @@ def check(design):
             loose = [(x, y, z) for x, y, z in places if y > 0 and (x, y - 1, z) not in blocks and y > 1]
             if loose:
                 print(f"WARNING: {len(loose)} {name} would fall, such as {loose[0]}")
-        if GLOWS.search(name) and "lit=false" not in block:
+        if design.world == "overworld" and GLOWS.search(name) and "lit=false" not in block:
             print(f"NOTE: {len(places)} {name} still glow in the dead city; use redstone_lamp for lights that went out")
         if name == "iron_door" and "open=true" not in block:
             print(f"WARNING: closed iron_door at {places[0]} cannot be opened by hand")
+
+    top = max(y for _, y, _ in blocks)
 
     def around(at):
         return ((at[0] + a, at[1] + b, at[2] + c) for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1) if a or b or c)
 
     for floating in groups([at for at in blocks if blocks[at] != "air"], around):
-        if min(y for _, y, _ in floating) > 1:
+        if min(y for _, y, _ in floating) > 1 and not (design.type == "ceiling" and max(y for _, y, _ in floating) == top):
             print(f"WARNING: {len(floating)} blocks float, around {min(floating)}: {blocks[min(floating)]}")
 
+    if design.type == "ceiling":
+        print(f"{len(where)} different blocks, {top + 1} layers high; layer {top} touches the rock")
+        return 0
     walker = Walker(design)
     front = [(x, feet, size - 1) for x in range(max(0, design.entrance - 2), min(size, design.entrance + 3)) for feet in (2, 3, 1) if walker.stands(x, feet, size - 1)]
     if not front:
         print(f"ERROR: nobody can step onto the plot at the entrance, x {design.entrance - 2} to {design.entrance + 2} on z {size - 1}")
         return 1
     reached = walker.walk(front)
-    top = max(y for _, y, _ in blocks)
     columns = collections.defaultdict(list)
     for x, y, z in blocks:
         columns[x, z].append(y)
     floors = []
     for (x, z), layers in columns.items():
-        highest = max(layers)
+        roof = max(layers)
         for y in sorted(set(layers) | {0}):
             height = walker.height(walker.at(x, y, z))
             feet = y * 2 + height
-            if 0 < height < 3 and highest * 2 >= feet + 4 and walker.stands(x, feet, z):
+            if 0 < height < 3 and roof * 2 >= feet + 4 and walker.stands(x, feet, z):
                 floors.append((x, feet, z))
     indoors = set(floors)
     missed = [found for found in groups(indoors - reached, lambda at: walker.steps(*at)) if len(found) >= 8]

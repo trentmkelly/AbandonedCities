@@ -4,6 +4,7 @@ import io.github.trentmkelly.abandonedcities.planner.City;
 import io.github.trentmkelly.abandonedcities.planner.Highway;
 import io.github.trentmkelly.abandonedcities.planner.Memo;
 import io.github.trentmkelly.abandonedcities.planner.Planner;
+import io.github.trentmkelly.abandonedcities.planner.Realm;
 
 import java.util.List;
 import java.util.Map;
@@ -12,9 +13,15 @@ import java.util.function.Supplier;
 /** Builds whatever the planner decided, one chunk at a time. Safe to call from several threads. */
 public final class WorldBuilder {
 
-    private static final Map<String, Palette> PALETTES = Palette.all();
-    private static final Map<String, List<String>> WORN = Palette.worn();
-    private static final Map<String, List<Design>> DESIGNS = Design.all();
+    /** What the cities of one realm are made of. */
+    private record Stock(Map<String, Palette> palettes, Map<String, List<String>> worn, Map<String, List<Design>> designs) {
+
+        Stock(Realm realm) {
+            this(Palette.all(realm), Palette.worn(realm), Design.all(realm));
+        }
+    }
+
+    private static final Memo<Realm, Stock> STOCKS = new Memo<>(Realm.values().length + 1);
 
     /** Cities and highways hold a lot of data, so they are remembered by where they are. */
     private record Place(int cellX, int cellZ, boolean intact) {
@@ -30,6 +37,7 @@ public final class WorldBuilder {
     private final long seed;
     private final Planner planner;
     private final int sea;
+    private final Stock stock;
     private final Memo<Place, Site> sites = new Memo<>(12);
     private final Memo<Link, HighwayBuilder> highways = new Memo<>(64);
 
@@ -37,6 +45,7 @@ public final class WorldBuilder {
         this.seed = seed;
         this.planner = planner;
         this.sea = seaLevel;
+        this.stock = STOCKS.get(planner.realm(), () -> new Stock(planner.realm()));
     }
 
     /**
@@ -51,14 +60,29 @@ public final class WorldBuilder {
             return;
         }
         Canvas canvas = chunk.get();
+        Underworld under = planner.realm() == Realm.NETHER ? new Underworld(canvas, planner) : null;
+        if (under != null) {
+            canvas = under;
+            cities.forEach(under::hollow);
+        }
         for (Site city : cities) {
+            if (under != null) {
+                under.enter(city);
+            }
             new StreetBuilder(city, canvas).build();
+        }
+        if (under != null) {
+            under.enter(cities.isEmpty() ? null : cities.getFirst());
         }
         for (Highway road : roads) {
             highways.get(new Link(Place.of(road.from(), intact), Place.of(road.to(), intact)),
                     () -> new HighwayBuilder(seed, sea, planner, road, intact)).build(canvas, cities);
         }
         for (Site city : cities) {
+            if (under != null) {
+                under.enter(city);
+                city.ceiling.build(under);
+            }
             city.props.build(canvas);
             city.subway.build(canvas);
         }
@@ -66,6 +90,6 @@ public final class WorldBuilder {
 
     private Site site(City city, boolean intact) {
         return sites.get(Place.of(city, intact), () -> new Site(seed, planner.layout(city),
-                PALETTES.get(city.identity().material().id()), WORN, DESIGNS, intact));
+                stock.palettes.get(city.identity().material().id()), stock.worn, stock.designs, intact));
     }
 }

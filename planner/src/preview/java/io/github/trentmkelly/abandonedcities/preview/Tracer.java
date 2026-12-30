@@ -22,9 +22,16 @@ public final class Tracer {
     private final int bottom;
     private final int top;
     private final World world;
+    /** No sun, no sky, and a red haze instead. */
+    private final boolean nether;
 
     /** Nothing may stand below {@code bottom} or at {@code top} and above. */
     public Tracer(Blocks blocks, int bottom, int top, World world) {
+        this(blocks, bottom, top, world, false);
+    }
+
+    public Tracer(Blocks blocks, int bottom, int top, World world, boolean nether) {
+        this.nether = nether;
         this.blocks = blocks;
         this.bottom = bottom;
         this.top = top;
@@ -85,7 +92,7 @@ public final class Tracer {
             double hz = z + d[2] * strike.t;
             double sunLength = Math.sqrt(SUN[0] * SUN[0] + SUN[1] * SUN[1] + SUN[2] * SUN[2]);
             double[] sun = {SUN[0] / sunLength, SUN[1] / sunLength, SUN[2] / sunLength};
-            if (cast(hx, hy, hz, sun, 0.02, 160, new Strike(), true) != null) {
+            if (!nether && cast(hx, hy, hz, sun, 0.02, 160, new Strike(), true) != null) {
                 light *= 0.55;
             }
             double haze = Math.min(1, Math.pow(strike.t / FAR, 1.8));
@@ -106,7 +113,10 @@ public final class Tracer {
         return rgb;
     }
 
-    private static int sky(double[] d) {
+    private int sky(double[] d) {
+        if (nether) {
+            return 0x4a1712;
+        }
         double h = Math.max(0, Math.min(1, d[1] * 1.6 + 0.1));
         return (int) (200 - 80 * h) << 16 | (int) (215 - 45 * h) << 8 | (int) (228 + 20 * h);
     }
