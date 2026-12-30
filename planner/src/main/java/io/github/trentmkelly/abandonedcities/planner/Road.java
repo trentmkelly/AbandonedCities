@@ -5,6 +5,9 @@ import java.util.List;
 /** A road through open country, with a height that follows the land as far as the grade limit allows. */
 public record Road(List<Point> points) {
 
+    /** The steepest a highway gets, in blocks up per block along. */
+    public static final double MAX_GRADE = 0.08;
+
     public enum Kind { GROUND, BRIDGE, VIADUCT, TUNNEL }
 
     /** @param y height of the road surface */

@@ -9,6 +9,8 @@ public final class LotMap {
 
     static final short NOTHING = 0;
     static final short PAVEMENT = -1;
+    /** Kept clear for a highway on its way out of the city. */
+    static final short RESERVED = -2;
     /** Carriageways are stored as this minus the street kind. */
     static final short ROAD = -10;
 
@@ -46,6 +48,11 @@ public final class LotMap {
 
     public boolean isPavement(int x, int z) {
         return cell(x, z) == PAVEMENT;
+    }
+
+    /** True where a highway passes that the city did not turn into a street. */
+    public boolean isReserved(int x, int z) {
+        return cell(x, z) == RESERVED;
     }
 
     /** True if a building covers this position, as opposed to its garden or yard. */

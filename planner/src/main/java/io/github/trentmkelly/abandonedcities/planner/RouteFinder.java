@@ -27,7 +27,6 @@ final class RouteFinder {
     private static final int LONGEST_BRIDGE = 900;
 
     private static final int SPACING = 16;
-    private static final double MAX_GRADE = 0.08;
     private static final int BRIDGE_CLEARANCE = 6;
 
     private final Terrain terrain;
@@ -184,7 +183,7 @@ final class RouteFinder {
         // The highest and lowest profiles that respect the grade limit; halfway between them does too
         double[] upper = ground.clone();
         double[] lower = ground.clone();
-        double rise = MAX_GRADE * SPACING;
+        double rise = Road.MAX_GRADE * SPACING;
         for (int i = 1; i < n; i++) {
             upper[i] = Math.max(upper[i], upper[i - 1] - rise);
             lower[i] = Math.min(lower[i], lower[i - 1] + rise);

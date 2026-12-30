@@ -1,17 +1,23 @@
 package io.github.trentmkelly.abandonedcities.builder;
 
+import io.github.trentmkelly.abandonedcities.builder.Rails.Rail;
 import io.github.trentmkelly.abandonedcities.planner.Catalog;
 import io.github.trentmkelly.abandonedcities.planner.City;
 import io.github.trentmkelly.abandonedcities.planner.CityLayout;
 import io.github.trentmkelly.abandonedcities.planner.FakeTerrain;
+import io.github.trentmkelly.abandonedcities.planner.Highway;
 import io.github.trentmkelly.abandonedcities.planner.Lot;
 import io.github.trentmkelly.abandonedcities.planner.Planner;
+import io.github.trentmkelly.abandonedcities.planner.Road;
 import io.github.trentmkelly.abandonedcities.planner.Subway;
+import io.github.trentmkelly.abandonedcities.planner.Terrain;
 import io.github.trentmkelly.abandonedcities.planner.WorldOptions;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -98,6 +104,17 @@ class WorldBuilderTest {
         });
     }
 
+    /** True if there is a way back up to the street from every platform. */
+    private static boolean canReturn(TestWorld world, Site site, Subway.Station station) {
+        Set<Long> street = new HashSet<>();
+        world.standingPlaces(station.x(), station.z(), 14, site.ground.halves(station.x(), station.z())).forEach((column, feet) ->
+                street.add(TestWorld.key(world.minX + column % world.size, feet, world.minZ + column / world.size)));
+        return site.subway.platforms(station).stream().allMatch(platform -> {
+            Set<Long> reached = world.walk(world.standingPlaces(platform[0], platform[1], 7, platform[2] * 2));
+            return reached.stream().anyMatch(street::contains);
+        });
+    }
+
     @Test
     void platformsCanBeReachedFromTheStreet() {
         int stations = 0;
@@ -111,7 +128,7 @@ class WorldBuilderTest {
                     TestWorld world = place.build(station.x(), station.z(), 3);
                     Set<Long> reached = world.walk(world.standingPlaces(station.x(), station.z(), 14, site.ground.halves(station.x(), station.z())));
                     stations++;
-                    reachable += isReached(site, reached, station) ? 1 : 0;
+                    reachable += isReached(site, reached, station) && canReturn(world, site, station) ? 1 : 0;
                 }
             }
         }
@@ -131,5 +148,192 @@ class WorldBuilderTest {
             }
         }
         assertEquals(Set.of("home", "shop", "office", "warehouse"), loot);
+    }
+
+    /** Sides a rail leads to, as steps in x and z, and how much higher the rail there is. */
+    private static List<int[]> ends(Rail rail) {
+        String shape = rail.shape();
+        boolean climbs = shape.startsWith("ascending_");
+        String up = climbs ? shape.substring(10) : "";
+        List<String> sides = !climbs ? List.of(shape.split("_")) : List.of(up, Map.of("north", "south", "south", "north", "east", "west", "west", "east").get(up));
+        return sides.stream().map(side -> {
+            int rise = side.equals(up) ? 1 : 0;
+            return switch (side) {
+                case "north" -> new int[]{0, -1, rise};
+                case "south" -> new int[]{0, 1, rise};
+                case "east" -> new int[]{1, 0, rise};
+                default -> new int[]{-1, 0, rise};
+            };
+        }).toList();
+    }
+
+    /** True if a cart leaving the first rail ends up on the second. */
+    private static boolean leadsTo(Rail a, Rail b) {
+        return ends(a).stream().anyMatch(end -> {
+            boolean level = b.y() == a.y() + end[2] || end[2] == 0 && b.y() == a.y() - 1 && b.shape().startsWith("ascending_");
+            return b.x() == a.x() + end[0] && b.z() == a.z() + end[1] && level;
+        });
+    }
+
+    @Test
+    void everySubwayLineIsAnUnbrokenLoop() {
+        int loops = 0;
+        int wet = 0;
+        for (long seed = 1; seed <= 6; seed++) {
+            Place place = Place.of(seed);
+            for (City city : place.cities) {
+                Map<Long, Rail> taken = new HashMap<>();
+                Site site = place.site(city);
+                for (List<Rail> loop : site.subway.loops()) {
+                    loops++;
+                    int coasting = 0;
+                    for (int i = 0; i < loop.size() * 2; i++) {
+                        Rail rail = loop.get(i % loop.size());
+                        Rail next = loop.get((i + 1) % loop.size());
+                        assertTrue(leadsTo(rail, next) && leadsTo(next, rail), city.identity().name() + ": " + rail + " does not meet " + next);
+                        coasting = rail.type() == Rails.Type.POWERED ? 0 : coasting + 1;
+                        wet += site.subway.isWet(rail.y()) ? 1 : 0;
+                        assertTrue(coasting <= (site.subway.isWet(rail.y()) && site.subway.isWet(loop.get((i + loop.size() - 5) % loop.size()).y()) ? 4 : 12), city.identity().name() + ": no power for " + coasting + " blocks at " + rail);
+                    }
+                    for (Rail rail : loop) {
+                        for (int dy = -4; dy <= 4; dy++) {
+                            Rail other = taken.get(TestWorld.key(rail.x(), rail.y() + dy, rail.z()));
+                            assertTrue(other == null, city.identity().name() + ": " + rail + " runs into " + other);
+                        }
+                    }
+                    loop.forEach(rail -> taken.put(TestWorld.key(rail.x(), rail.y(), rail.z()), rail));
+                }
+            }
+        }
+        System.out.println(loops + " subway loops checked");
+        assertTrue(wet > 100, "Only " + wet + " flooded rails to test with");
+        assertTrue(loops > 15, "Only " + loops + " loops to test with");
+    }
+
+    @Test
+    void railsAreBuiltWithRoomToRide() {
+        Place place = Place.of(1);
+        int checked = 0;
+        for (City city : place.cities) {
+            for (List<Rail> loop : place.site(city).subway.loops()) {
+                // The far end, the middle, and somewhere in between
+                for (int i : new int[]{0, loop.size() / 4, loop.size() / 2}) {
+                    TestWorld world = place.build(loop.get(i).x(), loop.get(i).z(), 2);
+                    for (Rail rail : loop) {
+                        if (world.contains(rail.x(), rail.z())) {
+                            String at = city.identity().name() + ": " + rail;
+                            String block = world.at(rail.x(), rail.y(), rail.z());
+                            assertTrue(block.equals(rail.block(false)) || block.equals(rail.block(true)), at + " is " + block);
+                            assertTrue(Decay.isFloor(world.at(rail.x(), rail.y() - 1, rail.z())), at + " has nothing under it");
+                            for (int y = rail.y() + 1; y <= rail.y() + 2; y++) {
+                                assertTrue(TestWorld.passable(world.at(rail.x(), y, rail.z())), at + " is blocked by " + world.at(rail.x(), y, rail.z()));
+                            }
+                            checked++;
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(checked > 1000, "Only " + checked + " rails to test with");
+    }
+
+    @Test
+    void highwaysAreNeverSteep() {
+        int highways = 0;
+        for (long seed = 1; seed <= 4; seed++) {
+            Place place = Place.of(seed);
+            for (City city : place.cities) {
+                for (Highway highway : place.planner.highwaysOf(city)) {
+                    HighwayBuilder builder = new HighwayBuilder(7, place.terrain.seaLevel(), place.planner, highway);
+                    double[] y = builder.heights();
+                    List<Road.Point> points = highway.road().points();
+                    for (int i = builder.firstPoint() + 1; i <= builder.lastPoint(); i++) {
+                        double length = Math.hypot(points.get(i).x() - points.get(i - 1).x(), points.get(i).z() - points.get(i - 1).z());
+                        double rise = Math.abs(y[i] - y[i - 1]);
+                        assertTrue(rise <= length * Road.MAX_GRADE + 0.3, highway.from().identity().name() + " to " + highway.to().identity().name()
+                                + ": climbs " + rise + " in " + length + " blocks at " + points.get(i));
+                    }
+                    highways++;
+                }
+            }
+        }
+        assertTrue(highways > 20, "Only " + highways + " highways to test with");
+    }
+
+    @Test
+    void nothingLiesOnCarpetOrSnow() {
+        int found = 0;
+        for (long seed = 1; seed <= 4; seed++) {
+            Place place = Place.of(seed);
+            for (City city : place.cities) {
+                if (List.of("overgrown", "freeze").contains(city.identity().ending().id())) {
+                    TestWorld world = place.build(city.x(), city.z(), 4);
+                    for (int x = world.minX; x < world.minX + world.size; x++) {
+                        for (int z = world.minZ; z < world.minZ + world.size; z++) {
+                            for (int y = 40; y < 300; y++) {
+                                String block = world.at(x, y, z);
+                                if (block.equals("moss_carpet") || block.startsWith("snow[")) {
+                                    found++;
+                                    assertTrue(Decay.isFloor(world.at(x, y - 1, z)), block + " on " + world.at(x, y - 1, z) + " at " + x + " " + y + " " + z);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(found > 1000, "Only " + found + " to test with");
+    }
+
+    /** The planner only knows roughly how high the land is, so real worlds have ponds and caves it never heard of. */
+    @Test
+    void surprisesInTheLandAreFilledIn() {
+        Place place = Place.of(1);
+        int pits = 0;
+        for (City city : place.cities) {
+            Terrain pitted = new Terrain() {
+                @Override
+                public double height(int x, int z) {
+                    double height = place.terrain.height(x, z);
+                    boolean pit = Math.hypot(Math.floorMod(x, 48) - 24, Math.floorMod(z, 48) - 24) < 6;
+                    return pit && height > seaLevel() + 8 ? seaLevel() - 6 : height;
+                }
+
+                @Override
+                public double temperature(int x, int z) {
+                    return place.terrain.temperature(x, z);
+                }
+
+                @Override
+                public double moisture(int x, int z) {
+                    return place.terrain.moisture(x, z);
+                }
+
+                @Override
+                public int seaLevel() {
+                    return place.terrain.seaLevel();
+                }
+            };
+            Site site = place.site(city);
+            TestWorld world = new TestWorld(pitted, new WorldBuilder(7, place.planner, pitted.seaLevel()), city.x(), city.z(), 24);
+            for (int x = world.minX + 24; x < world.minX + world.size; x += 48) {
+                for (int z = world.minZ + 24; z < world.minZ + world.size; z += 48) {
+                    int px = Math.floorDiv(x, 48) * 48 + 24;
+                    int pz = Math.floorDiv(z, 48) * 48 + 24;
+                    boolean pit = pitted.height(px, pz) < pitted.seaLevel() && place.terrain.height(px, pz) > pitted.seaLevel() + 8;
+                    if (pit && world.contains(px, pz) && site.ground.influence(px, pz) == 1) {
+                        pits++;
+                        int least = (int) Math.min(site.ground.level(px, pz), place.terrain.height(px, pz)) - 6;
+                        boolean solid = false;
+                        for (int y = least; y < least + 30; y++) {
+                            solid |= !TestWorld.passable(world.at(px, y, pz));
+                        }
+                        assertTrue(solid, city.identity().name() + ": there is a pit at " + px + ", " + pz);
+                    }
+                }
+            }
+        }
+        System.out.println(pits + " pits filled in");
+        assertTrue(pits > 100, "Only " + pits + " pits to test with");
     }
 }

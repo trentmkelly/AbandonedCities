@@ -9,6 +9,9 @@ public final class CityPlan {
     /** How far the plan extends from the centre, as a percentage of the city's radius. */
     public static final int REACH_PERCENT = 150;
 
+    /** Widest river a main road crosses on its own, in highway points. */
+    private static final int LONGEST_CROSSING = 10;
+
     public enum District { NONE, OLD_CORE, DOWNTOWN, INNER, INDUSTRIAL, SUBURB }
 
     public record Landmark(LandmarkType type, int x, int z) {
@@ -92,6 +95,29 @@ public final class CityPlan {
 
     public boolean contains(double x, double z) {
         return districtAt((int) Math.floor(x), (int) Math.floor(z)) != District.NONE;
+    }
+
+    /**
+     * How many of a highway's points the city's own main road covers, counting from the centre outwards. It crosses
+     * a river if the far bank is part of the city and about as high; beyond that the highway takes over.
+     */
+    public int pointsInside(List<Road.Point> outward) {
+        int inside = 0;
+        for (int i = 0; i < outward.size(); i++) {
+            Road.Point point = outward.get(i);
+            boolean central = Math.hypot(point.x() - city.x(), point.z() - city.z()) <= city.radius() * 0.3;
+            if (central || contains(point.x(), point.z())) {
+                Road.Point last = outward.get(Math.max(0, inside - 1));
+                double drop = Math.abs(heightAt(point.x(), point.z()) - heightAt(last.x(), last.z()));
+                if (!central && i > inside && drop > 4 + Road.distance(point, last) * Road.MAX_GRADE) {
+                    break;
+                }
+                inside = i + 1;
+            } else if (!isWater(point.x(), point.z()) || i - inside > LONGEST_CROSSING) {
+                break;
+            }
+        }
+        return inside;
     }
 
     private int index(int x, int z) {

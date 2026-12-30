@@ -82,14 +82,11 @@ final class StreetPlanner {
             }
             List<Vec> inside = new ArrayList<>();
             double straight = 0;
-            for (Road.Point point : points) {
+            for (Road.Point point : points.subList(0, plan.pointsInside(points))) {
                 Vec vec = new Vec(point.x(), point.z());
                 double distance = vec.distanceTo(city.x(), city.z());
                 if (distance < PLAZA_RADIUS) {
                     continue;
-                }
-                if (distance > city.radius() * 0.3 && !plan.contains(vec.x(), vec.z()) && !plan.isWater(vec.x(), vec.z())) {
-                    break;
                 }
                 straight = distance;
                 inside.add(vec);

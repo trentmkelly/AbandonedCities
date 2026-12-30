@@ -126,7 +126,7 @@ final class TestWorld {
 
     static boolean passable(String block) {
         return List.of("air", "water", "cobweb", "short_grass", "fern", "bush", "dead_bush", "flower_pot").contains(block)
-                || block.startsWith("rail") || block.startsWith("ladder") || block.startsWith("vine") || block.startsWith("leaf_litter")
+                || block.startsWith("rail") || block.startsWith("powered_rail") || block.startsWith("ladder") || block.startsWith("vine") || block.startsWith("leaf_litter")
                 || block.endsWith("_carpet") || block.startsWith("snow[layers=1]") || block.startsWith("snow[layers=2]") || block.startsWith("snow[layers=3]");
     }
 

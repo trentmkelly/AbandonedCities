@@ -23,15 +23,17 @@ final class LotPlanner {
 
     private final CityPlan plan;
     private final List<Street> streets;
+    private final List<Highway> highways;
     private final Rand rand;
     private final int size;
     private final short[] cells;
     private final boolean[] built;
     private final List<Lot> lots = new ArrayList<>();
 
-    LotPlanner(long seed, CityPlan plan, List<Street> streets) {
+    LotPlanner(long seed, CityPlan plan, List<Street> streets, List<Highway> highways) {
         this.plan = plan;
         this.streets = streets;
+        this.highways = highways;
         this.rand = Rand.at(seed, "lots", plan.city().cellX(), plan.city().cellZ());
         this.size = plan.width() / CELL;
         this.cells = new short[size * size];
@@ -39,6 +41,7 @@ final class LotPlanner {
     }
 
     LotMap plan() {
+        reserveHighways();
         paintStreets();
         reserveLandmarks();
         boolean[] seen = new boolean[cells.length];
@@ -49,6 +52,19 @@ final class LotPlanner {
         }
         raiseTower();
         return new LotMap(plan.minX(), plan.minZ(), size, cells, built, lots);
+    }
+
+    /** Where a highway leaves the main road behind, nobody may build in its way. */
+    private void reserveHighways() {
+        for (Highway highway : highways) {
+            List<Road.Point> points = highway.road().points();
+            if (!highway.from().equals(plan.city())) {
+                points = points.reversed();
+            }
+            List<Vec> beyond = points.subList(Math.max(0, plan.pointsInside(points) - 1), points.size()).stream()
+                    .map(point -> new Vec(point.x(), point.z())).toList();
+            paint(new Street(Kind.HIGHWAY, beyond), 10, LotMap.RESERVED);
+        }
     }
 
     private void paintStreets() {

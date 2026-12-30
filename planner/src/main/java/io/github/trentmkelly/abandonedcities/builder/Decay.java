@@ -6,11 +6,19 @@ import io.github.trentmkelly.abandonedcities.planner.Trait;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 /** How a city's ending shows, block by block. All damage comes in patches, so some corners are nearly untouched. */
 final class Decay {
 
     static final String AIR = "air";
+
+    private static final Map<String, Boolean> FLOORS = new ConcurrentHashMap<>();
+    private static final Pattern NOT_FULL = Pattern.compile("^(air|water|chest|snow|hopper|cauldron|composter|lectern|stonecutter|grindstone"
+            + "|anvil|brewing_stand|enchanting_table|dirt_path|fern|bush|decorated_pot)$"
+            + "|_slab|_stairs|_carpet|_fence|_wall|_pane|_bars|_chain|_door|_trapdoor|_bed$|_plate|_button|_grass|_sign|_head|_rod"
+            + "|candle|lantern$(?<!sea_lantern)|cobweb|flower_pot|potted_|ladder|torch|rail|vine|campfire|leaf_litter|dead_bush|bell$");
 
     final double glass;
     final double collapse;
@@ -45,6 +53,11 @@ final class Decay {
         this.craters = ending.value("craters", 0) > 0;
         this.patches = new Noise(seed ^ 0x51f1L);
         this.fine = new Noise(seed ^ 0x92a7L);
+    }
+
+    /** True for full blocks, which carpets, snow and drifts can lie on without seeming to float. */
+    static boolean isFloor(String block) {
+        return FLOORS.computeIfAbsent(block, name -> !name.contains("[") && !NOT_FULL.matcher(name).find());
     }
 
     double roll(int x, int y, int z) {

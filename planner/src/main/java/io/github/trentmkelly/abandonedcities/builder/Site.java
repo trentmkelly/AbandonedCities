@@ -68,6 +68,23 @@ final class Site {
         return building;
     }
 
+    /**
+     * Height of open land between the lots, given its natural height. Near water it eases back to its natural shape,
+     * so that rivers keep their banks. Further inland any pond or cave mouth is filled in.
+     */
+    int landscaped(int x, int z, int surface) {
+        double influence = ground.influence(x + 0.5, z + 0.5);
+        if (influence <= 0) {
+            return surface;
+        }
+        double above = layout.plan().heightAt(x + 0.5, z + 0.5) - seaLevel();
+        double dry = Math.max(0, Math.min(1, above / 6));
+        double street = ground.level(x + 0.5, z + 0.5);
+        double bank = surface + (Math.min(street, seaLevel() + above * 2 + 1) - surface) * dry * dry * (3 - 2 * dry);
+        double level = bank + (street - bank) * ground.inland(x + 0.5, z + 0.5);
+        return (int) Math.round(surface + (level - surface) * influence);
+    }
+
     int seaLevel() {
         return layout.plan().seaLevel();
     }

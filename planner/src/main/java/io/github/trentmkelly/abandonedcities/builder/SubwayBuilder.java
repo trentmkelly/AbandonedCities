@@ -1,5 +1,6 @@
 package io.github.trentmkelly.abandonedcities.builder;
 
+import io.github.trentmkelly.abandonedcities.builder.Rails.Rail;
 import io.github.trentmkelly.abandonedcities.planner.LotMap;
 import io.github.trentmkelly.abandonedcities.planner.Street.Vec;
 import io.github.trentmkelly.abandonedcities.planner.Subway;
@@ -7,7 +8,9 @@ import io.github.trentmkelly.abandonedcities.planner.Subway.Line;
 import io.github.trentmkelly.abandonedcities.planner.Subway.Station;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static io.github.trentmkelly.abandonedcities.builder.Decay.AIR;
 
@@ -20,8 +23,10 @@ final class SubwayBuilder {
     private static final int FIRST_DEPTH = 15;
     private static final int LINE_DEPTH = 9;
     private static final int HALL_LENGTH = 24;
-    private static final double HALL_WIDTH = 7.5;
-    private static final double TUNNEL_WIDTH = 3.5;
+    private static final double HALL_WIDTH = 8.5;
+    private static final double TUNNEL_WIDTH = 4;
+    /** Half the width of the track bed between two platforms. */
+    private static final double BED_WIDTH = 3.6;
     private static final int SHAFT = 3;
 
     /** @param level  y of the track bed's surface at each point */
@@ -31,14 +36,16 @@ final class SubwayBuilder {
     /**
      * Stairs winding down around a pillar.
      *
-     * @param landings  y of the platform each connecting passage meets, with the point it leads to
+     * @param landings  where each connecting passage leads: x, z, y of the platform, and which line
      */
     private record Shaft(Station station, int x, int z, int top, int bottom, List<int[]> landings) {
     }
 
     private final Site site;
-    private final Lines<Track> tracks = new Lines<>(12);
+    private final Lines<Track> tracks = new Lines<>(20);
     private final List<Shaft> shafts = new ArrayList<>();
+    private final List<List<Rail>> loops = new ArrayList<>();
+    private final Map<Long, List<Rail>> railsByChunk = new HashMap<>();
 
     SubwayBuilder(Site site) {
         this.site = site;
@@ -56,6 +63,11 @@ final class SubwayBuilder {
                 tracks.add(segment);
                 along += segment.length();
             }
+            List<Rail> loop = Rails.loop(line.track(), (x, z) -> bed(nearest(line, x, z)), this::isWet);
+            loops.add(loop);
+            for (Rail rail : loop) {
+                railsByChunk.computeIfAbsent(chunk(rail.x() >> 4, rail.z() >> 4), key -> new ArrayList<>()).add(rail);
+            }
             for (int stop : line.stops()) {
                 Station station = subway.stations().get(stop);
                 int best = 0;
@@ -64,7 +76,7 @@ final class SubwayBuilder {
                         best = i;
                     }
                 }
-                landings.get(stop).add(new int[]{station.x(), station.z(), (int) Math.round(track.level[best]) + 1});
+                landings.get(stop).add(new int[]{station.x(), station.z(), (int) Math.round(track.level[best]) + 1, n});
             }
         }
         for (int i = 0; i < subway.stations().size(); i++) {
@@ -73,6 +85,33 @@ final class SubwayBuilder {
                 shafts.add(shaft);
             }
         }
+    }
+
+    private static long chunk(int cx, int cz) {
+        return ((long) cx << 32) ^ (cz & 0xffffffffL);
+    }
+
+    /** Each line's rails, in the order a cart passes them. */
+    List<List<Rail>> loops() {
+        return loops;
+    }
+
+    private Lines.Hit<Track> nearest(Line line, int x, int z) {
+        Lines.Hit<Track> hit = null;
+        for (Lines.Segment<Track> segment : tracks.near(x + 0.5, z + 0.5)) {
+            if (segment.owner().line == line) {
+                Lines.Hit<Track> next = Lines.hit(segment, x + 0.5, z + 0.5);
+                hit = hit == null || Math.abs(next.across()) < Math.abs(hit.across()) ? next : hit;
+            }
+        }
+        return hit;
+    }
+
+    /** Height just above the track bed. */
+    private static int bed(Lines.Hit<Track> hit) {
+        double[] level = hit.segment().owner().level;
+        int i = hit.segment().index();
+        return (int) Math.round(level[i - 1] + (level[i] - level[i - 1]) * hit.t());
     }
 
     private static double distance(Vec a, Station b) {
@@ -87,6 +126,10 @@ final class SubwayBuilder {
         for (int i = 0; i < n; i++) {
             Vec p = line.track().get(i);
             level[i] = Math.min(site.ground.level(p.x(), p.z()), site.layout.plan().heightAt(p.x(), p.z())) - depth;
+            // Stay well below any earlier line that is close, wherever the land made that one dip
+            for (Lines.Segment<Track> other : tracks.near(p.x(), p.z())) {
+                level[i] = Math.min(level[i], Math.min(other.owner().level[other.index() - 1], other.owner().level[other.index()]) - LINE_DEPTH);
+            }
             fromStation[i] = Double.MAX_VALUE;
             for (int stop : line.stops()) {
                 fromStation[i] = Math.min(fromStation[i], distance(p, site.layout.subway().stations().get(stop)));
@@ -127,7 +170,7 @@ final class SubwayBuilder {
             for (int dz = -26; dz <= 26; dz++) {
                 int x = station.x() + dx;
                 int z = station.z() + dz;
-                double score = Math.abs(Math.hypot(dx, dz) - 12);
+                double score = Math.abs(Math.hypot(dx, dz) - HALL_WIDTH - 5.5);
                 for (int cx = -SHAFT; cx <= SHAFT; cx += 2) {
                     for (int cz = -SHAFT; cz <= SHAFT; cz += 2) {
                         score += lots.isBuilt(x + cx, z + cz) ? 40 : lots.roadAt(x + cx, z + cz) != null ? 4 : 0;
@@ -137,6 +180,11 @@ final class SubwayBuilder {
                 for (int cx = -SHAFT; cx <= SHAFT; cx++) {
                     score += lots.isBuilt(x + cx, z - SHAFT - 1) || lots.isBuilt(x + cx, z - SHAFT - 2) ? 15 : 0;
                 }
+                score += lots.isReserved(x, z) ? 60 : 0;
+                // Trains need the space more than the stairs do
+                Lines.Hit<Track> track = tracks.nearest(x + 0.5, z + 0.5);
+                score += track != null && Math.abs(track.across()) < BED_WIDTH + SHAFT * 1.5 ? 1000
+                        : track != null ? Math.max(0, HALL_WIDTH + SHAFT + 5 - Math.abs(track.across())) * 25 : 0;
                 if (score < bestScore && !site.layout.plan().isWater(x, z)) {
                     bestScore = score;
                     best = new int[]{x, z};
@@ -180,24 +228,33 @@ final class SubwayBuilder {
                 stairs(canvas, shaft);
             }
         }
+        // Last, so that nothing can break the line
+        for (Rail rail : railsByChunk.getOrDefault(chunk(canvas.minX() >> 4, canvas.minZ() >> 4), List.of())) {
+            rail(canvas, rail);
+        }
+    }
+
+    private void rail(Canvas canvas, Rail rail) {
+        int x = rail.x();
+        int y = rail.y();
+        int z = rail.z();
+        // Gravel needs something to rest on, since there may be a cave below
+        canvas.set(x, y - 2, z, "cobblestone");
+        canvas.set(x, y - 1, z, rail.type() == Rails.Type.POWERED ? "redstone_block" : site.decay.roll(x, y, z) < 0.6 ? "gravel" : "coarse_dirt");
+        canvas.set(x, y, z, rail.block(isWet(y)));
+        for (int above = y + 1; above <= y + 2; above++) {
+            canvas.set(x, above, z, above < site.seaLevel() && flooded(y, above) ? "water" : AIR);
+        }
     }
 
     private void tunnel(Canvas canvas, int x, int z, Line line) {
-        Lines.Hit<Track> hit = null;
-        for (Lines.Segment<Track> segment : tracks.near(x + 0.5, z + 0.5)) {
-            if (segment.owner().line == line) {
-                Lines.Hit<Track> next = Lines.hit(segment, x + 0.5, z + 0.5);
-                hit = hit == null || Math.abs(next.across()) < Math.abs(hit.across()) ? next : hit;
-            }
-        }
+        Lines.Hit<Track> hit = nearest(line, x, z);
         if (hit == null || Math.abs(hit.across()) > HALL_WIDTH + 1) {
             return;
         }
-        Track track = hit.segment().owner();
         int i = hit.segment().index();
-        int level = (int) Math.round(track.level[i - 1] + (track.level[i] - track.level[i - 1]) * hit.t());
-        double fromStation = track.fromStation[i - 1] + (track.fromStation[i] - track.fromStation[i - 1]) * hit.t();
-        boolean hall = fromStation < HALL_LENGTH;
+        int level = bed(hit);
+        boolean hall = isHall(hit);
         double across = Math.abs(hit.across());
         double width = hall ? HALL_WIDTH : TUNNEL_WIDTH;
         if (across > width + 1) {
@@ -214,22 +271,19 @@ final class SubwayBuilder {
             return;
         }
         int along = (int) Math.floor(hit.along());
-        canvas.set(x, level - 1, z, hall && across > 2.6 ? "smooth_stone" : decay.roll(x, level, z) < 0.6 ? "gravel" : "coarse_dirt");
+        canvas.set(x, level - 1, z, hall && across > BED_WIDTH ? "smooth_stone" : decay.roll(x, level, z) < 0.6 ? "gravel" : "coarse_dirt");
         for (int y = level; y < level + height; y++) {
             // A rounded roof
             boolean arch = y == level + height - 1 && across > width - 1.2;
-            canvas.set(x, y, z, arch ? decay.wear(wall, x, y, z) : y < site.seaLevel() && flooded(x, z, level, y) ? "water" : AIR);
+            canvas.set(x, y, z, arch ? decay.wear(wall, x, y, z) : y < site.seaLevel() && flooded(level, y) ? "water" : AIR);
         }
         canvas.set(x, level + height, z, decay.wear(hall ? "smooth_stone" : wall, x, level + height, z));
-        if (hall && across > 2.6) {
-            canvas.set(x, level, z, across < 3.6 ? "yellow_concrete" : Math.floorMod(x + z, 2) == 0 ? "polished_andesite" : "smooth_stone");
-            boolean pillar = across > 4.4 && across < 5.5 && Math.floorMod(along, 7) == 0;
+        if (hall && across > BED_WIDTH) {
+            canvas.set(x, level, z, across < BED_WIDTH + 1 ? "yellow_concrete" : Math.floorMod(x + z, 2) == 0 ? "polished_andesite" : "smooth_stone");
+            boolean pillar = across > 5.4 && across < 6.5 && Math.floorMod(along, 7) == 0;
             for (int y = level + 1; y < level + height && pillar; y++) {
                 canvas.set(x, y, z, y == level + 3 ? colour(line) + "_concrete" : "quartz_pillar");
             }
-        } else if (across > 0.8 && across < 1.9 && decay.roll(x, 2, z) > 0.12) {
-            boolean eastWest = Math.abs(hit.segment().x2() - hit.segment().x1()) > Math.abs(hit.segment().z2() - hit.segment().z1());
-            canvas.set(x, level, z, "rail[shape=" + (eastWest ? "east_west" : "north_south") + "]");
         }
         if (Math.floorMod(along, 14) == 0 && across < 0.8) {
             canvas.set(x, level + height - 1, z, decay.roll(along, 3, i) < 0.12 ? "sea_lantern" : "light_gray_stained_glass");
@@ -238,8 +292,12 @@ final class SubwayBuilder {
         }
     }
 
+    boolean isWet(int y) {
+        return y < site.seaLevel() && flooded(y, y);
+    }
+
     /** Low sections of a drowned city's subway are full of water. */
-    private boolean flooded(int x, int z, int level, int y) {
+    private boolean flooded(int level, int y) {
         return site.decay.ending.equals("flood") && y < level + 2;
     }
 
@@ -252,36 +310,43 @@ final class SubwayBuilder {
         };
     }
 
-    /** A corridor from the foot of the stairs to each platform: first along x, then along z. */
+    /** A corridor from the stairs to each platform: first the longer way, then the shorter, sloping until it is level. */
     private void passages(Canvas canvas, Shaft shaft) {
         for (int[] landing : shaft.landings) {
             int fromX = shaft.x;
             int fromZ = shaft.z;
+            boolean alongX = doorSide(shaft, landing) % 2 == 1;
+            int firstLeg = Math.max(Math.abs(landing[0] - fromX), Math.abs(landing[1] - fromZ));
+            int slope = doorstep(shaft, landing) - landing[2];
             for (int x = Math.max(canvas.minX(), Math.min(fromX, landing[0]) - 2); x <= Math.min(canvas.minX() + 15, Math.max(fromX, landing[0]) + 2); x++) {
                 for (int z = Math.max(canvas.minZ(), Math.min(fromZ, landing[1]) - 2); z <= Math.min(canvas.minZ() + 15, Math.max(fromZ, landing[1]) + 2); z++) {
-                    int across = Math.min(Math.abs(z - fromZ), Math.abs(x - landing[0]));
-                    if (across > 2 || inHall(x, z, landing) || Math.abs(x - shaft.x) < SHAFT && Math.abs(z - shaft.z) < SHAFT) {
+                    int across = alongX ? Math.min(Math.abs(z - fromZ), Math.abs(x - landing[0])) : Math.min(Math.abs(x - fromX), Math.abs(z - landing[1]));
+                    if (across > 2 || isDug(x, z, landing) || Math.abs(x - shaft.x) < SHAFT && Math.abs(z - shaft.z) < SHAFT) {
                         continue;
                     }
-                    for (int y = landing[2] - 1; y <= landing[2] + 3; y++) {
-                        boolean shell = across == 2 || y == landing[2] - 1 || y == landing[2] + 3;
-                        canvas.set(x, y, z, shell ? y == landing[2] - 1 ? "smooth_stone" : "white_concrete" : AIR);
+                    int forward = Math.abs(alongX ? x - fromX : z - fromZ);
+                    int sideways = Math.abs(alongX ? z - fromZ : x - fromX);
+                    int walked = (sideways <= 2 ? Math.min(firstLeg, forward) : firstLeg + sideways) - SHAFT;
+                    int floor = landing[2] + Integer.signum(slope) * Math.max(0, Math.abs(slope) - Math.max(0, walked));
+                    for (int y = floor - 1; y <= floor + 3; y++) {
+                        boolean shell = across == 2 || y == floor - 1 || y == floor + 3;
+                        canvas.set(x, y, z, shell ? y == floor - 1 ? "smooth_stone" : "white_concrete" : AIR);
                     }
                 }
             }
         }
     }
 
-    private boolean inHall(int x, int z, int[] landing) {
-        for (Lines.Segment<Track> segment : tracks.near(x + 0.5, z + 0.5)) {
-            Lines.Hit<Track> next = Lines.hit(segment, x + 0.5, z + 0.5);
-            Track track = segment.owner();
-            boolean hall = track.fromStation[segment.index() - 1] + (track.fromStation[segment.index()] - track.fromStation[segment.index() - 1]) * next.t() < HALL_LENGTH;
-            if (hall && Math.abs(track.level[segment.index()] + 1 - landing[2]) < 1 && Math.abs(next.across()) <= HALL_WIDTH) {
-                return true;
-            }
-        }
-        return false;
+    /** True where the line that stops at this landing already dug out its hall or tunnel. */
+    private boolean isDug(int x, int z, int[] landing) {
+        Lines.Hit<Track> hit = nearest(site.layout.subway().lines().get(landing[3]), x, z);
+        return hit != null && Math.abs(hit.across()) <= (isHall(hit) ? HALL_WIDTH : TUNNEL_WIDTH);
+    }
+
+    private static boolean isHall(Lines.Hit<Track> hit) {
+        double[] fromStation = hit.segment().owner().fromStation;
+        int i = hit.segment().index();
+        return fromStation[i - 1] + (fromStation[i] - fromStation[i - 1]) * hit.t() < HALL_LENGTH;
     }
 
     /** Steps wind around a central pillar, one block down per block walked. */
@@ -334,16 +399,30 @@ final class SubwayBuilder {
     /** Doorways where the passages leave, on the side they set off towards. */
     private static boolean opening(Shaft shaft, int dx, int dz, int y) {
         for (int[] landing : shaft.landings) {
-            if (y < landing[2] || y > landing[2] + 2) {
-                continue;
-            }
-            int towardsX = Integer.signum(landing[0] - shaft.x);
-            int towardsZ = Integer.signum(landing[1] - shaft.z);
-            boolean first = Math.abs(landing[0] - shaft.x) >= SHAFT;
-            if (first ? dx == towardsX * SHAFT && Math.abs(dz) <= 1 : dz == towardsZ * SHAFT && Math.abs(dx + shaft.x - landing[0]) <= 1) {
+            int step = doorstep(shaft, landing);
+            int side = doorSide(shaft, landing);
+            // Tall enough to come through from the steps above
+            if (y >= step && y <= step + 3 && dx * SIDES[side][0] + dz * SIDES[side][1] == SHAFT && Math.abs(dx * SIDES[side][1] + dz * SIDES[side][0]) <= 1) {
                 return true;
             }
         }
         return false;
+    }
+
+    private static final int[][] SIDES = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+
+    private static int doorSide(Shaft shaft, int[] landing) {
+        boolean alongX = Math.abs(landing[0] - shaft.x) >= Math.abs(landing[1] - shaft.z);
+        return alongX ? landing[0] > shaft.x ? 1 : 3 : landing[1] > shaft.z ? 2 : 0;
+    }
+
+    /** Height of the stairs where they pass the door to this landing, as close to the landing's own as they get. */
+    private static int doorstep(Shaft shaft, int[] landing) {
+        if (landing[2] == shaft.bottom) {
+            return shaft.bottom;
+        }
+        // The steps in the middle of each side are numbers 2, 6, 10 and 14 of the spiral, and it takes two to go down one
+        int step = shaft.top - 1 - doorSide(shaft, landing) * 2;
+        return Math.max(shaft.bottom, step - Math.round((step - landing[2]) / 8f) * 8);
     }
 }

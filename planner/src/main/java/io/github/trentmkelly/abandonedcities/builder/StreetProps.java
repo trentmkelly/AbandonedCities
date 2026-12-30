@@ -102,8 +102,11 @@ final class StreetProps {
             int halves = site.ground.halves(prop.x, prop.z);
             switch (prop.type) {
                 case LAMP -> lamp(canvas, prop, Math.ceilDiv(halves + 1, 2));
-                case BENCH -> canvas.set(prop.x, Math.ceilDiv(halves + 1, 2), prop.z,
-                        site.palette.wood() + "_stairs[facing=" + NAMES[(prop.side + 2) % 4] + "]");
+                case BENCH -> {
+                    int y = Math.ceilDiv(halves + 1, 2);
+                    canvas.set(prop.x, y, prop.z, site.palette.wood() + "_stairs[facing=" + NAMES[(prop.side + 2) % 4] + "]");
+                    clear(canvas, prop.x, y + 1, prop.z);
+                }
                 case TREE -> tree(canvas, prop, Math.ceilDiv(halves + 1, 2));
                 case CAR -> car(canvas, prop, lots);
                 case BARRICADE -> barricade(canvas, prop, lots);
@@ -138,6 +141,7 @@ final class StreetProps {
         for (int i = 0; i < height; i++) {
             canvas.set(prop.x, y + i, prop.z, i == 0 ? "polished_blackstone_wall" : "iron_bars");
         }
+        clear(canvas, prop.x, y + height, prop.z);
         if (height == 5) {
             int dx = SIDES[prop.side][0];
             int dz = SIDES[prop.side][1];
@@ -171,6 +175,13 @@ final class StreetProps {
         }
     }
 
+    /** Removes any drift from the top of something. */
+    private static void clear(Canvas canvas, int x, int from, int z) {
+        for (int y = from; y < from + 3; y++) {
+            canvas.set(x, y, z, Decay.AIR);
+        }
+    }
+
     /** Two blocks wide and four long, with rust where the paint gave up. */
     private void car(Canvas canvas, Prop prop, LotMap lots) {
         int dx = SIDES[prop.side][0];
@@ -193,6 +204,8 @@ final class StreetProps {
                 String body = burnt ? "black" : roll < 0.22 ? "brown" : paint;
                 boolean end = i == -2 || i == 1;
                 canvas.set(x, y, z, end ? body + "_concrete_stairs[facing=" + NAMES[i == 1 ? (prop.side + 2) % 4 : prop.side] + "]" : body + "_concrete");
+                // Snow that lay here would float above the bonnet
+                clear(canvas, x, y + 1, z);
                 if (!end) {
                     canvas.set(x, y + 1, z, burnt || roll < 0.35 ? "iron_bars" : "gray_stained_glass");
                     if (roll > 0.12) {
@@ -215,6 +228,7 @@ final class StreetProps {
             int y = Math.ceilDiv(site.ground.halves(x, z), 2);
             canvas.set(x, y, z, Math.floorMod(i, 2) == 0 ? "yellow_concrete" : "black_concrete");
             canvas.set(x, y + 1, z, Math.floorMod(i, 3) == 0 ? "dark_oak_fence" : "iron_bars");
+            clear(canvas, x, y + 2, z);
         }
     }
 }

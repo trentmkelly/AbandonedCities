@@ -41,6 +41,11 @@ public final class Planner {
         this.routes = new RouteFinder(seed, terrain);
     }
 
+    /** Rough height of the land, before anything was built on it. */
+    public double heightAt(int x, int z) {
+        return terrain.height(x, z);
+    }
+
     /** All cities whose centre lies in the area. */
     public List<City> citiesIn(int minX, int minZ, int maxX, int maxZ) {
         List<City> found = new ArrayList<>();
@@ -154,7 +159,7 @@ public final class Planner {
         return layouts.get(new Cell(city.cellX(), city.cellZ()), () -> {
             CityPlan plan = plan(city);
             List<Street> streets = new StreetPlanner(seed, plan, highwaysOf(city)).plan();
-            LotMap lots = new LotPlanner(seed, plan, streets).plan();
+            LotMap lots = new LotPlanner(seed, plan, streets, highwaysOf(city)).plan();
             return new CityLayout(plan, streets, lots, new SubwayPlanner(seed, plan, streets, catalog).plan());
         });
     }

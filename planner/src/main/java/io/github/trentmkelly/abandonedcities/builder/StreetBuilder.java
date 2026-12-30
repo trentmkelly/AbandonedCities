@@ -62,15 +62,17 @@ final class StreetBuilder {
         }
         double influence = site.ground.influence(x + 0.5, z + 0.5);
         int surface = canvas.surface(x, z);
-        if (influence <= 0 || lot == null && surface < sea - 1) {
+        int y = lot != null ? (int) Math.round(site.ground.level(x + 0.5, z + 0.5)) : site.landscaped(x, z, surface);
+        if (lot == null && (influence <= 0 || y == surface && y < sea)) {
             return;
         }
-        double level = surface + (site.ground.level(x + 0.5, z + 0.5) - surface) * (lot != null ? 1 : influence);
-        int y = (int) Math.round(level);
-        String top = canvas.topBlock(x, z);
         if (y != surface) {
-            fill(x, z, y - 1, "dirt");
-            canvas.set(x, y - 1, z, top.equals("air") || top.equals("water") ? "grass_block" : top);
+            // Lots that stand far above the land around them need a retaining wall
+            fill(x, z, y - 1, lot != null && y - surface > 3 && boundary(x, z, lot) ? palette.foundation() : "dirt");
+            // What lay at the bottom of a pond does not belong on a hill
+            String top = canvas.topBlock(x, z);
+            boolean drained = surface < sea && y >= sea;
+            canvas.set(x, y - 1, z, drained || top.equals("air") || top.equals("water") ? "grass_block" : top);
         }
         clear(x, z, y, surface);
         if (lot != null) {
@@ -86,7 +88,7 @@ final class StreetBuilder {
     private void fill(int x, int z, int top, String block) {
         int surface = canvas.surface(x, z);
         for (int y = top; y > top - 40 && (y >= surface - 2 || !canvas.isSolid(x, y, z)); y--) {
-            canvas.set(x, y, z, block);
+            canvas.set(x, y, z, block.equals("dirt") && y < top - 4 ? "stone" : block);
         }
     }
 
@@ -240,13 +242,13 @@ final class StreetBuilder {
             if (block == null || block.equals(AIR)) {
                 String filling = indoors(x, y, z, below);
                 canvas.set(x, y, z, filling);
-                below = filling.equals(AIR) || filling.equals("water") ? null : filling;
+                below = Decay.isFloor(filling) ? filling : null;
             } else if (block.startsWith(Building.LOOT)) {
                 canvas.container(x, y, z, "chest", block.substring(Building.LOOT.length()));
                 below = null;
             } else {
                 canvas.set(x, y, z, block);
-                below = block.contains("[") || block.contains("slab") ? null : block;
+                below = Decay.isFloor(block) ? block : null;
             }
         }
     }

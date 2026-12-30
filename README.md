@@ -32,7 +32,10 @@ Specialty buildings are planned but still look like large ordinary ones, and tow
 - Cities are built right after a chunk's terrain and before its heightmaps, so vanilla lights them and grows plants on
   them like any other land.
 - Shapes are measured from the edge of the footprint inwards, which works however crooked the street in front is.
-- You must be able to get around. A test walks from the street into buildings, up their stairs and down to the subway.
+- You must be able to get around. A test walks from the street into buildings, up their stairs and down to the subway and back.
+- Every subway line is one closed loop of powered rails, so a minecart can ride it forever. Nothing may be built over it.
+- The planner only knows roughly how high the land is. The ground between lots fills in ponds and caves it did not expect, and eases back to its natural shape beside real water.
+- Highways keep their gentle grade right up to the city's streets, on a viaduct or in a tunnel if they must.
 - Damage comes from how the city ended and follows from the structure: corners give way, floors sag, panes break whole.
 
 ## Commands

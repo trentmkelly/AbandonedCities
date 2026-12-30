@@ -46,11 +46,13 @@ public final class WorldBuilder {
             return;
         }
         Canvas canvas = chunk.get();
-        for (Highway road : roads) {
-            highways.get(new Link(Place.of(road.from()), Place.of(road.to())), () -> new HighwayBuilder(seed, sea, road)).build(canvas, cities);
-        }
         for (Site city : cities) {
             new StreetBuilder(city, canvas).build();
+        }
+        for (Highway road : roads) {
+            highways.get(new Link(Place.of(road.from()), Place.of(road.to())), () -> new HighwayBuilder(seed, sea, planner, road)).build(canvas, cities);
+        }
+        for (Site city : cities) {
             city.props.build(canvas);
             city.subway.build(canvas);
         }
