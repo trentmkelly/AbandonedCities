@@ -17,6 +17,7 @@ final class StreetBuilder {
     private static final int[][] SIDES = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
     private static final String[] NAMES = {"north", "east", "south", "west"};
     private static final int QUAY = 14;
+    private static final String[] CROPS = {"wheat", "wheat", "wheat", "carrots", "potatoes", "beetroots", "pumpkin", "melon"};
 
     private final Site site;
     private final Canvas canvas;
@@ -155,6 +156,10 @@ final class StreetBuilder {
         }
         boolean paved = !palette.road().equals("gray_concrete");
         boolean old = plan.districtAt(x, z) == CityPlan.District.OLD_CORE;
+        if (kind == Kind.LANE && plan.city().isTown()) {
+            // Nobody ever paved the back roads
+            return roll < 0.45 ? "dirt_path" : roll < 0.75 ? "gravel" : "coarse_dirt";
+        }
         if (kind == Kind.LANE || old && kind != Kind.HIGHWAY && kind != Kind.GRAND_AVENUE) {
             return decay.wear(palette.cobbles(), x, 1, z);
         }
@@ -337,6 +342,7 @@ final class StreetBuilder {
                     park(x, z, y, lot, monument == null ? 0 : monument.design.size, roll);
                 }
             }
+            case FIELD -> field(x, z, y, lot, roll);
             case YARD, WAREHOUSE -> {
                 boolean industrial = lot.district() == CityPlan.District.INDUSTRIAL;
                 if (industrial || decay.patch(x, z) > 0.45) {
@@ -367,6 +373,75 @@ final class StreetBuilder {
                     settle(x, z, y, 0, 1.2);
                 }
             }
+        }
+    }
+
+    /** Crops in rows, a pasture or an orchard, inside a fence. What grows there depends on the town and its climate. */
+    private void field(int x, int z, int y, Lot lot, double roll) {
+        String fence = decay.intact || decay.patch(z, x) > 0.45 ? fence(x, z, lot, palette.wood() + "_fence") : null;
+        if (fence != null) {
+            canvas.set(x, y, z, fence);
+            return;
+        }
+        Rand rand = Rand.at(site.seed, "field", lot.minX(), lot.minZ());
+        boolean pasture = rand.chance(Math.max(site.identity.purpose().value("pasture", 0.15), plan.city().site().moisture() < 0.25 ? 0.9 : 0));
+        String crop = CROPS[rand.nextInt(CROPS.length)];
+        boolean alongX = rand.chance(0.5);
+        boolean orchard = rand.chance(0.12);
+        int row = alongX ? z - lot.minZ() : x - lot.minX();
+        int across = alongX ? x - lot.minX() : z - lot.minZ();
+        boolean edge = boundary(x, z, lot);
+        // Wild patches spread from the corners of whatever is left
+        boolean wild = !decay.intact && decay.patch(x * 0.6, z * 0.6) < 0.3 + decay.plants * 0.5;
+        if (pasture || orchard) {
+            if (orchard && row % 6 == 3 && across % 6 == 3) {
+                bush(x, z, y);
+            } else if (pasture && !orchard && roll < 0.0025) {
+                canvas.set(x, y, z, "hay_block");
+            } else if (pasture && decay.intact ? roll < 0.12 : roll < 0.3) {
+                canvas.set(x, y, z, "short_grass");
+            }
+            return;
+        }
+        if (edge || row % 9 == 4 || wild) {
+            canvas.set(x, y - 1, z, wild || edge ? roll < 0.3 && wild ? "coarse_dirt" : "grass_block" : "dirt_path");
+            if (wild || edge) {
+                settle(x, z, y, 0, 1.8);
+            }
+            return;
+        }
+        if (decay.drifts > 0 || decay.soot > 0.5) {
+            canvas.set(x, y - 1, z, row % 2 == 0 ? "coarse_dirt" : "dirt");
+            settle(x, z, y, 0, 0.4);
+            return;
+        }
+        if (crop.equals("pumpkin") || crop.equals("melon")) {
+            canvas.set(x, y - 1, z, row % 2 == 0 ? "coarse_dirt" : "grass_block");
+            if (roll < 0.13) {
+                canvas.set(x, y, z, crop);
+            } else if (roll < 0.3) {
+                canvas.set(x, y, z, "short_grass");
+            }
+            return;
+        }
+        boolean gone = !decay.intact && roll > 0.72;
+        if (gone) {
+            canvas.set(x, y - 1, z, "coarse_dirt");
+            return;
+        }
+        // Dry earth stays a field for as long as something grows on it
+        canvas.set(x, y - 1, z, "farmland[moisture=" + (decay.intact ? 7 : 0) + "]");
+        int most = crop.equals("beetroots") ? 3 : 7;
+        canvas.set(x, y, z, crop + "[age=" + (decay.intact ? most : (int) (most * (0.45 + roll * 0.75))) + "]");
+    }
+
+    /** A small fruit tree. */
+    private void bush(int x, int z, int y) {
+        canvas.set(x, y - 1, z, "rooted_dirt");
+        canvas.set(x, y, z, palette.wood() + "_log");
+        canvas.set(x, y + 1, z, palette.wood() + "_log");
+        for (int i = 2; i < 4; i++) {
+            canvas.set(x, y + i, z, palette.wood() + "_leaves[persistent=true]");
         }
     }
 
@@ -447,7 +522,7 @@ final class StreetBuilder {
             }
             int fromMiddle = Math.abs(side[0] == 0 ? x - (lot.minX() + lot.maxX()) / 2 : z - (lot.minZ() + lot.maxZ()) / 2);
             // The way to a front door already leads through the hedge
-            boolean gate = other != null || lot.use() == Lot.Use.YARD;
+            boolean gate = other != null || lot.use() == Lot.Use.YARD || lot.use() == Lot.Use.FIELD;
             if (gate && block.endsWith("_fence") && fromMiddle == 0) {
                 return palette.wood() + "_fence_gate[facing=" + (side[0] == 0 ? "north" : "east") + "]";
             }
@@ -460,7 +535,7 @@ final class StreetBuilder {
     }
 
     private static boolean isFenced(Lot lot) {
-        return lot.use() == Lot.Use.YARD || lot.use() == Lot.Use.HOUSE;
+        return lot.use() == Lot.Use.YARD || lot.use() == Lot.Use.HOUSE || lot.use() == Lot.Use.FIELD;
     }
 
     /** Settles which of two neighbours puts up the fence between them. */

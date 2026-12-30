@@ -12,5 +12,5 @@ import io.github.trentmkelly.abandonedcities.planner.CityPlan.District;
 public record Lot(Use use, District district, int minX, int minZ, int maxX, int maxZ, int area, int storeys, int ground,
                   int landmark) {
 
-    public enum Use { HOUSE, ROW_HOUSE, APARTMENTS, SHOP, OFFICES, WAREHOUSE, PARK, PLAZA, YARD, LANDMARK }
+    public enum Use { HOUSE, ROW_HOUSE, APARTMENTS, SHOP, OFFICES, WAREHOUSE, PARK, PLAZA, YARD, FIELD, LANDMARK }
 }

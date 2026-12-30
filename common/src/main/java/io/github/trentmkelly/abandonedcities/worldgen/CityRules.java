@@ -32,13 +32,15 @@ public final class CityRules {
     public static final GameRule<Boolean> RUINED_CITIES = yesOrNo(true);
     /** Average distance between cities, in blocks. */
     static final GameRule<Integer> CITY_SPACING = number(DEFAULTS.citySpacing(), LEAST_SPACING, MOST_SPACING);
+    /** Whether there are small towns along the highways of the Overworld. */
+    static final GameRule<Boolean> TOWNS = yesOrNo(DEFAULTS.towns());
     static final GameRule<Boolean> NETHER_CITIES = yesOrNo(DEFAULTS.netherCities());
     static final GameRule<Integer> NETHER_CITY_SPACING = number(DEFAULTS.netherCitySpacing(), LEAST_SPACING, MOST_SPACING);
     /** Radius of the largest city in the Nether, in blocks. */
     static final GameRule<Integer> NETHER_CITY_SIZE = number(DEFAULTS.netherCitySize(), LEAST_SIZE, MOST_SIZE);
 
     /** Every rule under the name it is registered with. */
-    public static final Map<String, GameRule<?>> ALL = Map.of("ruined_cities", RUINED_CITIES, "city_spacing", CITY_SPACING,
+    public static final Map<String, GameRule<?>> ALL = Map.of("ruined_cities", RUINED_CITIES, "city_spacing", CITY_SPACING, "towns", TOWNS,
             "nether_cities", NETHER_CITIES, "nether_city_spacing", NETHER_CITY_SPACING, "nether_city_size", NETHER_CITY_SIZE);
 
     private CityRules() {

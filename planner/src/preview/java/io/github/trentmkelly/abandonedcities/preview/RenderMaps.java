@@ -86,6 +86,39 @@ public final class RenderMaps {
             ImageIO.write(maps.sheet(plan), "png", new File(folder, file));
             ImageIO.write(maps.streets(layout), "png", new File(folder, file.replace(".png", "-streets.png")));
         }
+        ImageIO.write(maps.towns(planner.townsIn(-half, -half, half, half)), "png", new File(folder, "seed" + seed + "-towns.png"));
+    }
+
+    /** The street maps of the first few towns, side by side. */
+    private BufferedImage towns(List<Town> towns) {
+        int columns = 5;
+        int width = 440;
+        List<Town> shown = towns.stream().limit(columns * 3).toList();
+        BufferedImage sheet = new BufferedImage(width * columns, width * Math.max(1, Math.ceilDiv(shown.size(), columns)), BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = graphics(sheet);
+        for (int i = 0; i < shown.size(); i++) {
+            Town town = shown.get(i);
+            CityLayout layout = planner.layout(town);
+            BufferedImage streets = streets(layout);
+            Graphics2D on = graphics(streets);
+            on.setColor(new Color(0x3b3d42));
+            on.setStroke(new BasicStroke(7));
+            Road road = planner.roadTo(town);
+            for (int n = 1; road != null && n < road.points().size(); n++) {
+                Road.Point a = road.points().get(n - 1);
+                Road.Point b = road.points().get(n);
+                on.draw(new Line2D.Double(a.x() - layout.plan().minX(), a.z() - layout.plan().minZ(), b.x() - layout.plan().minX(), b.z() - layout.plan().minZ()));
+            }
+            on.dispose();
+            int x = i % columns * width;
+            int y = i / columns * width;
+            g.drawImage(streets, x + (width - streets.getWidth()) / 2, y + (width - streets.getHeight()) / 2, null);
+            g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+            label(g, town.name() + ", " + town.place().identity().purpose().name().toLowerCase(Locale.ROOT), x + 10, y + 20);
+            label(g, layout.plan().landmarks().stream().map(each -> each.type().name()).collect(Collectors.joining(", ")), x + 10, y + 38);
+        }
+        g.dispose();
+        return sheet;
     }
 
     private BufferedImage region(int half, List<City> cities, List<Highway> highways) {
@@ -224,7 +257,7 @@ public final class RenderMaps {
                     };
                     colour = shade(roof, edge ? 0.55 : 0.82 + Math.min(0.5, lot.storeys() * 0.028));
                 } else if (lot != null) {
-                    colour = lot.use() == Lot.Use.PARK ? new Color(0x5f9150)
+                    colour = lot.use() == Lot.Use.PARK ? new Color(0x5f9150) : lot.use() == Lot.Use.FIELD ? shade(new Color(0xc9b458), 0.8 + lot.area() % 7 * 0.05)
                             : new Color(mix(image.getRGB(px, pz), 0xb5ab8e, lot.use() == Lot.Use.HOUSE ? 0.15 : 0.55));
                 }
                 if (colour != null) {
@@ -401,6 +434,8 @@ public final class RenderMaps {
             case INNER -> new Color(0xd9b8a0);
             case INDUSTRIAL -> new Color(0x9aa3a8);
             case SUBURB -> new Color(0xe6dcb4);
+            case MAIN_STREET -> new Color(0xd8a24a);
+            case FARMLAND -> new Color(0xc9b458);
             case NONE -> Color.WHITE;
         };
     }

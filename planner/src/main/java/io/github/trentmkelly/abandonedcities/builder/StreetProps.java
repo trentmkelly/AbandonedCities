@@ -201,18 +201,28 @@ final class StreetProps {
             }
         }
         int y = Math.ceilDiv(site.ground.halves(prop.x, prop.z), 2);
-        String[] paints = site.layout.cavern() == null ? PAINT : DARK_PAINT;
-        String paint = paints[prop.variant % paints.length];
-        boolean intact = site.decay.intact;
-        boolean burnt = !intact && (site.decay.soot > 0.5 || prop.variant % 11 == 0);
+        wreck(canvas, prop.x, prop.z, prop.side, prop.variant, y, site.layout.cavern() == null ? PAINT : DARK_PAINT, site.decay.intact,
+                site.decay.soot > 0.5 || prop.variant % 11 == 0, site.decay::roll);
+    }
+
+    interface Dice {
+        double roll(int x, int y, int z);
+    }
+
+    /** @param y  the first free height above the road */
+    static void wreck(Canvas canvas, int atX, int atZ, int side, int variant, int y, String[] paints, boolean intact, boolean charred, Dice dice) {
+        int dx = SIDES[side][0];
+        int dz = SIDES[side][1];
+        String paint = paints[variant % paints.length];
+        boolean burnt = !intact && charred;
         for (int i = -2; i < 2; i++) {
             for (int j = 0; j < 2; j++) {
-                int x = prop.x + dx * i - dz * j;
-                int z = prop.z + dz * i + dx * j;
-                double roll = intact ? 1 : site.decay.roll(x, 3, z);
+                int x = atX + dx * i - dz * j;
+                int z = atZ + dz * i + dx * j;
+                double roll = intact ? 1 : dice.roll(x, 3, z);
                 String body = burnt ? "black" : roll < 0.22 ? "brown" : paint;
                 boolean end = i == -2 || i == 1;
-                canvas.set(x, y, z, end ? body + "_concrete_stairs[facing=" + NAMES[i == 1 ? (prop.side + 2) % 4 : prop.side] + "]" : body + "_concrete");
+                canvas.set(x, y, z, end ? body + "_concrete_stairs[facing=" + NAMES[i == 1 ? (side + 2) % 4 : side] + "]" : body + "_concrete");
                 // Snow that lay here would float above the bonnet
                 clear(canvas, x, y + 1, z);
                 if (!end) {

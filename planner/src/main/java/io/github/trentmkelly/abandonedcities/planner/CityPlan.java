@@ -12,7 +12,8 @@ public final class CityPlan {
     /** Widest river a main road crosses on its own, in highway points. */
     private static final int LONGEST_CROSSING = 10;
 
-    public enum District { NONE, OLD_CORE, DOWNTOWN, INNER, INDUSTRIAL, SUBURB }
+    /** The last two only exist in towns. */
+    public enum District { NONE, OLD_CORE, DOWNTOWN, INNER, INDUSTRIAL, SUBURB, MAIN_STREET, FARMLAND }
 
     public record Landmark(LandmarkType type, int x, int z) {
     }

@@ -1,7 +1,11 @@
 package io.github.trentmkelly.abandonedcities.planner;
 
-/** A major city: where it is and who it was, but not yet how it is laid out. */
-public record City(int cellX, int cellZ, int x, int z, int radius, SiteSurvey site, Identity identity) {
+/**
+ * A major city: where it is and who it was, but not yet how it is laid out.
+ *
+ * @param isTown  true for a {@link Town}, which is planned in its own way but built like any city
+ */
+public record City(int cellX, int cellZ, int x, int z, int radius, SiteSurvey site, Identity identity, boolean isTown) {
 
     public String name() {
         return identity.name();

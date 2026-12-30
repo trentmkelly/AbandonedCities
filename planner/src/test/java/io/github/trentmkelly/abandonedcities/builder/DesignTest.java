@@ -31,7 +31,8 @@ class DesignTest {
     }
 
     private static void fits(Realm realm) {
-        Map<String, Integer> sizes = Catalog.of(realm).landmarks().stream().collect(Collectors.toMap(LandmarkType::id, LandmarkType::size));
+        Map<String, Integer> sizes = Stream.concat(Catalog.of(realm).landmarks().stream(), Catalog.of(realm).townLandmarks().stream())
+                .collect(Collectors.toMap(LandmarkType::id, LandmarkType::size));
         Design.all(realm).forEach((type, designs) -> {
             for (Design design : designs) {
                 if (type.equals("ceiling")) {

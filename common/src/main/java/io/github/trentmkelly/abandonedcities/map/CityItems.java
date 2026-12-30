@@ -44,7 +44,7 @@ public final class CityItems {
     }
 
     public static void register(Registrar registrar) {
-        for (String rule : List.of("ruined_cities", "city_spacing", "nether_cities", "nether_city_spacing", "nether_city_size")) {
+        for (String rule : List.of("ruined_cities", "city_spacing", "towns", "nether_cities", "nether_city_spacing", "nether_city_size")) {
             registrar.add(Registries.GAME_RULE, id(rule), () -> CityRules.ALL.get(rule));
         }
         registrar.add(Registries.DATA_COMPONENT_TYPE, id("open_sheet"), () -> OPEN_SHEET);

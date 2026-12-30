@@ -113,6 +113,17 @@ final class RouteFinder {
         return build(resample(smooth(smooth(path.reversed()))));
     }
 
+    /**
+     * A short road that leaves in a given direction and bends towards its end.
+     *
+     * @param dirX  the direction, one step long
+     */
+    Road lane(int fromX, int fromZ, int dirX, int dirZ, int toX, int toZ) {
+        double straight = Math.min(28, Math.hypot((double) toX - fromX, (double) toZ - fromZ) / 3);
+        List<double[]> path = List.of(new double[]{fromX, fromZ}, new double[]{fromX + dirX * straight, fromZ + dirZ * straight}, new double[]{toX, toZ});
+        return build(resample(smooth(smooth(path))));
+    }
+
     private double costPerBlock(double from, double to, double length) {
         int sea = terrain.seaLevel();
         if (from < sea || to < sea) {

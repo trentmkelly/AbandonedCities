@@ -85,6 +85,12 @@ final class Building implements Structure {
     private final int doorX;
     private final int doorZ;
 
+    /** Out in the country, most people built with planks and a pot of paint. */
+    private static List<List<String>> boards(String wood) {
+        return List.of(List.of(wood + "_planks", "stripped_" + wood + "_log"), List.of("white_concrete", wood + "_planks"),
+                List.of("birch_planks", "stripped_" + wood + "_log"), List.of("light_blue_terracotta", "white_concrete"), List.of("spruce_planks", "white_concrete"));
+    }
+
     /** The stairwell: two lanes wide. Zero length means there was only space for a ladder. */
     private int coreX;
     private int coreZ;
@@ -142,7 +148,8 @@ final class Building implements Structure {
         this.roomSize = 6 + rand.nextInt(3);
         this.roomShift = rand.nextInt(roomSize);
         // Every city has some outsiders, built with money and materials from elsewhere
-        List<List<String>> choices = rand.chance(0.16) ? palette.imports() : tower ? palette.towers() : palette.walls();
+        boolean boards = identity.quirk().id().equals("ordinary") && rand.chance(0.6);
+        List<List<String>> choices = boards ? boards(palette.wood()) : rand.chance(0.16) ? palette.imports() : tower ? palette.towers() : palette.walls();
         List<String> walls = choices.get(rand.nextInt(choices.size()));
         this.main = walls.getFirst();
         this.trim = walls.getLast();

@@ -1,0 +1,11 @@
+[
+  {"id": "farm_town", "name": "Farm town", "weight": 3.5, "requires": {"moisture": [0.3, 1], "relief": [0, 15], "temperature": [0.25, 1]}, "values": {"fields": 1.1}, "names": ["{n}", "{n} Farms", "{n} Cross"]},
+  {"id": "cattle_town", "name": "Cattle town", "weight": 2.5, "requires": {"relief": [0, 17], "moisture": [0, 0.7]}, "values": {"fields": 1.2, "pasture": 0.8}, "names": ["{n}", "{n} Yards", "{n} Creek"]},
+  {"id": "fishing_village", "name": "Fishing village", "weight": 7, "requires": {"near_water": [0.08, 1]}, "values": {"fields": 0.15}, "names": ["{n} Cove", "{n} Landing", "{n} Quay"]},
+  {"id": "mining_camp", "name": "Mining camp", "weight": 4, "requires": {"relief": [12, 999]}, "values": {"fields": 0}, "names": ["{n} Gulch", "{n} Diggings", "{n} Hollow"]},
+  {"id": "logging_town", "name": "Logging town", "weight": 3, "requires": {"moisture": [0.45, 1], "temperature": [0.1, 0.75]}, "values": {"fields": 0.15}, "names": ["{n} Mill", "{n} Clearing", "{n}"]},
+  {"id": "truck_stop_town", "name": "Truck stop", "weight": 2, "favours": {"remote": 0}, "values": {"fields": 0.1, "strip": 1}, "names": ["{n} Services", "{n} Junction", "{n} Halt"]},
+  {"id": "motel_strip", "name": "Motel strip", "weight": 2, "favours": {"remote": 0}, "values": {"fields": 0.2, "strip": 1}, "names": ["{n} Rest", "{n} Springs", "Last {n}"]},
+  {"id": "company_town", "name": "Company town", "weight": 1.6, "values": {"fields": 0.4}, "names": ["{n} Works", "New {n}", "{n}"]},
+  {"id": "hamlet", "name": "Quiet little town", "weight": 1.6, "values": {"fields": 0.7}, "names": ["Little {n}", "{n} End", "{n}"]}
+]

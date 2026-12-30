@@ -138,6 +138,23 @@ from all sides, with the front to the south. `type` is where it belongs: `park` 
 grandest ones, 13 or 15 wide, on the main square. The whole of layer 0 is yours; what lies around is paving. People
 should be able to walk up to it.
 
+## Small towns
+
+`Design("diner", "Diner", world="town")`, in `designs/town/landmarks/` (add two `..` to the path of `kit`). Towns lie
+between the cities, off the highway: one main street, a few houses, then fields. Everything above holds, and:
+
+- **Small and personal.** A town has only one or two of these, so each has to carry the place. Think of what people pull over for,
+  photograph, and remember: the one odd thing, the hand-made sign, the owner's back room, the dog's bowl.
+- **Low.** One or two storeys, with one thing that stands out against the sky and can be seen from the highway: a tank, a mast,
+  a silo, a sign. Nothing above layer 45, and most of it below 15.
+- **Loose ground.** Towns have space. Gravel yards, a dirt track, long grass, a vegetable patch, a rusting truck, a washing line. Use `dirt_path`,
+  `coarse_dirt`, `gravel` and `grass`; keep `paving` for the front. The neighbours are houses and fields, so the edge of the plot should
+  fade out instead of ending in a wall.
+- **Plain materials.** Wood, corrugated iron (`iron_bars`, `cut_copper`, `light_gray_concrete`), tarpaulins, painted boards.
+  `trim` in small amounts: nobody out here had carved cornices. At least 60% of the outside should be roles.
+- **Hints of a story.** Somebody stayed longer than the rest, or passed through later. One corner may show it.
+- Keep files small: a plot of 24 to 56 with a clear idea beats one with everything in it. Two or three rounds are enough.
+
 ## The Nether
 
 `Design("tribunal", "Hall of Judgement", world="nether")`, in `designs/nether/landmarks/` or `designs/nether/monuments/`

@@ -2,6 +2,7 @@ package io.github.trentmkelly.abandonedcities.planner;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Plans the whole world, one question at a time. Every answer depends only on the seed, the options and the
@@ -12,11 +13,25 @@ public final class Planner {
     private static final int SITE_TRIES = 14;
     /** How far apart, in cells, two cities can be and still share a highway. */
     private static final int LINK_CELLS = 2;
+    /** How much likelier a town is where a highway passes, so that travellers see one now and then. */
+    private static final double TRAFFIC = 1.65;
+    /** Longest way from a town to its highway, as the crow flies. */
+    private static final int LONGEST_ROAD = 900;
+    /** Roads shorter than this just bend towards the highway. Longer ones look for a good way through the land. */
+    private static final int SHORT_ROAD = 260;
 
     private record Cell(int x, int z) {
     }
 
     private record Link(Cell from, Cell to) {
+    }
+
+    /** A place on a highway. */
+    private record Spot(Highway highway, int point, double distance) {
+
+        Road.Point at() {
+            return highway.road().points().get(point);
+        }
     }
 
     private final long seed;
@@ -33,6 +48,8 @@ public final class Planner {
     private final Memo<Cell, CityPlan> plans = new Memo<>(32);
     private final Memo<Cell, Cavern> caverns = new Memo<>(32);
     private final Memo<Cell, CityLayout> layouts = new Memo<>(12);
+    private final Memo<Cell, TownPlanner.Draft> townDrafts = new Memo<>(48);
+    private final Memo<Cell, CityLayout> townLayouts = new Memo<>(24);
 
     public Planner(long seed, Terrain terrain, WorldOptions options, Catalog catalog) {
         this.seed = seed;
@@ -133,24 +150,111 @@ public final class Planner {
         });
     }
 
-    /** The minor road joining a town to the nearest highway or city, or null if it was cut off. */
-    public Road roadTo(Town town) {
-        return townRoads.get(new Cell(town.cellX(), town.cellZ()), () -> {
-            int reach = options.citySpacing() / 2;
-            int targetX = 0;
-            int targetZ = 0;
-            double best = reach;
-            for (Highway highway : highwaysNear(town.x() - reach, town.z() - reach, town.x() + reach, town.z() + reach)) {
-                for (Road.Point point : highway.road().points()) {
-                    double distance = Math.hypot((double) point.x() - town.x(), (double) point.z() - town.z());
-                    if (point.kind() == Road.Kind.GROUND && distance < best) {
-                        best = distance;
-                        targetX = point.x();
-                        targetZ = point.z();
-                    }
+    /** All towns whose streets, fields or road could reach into the area. */
+    public List<Town> townsTouching(int minX, int minZ, int maxX, int maxZ) {
+        if (!realm().hasTowns) {
+            return List.of();
+        }
+        int most = LONGEST_ROAD + 500;
+        List<Town> found = new ArrayList<>(townsIn(minX - most, minZ - most, maxX + most, maxZ + most));
+        found.removeIf(town -> {
+            // Roads never stray further from the straight line than this
+            int reach = town.reach() + 32;
+            int joinX = town.x();
+            int joinZ = town.z();
+            if (town.access().highway() != null) {
+                Road.Point join = town.access().highway().road().points().get(town.access().point());
+                joinX = join.x();
+                joinZ = join.z();
+                reach = Math.max(reach, (int) (Math.hypot(joinX - town.x(), joinZ - town.z()) * 0.3) + 432);
+            }
+            return Math.max(town.x(), joinX) + reach < minX || Math.min(town.x(), joinX) - reach > maxX
+                    || Math.max(town.z(), joinZ) + reach < minZ || Math.min(town.z(), joinZ) - reach > maxZ;
+        });
+        return found;
+    }
+
+    /** True if a highway or country road comes this close. */
+    public boolean isRoadWithin(int x, int z, int distance) {
+        List<Road> roads = new ArrayList<>();
+        highwaysNear(x, z, x, z).forEach(highway -> roads.add(highway.road()));
+        townsTouching(x, z, x, z).stream().map(this::roadTo).filter(Objects::nonNull).forEach(roads::add);
+        for (Road road : roads) {
+            for (int i = 1; i < road.points().size(); i++) {
+                Road.Point a = road.points().get(i - 1);
+                Road.Point b = road.points().get(i);
+                double dx = b.x() - a.x();
+                double dz = b.z() - a.z();
+                double t = Math.clamp(((x - a.x()) * dx + (z - a.z()) * dz) / Math.max(1, dx * dx + dz * dz), 0.0, 1.0);
+                if (Math.hypot(a.x() + dx * t - x, a.z() + dz * t - z) < distance) {
+                    return true;
                 }
             }
-            return best < reach ? routes.find(town.x(), town.z(), targetX, targetZ) : null;
+        }
+        return false;
+    }
+
+    /** The towns whose road joins this highway. */
+    public List<Town> townsOn(Highway highway) {
+        List<Road.Point> points = highway.road().points();
+        int minX = points.stream().mapToInt(Road.Point::x).min().orElseThrow();
+        int maxX = points.stream().mapToInt(Road.Point::x).max().orElseThrow();
+        int minZ = points.stream().mapToInt(Road.Point::z).min().orElseThrow();
+        int maxZ = points.stream().mapToInt(Road.Point::z).max().orElseThrow();
+        List<Town> found = new ArrayList<>(townsIn(minX - LONGEST_ROAD, minZ - LONGEST_ROAD, maxX + LONGEST_ROAD, maxZ + LONGEST_ROAD));
+        found.removeIf(town -> {
+            Highway joined = town.access().highway();
+            return joined == null || City.compare(joined.from(), highway.from()) != 0 || City.compare(joined.to(), highway.to()) != 0;
+        });
+        return found;
+    }
+
+    /** The minor road from the end of a town's main street to the highway, or null if none was ever built. */
+    public Road roadTo(Town town) {
+        if (town.access().highway() == null) {
+            return null;
+        }
+        return townRoads.get(new Cell(town.place().cellX(), town.place().cellZ()), () -> {
+            Road.Point join = town.access().highway().road().points().get(town.access().point());
+            double distance = Math.hypot((double) join.x() - town.gateX(), (double) join.z() - town.gateZ());
+            return distance < SHORT_ROAD
+                    ? routes.lane(town.gateX(), town.gateZ(), town.access().dirX(), town.access().dirZ(), join.x(), join.z())
+                    : routes.find(town.gateX(), town.gateZ(), join.x(), join.z());
+        });
+    }
+
+    private TownPlanner.Draft draft(Town town) {
+        return townDrafts.get(new Cell(town.place().cellX(), town.place().cellZ()),
+                () -> new TownPlanner(seed, terrain, catalog, town, passing(town)).plan());
+    }
+
+    /** Roads that run past or into a town, which it has to leave alone. */
+    private List<Street> passing(Town town) {
+        int reach = town.reach() + 64;
+        List<Street> roads = new ArrayList<>();
+        for (Highway highway : highwaysNear(town.x() - reach, town.z() - reach, town.x() + reach, town.z() + reach)) {
+            List<Road.Point> points = highway.road().points().stream()
+                    .filter(point -> Math.hypot((double) point.x() - town.x(), (double) point.z() - town.z()) < reach * 1.5).toList();
+            if (points.size() > 1) {
+                roads.add(LotPlanner.line(Street.Kind.HIGHWAY, points));
+            }
+        }
+        Road own = roadTo(town);
+        if (own != null) {
+            roads.add(LotPlanner.line(Street.Kind.STREET, own.points()));
+        }
+        return roads;
+    }
+
+    public CityPlan plan(Town town) {
+        return draft(town).plan();
+    }
+
+    public CityLayout layout(Town town) {
+        return townLayouts.get(new Cell(town.place().cellX(), town.place().cellZ()), () -> {
+            TownPlanner.Draft draft = draft(town);
+            LotMap lots = new LotPlanner(seed, draft.plan(), draft.streets(), passing(town), null).plan();
+            return new CityLayout(draft.plan(), draft.streets(), lots, Subway.NONE, null);
         });
     }
 
@@ -165,7 +269,7 @@ public final class Planner {
             CityPlan plan = plan(city);
             List<Street> streets = new StreetPlanner(seed, plan, highwaysOf(city)).plan();
             Cavern cavern = cavern(city);
-            LotMap lots = new LotPlanner(seed, plan, streets, highwaysOf(city), cavern).plan();
+            LotMap lots = new LotPlanner(seed, plan, streets, LotPlanner.beyond(plan, highwaysOf(city)), cavern).plan();
             return new CityLayout(plan, streets, lots, new SubwayPlanner(seed, plan, streets, catalog).plan(), cavern);
         });
     }
@@ -194,29 +298,140 @@ public final class Planner {
             if (identity.purpose().id().equals("capital")) {
                 radius = Math.max(radius, options.maxCityRadius() * 0.8);
             }
-            return new City(cellX, cellZ, spot[0], spot[1], (int) radius, site, identity);
+            return new City(cellX, cellZ, spot[0], spot[1], (int) radius, site, identity, false);
         });
     }
 
     private Town townAt(int cellX, int cellZ) {
         return towns.get(new Cell(cellX, cellZ), () -> {
             Rand rand = Rand.at(seed, "town", cellX, cellZ);
-            if (!rand.chance(options.townChance())) {
+            double luck = rand.nextDouble();
+            if (!realm().hasTowns || luck > options.townChance() * TRAFFIC) {
                 return null;
             }
-            int[] spot = bestSpot(rand, cellX, cellZ, options.townSpacing(), 0.4);
+            int radius = (int) rand.between(58, 125);
+            int gate = (int) (radius * rand.between(0.7, 0.9));
+            int[] spot = roadsideSpot(rand, cellX, cellZ, gate);
+            boolean roadside = spot != null;
+            if (spot == null && luck < options.townChance()) {
+                spot = bestSpot(rand, cellX, cellZ, options.townSpacing(), 0.4);
+            }
             if (spot == null) {
                 return null;
             }
-            int reach = options.maxCityRadius() * 2 + 300;
+            City near = null;
+            int reach = Math.max(options.citySpacing() * 3 / 2, options.maxCityRadius() * 2 + 300);
             for (City city : citiesIn(spot[0] - reach, spot[1] - reach, spot[0] + reach, spot[1] + reach)) {
-                if (Math.hypot((double) city.x() - spot[0], (double) city.z() - spot[1]) < city.radius() + 350) {
+                double distance = Math.hypot((double) city.x() - spot[0], (double) city.z() - spot[1]);
+                if (distance < city.radius() * CityPlan.REACH_PERCENT / 100.0 + radius * 2 + 100) {
                     return null;
                 }
+                if (near == null || distance < Math.hypot((double) near.x() - spot[0], (double) near.z() - spot[1])) {
+                    near = city;
+                }
             }
-            String name = Identity.name(rand, catalog.nameParts(), catalog.nameParts().townPatterns());
-            return new Town(cellX, cellZ, spot[0], spot[1], (int) rand.between(50, 120), name);
+            Spot join = closest(spot[0], spot[1], LONGEST_ROAD, true);
+            Spot passing = closest(spot[0], spot[1], radius * 2, false);
+            if (!roadside && passing != null && passing.distance < gate + 40) {
+                return null;
+            }
+            Town.Access access = access(rand, spot[0], spot[1], gate, join);
+            if (access == null) {
+                return null;
+            }
+            SiteSurvey site = SiteSurvey.of(terrain, spot[0], spot[1]);
+            Identity identity = Identity.forTown(rand, catalog, site, near == null ? null : near.identity(), roadside);
+            return new Town(new City(cellX, cellZ, spot[0], spot[1], radius, site, identity, true), near, access);
         });
+    }
+
+    /** Points the main street towards the highway, or along the valley if none is close. Null if there is no room for one. */
+    private Town.Access access(Rand rand, int x, int z, int gate, Spot join) {
+        boolean eastWest;
+        int sign = 1;
+        if (join != null) {
+            double dx = join.at().x() - x;
+            double dz = join.at().z() - z;
+            eastWest = Math.abs(dx) > Math.abs(dz);
+            sign = (eastWest ? dx : dz) < 0 ? -1 : 1;
+        } else {
+            eastWest = TownPlanner.walk(terrain, x, z, 1, 0, gate) + TownPlanner.walk(terrain, x, z, -1, 0, gate) + rand.between(-12, 12)
+                    > TownPlanner.walk(terrain, x, z, 0, 1, gate) + TownPlanner.walk(terrain, x, z, 0, -1, gate);
+        }
+        int dirX = eastWest ? sign : 0;
+        int dirZ = eastWest ? 0 : sign;
+        int reached = TownPlanner.walk(terrain, x, z, dirX, dirZ, gate);
+        if (reached < 40) {
+            return null;
+        }
+        return new Town.Access(dirX, dirZ, reached, join == null ? null : join.highway, join == null ? 0 : join.point);
+    }
+
+    /** A place just off a highway, on whichever side is better, or null if none passes through the cell. */
+    private int[] roadsideSpot(Rand rand, int cellX, int cellZ, int gate) {
+        int size = options.townSpacing();
+        double reach = size * 0.42;
+        double middleX = (cellX + 0.5) * size;
+        double middleZ = (cellZ + 0.5) * size;
+        List<Spot> open = new ArrayList<>();
+        for (Highway highway : highwaysNear((int) (middleX - reach), (int) (middleZ - reach), (int) (middleX + reach), (int) (middleZ + reach))) {
+            List<Road.Point> points = highway.road().points();
+            for (int i = 2; i < points.size() - 2; i++) {
+                Road.Point point = points.get(i);
+                if (point.kind() == Road.Kind.GROUND && Math.abs(point.x() - middleX) < reach && Math.abs(point.z() - middleZ) < reach) {
+                    open.add(new Spot(highway, i, 0));
+                }
+            }
+        }
+        int[] best = null;
+        double bestScore = 0;
+        for (int i = 0; i < SITE_TRIES && !open.isEmpty(); i++) {
+            Spot spot = open.get(rand.nextInt(open.size()));
+            List<Road.Point> points = spot.highway.road().points();
+            Road.Point before = points.get(spot.point - 2);
+            Road.Point after = points.get(spot.point + 2);
+            double length = Math.max(1, Math.hypot((double) after.x() - before.x(), (double) after.z() - before.z()));
+            double away = (gate + rand.between(48, 85)) * (rand.chance(0.5) ? 1 : -1);
+            int x = (int) (spot.at().x() - (after.z() - before.z()) / length * away);
+            int z = (int) (spot.at().z() + (after.x() - before.x()) / length * away);
+            double score = appeal(rand, x, z);
+            if (score > bestScore) {
+                Spot nearest = closest(x, z, 1000, false);
+                if (nearest != null && nearest.distance > gate + 30) {
+                    bestScore = score;
+                    best = new int[]{x, z};
+                }
+            }
+        }
+        return best;
+    }
+
+    /**
+     * The closest point of any highway, or null.
+     *
+     * @param onGround  only where a road could join it, away from its ends
+     */
+    private Spot closest(int x, int z, int reach, boolean onGround) {
+        Spot best = null;
+        for (Highway highway : highwaysNear(x - reach, z - reach, x + reach, z + reach)) {
+            List<Road.Point> points = highway.road().points();
+            for (int i = 0; i < points.size(); i++) {
+                Road.Point point = points.get(i);
+                double distance = Math.hypot((double) point.x() - x, (double) point.z() - z);
+                if (distance >= (best == null ? reach : best.distance)) {
+                    continue;
+                }
+                boolean open = point.kind() == Road.Kind.GROUND && !inCity(highway.from(), point) && !inCity(highway.to(), point);
+                if (!onGround || open) {
+                    best = new Spot(highway, i, distance);
+                }
+            }
+        }
+        return best;
+    }
+
+    private static boolean inCity(City city, Road.Point point) {
+        return Math.hypot((double) city.x() - point.x(), (double) city.z() - point.z()) < city.radius() * CityPlan.REACH_PERCENT / 100.0 + 40;
     }
 
     /** Looks at several spots in the cell and settles where people would have: dry, fairly level, near water. */
@@ -226,24 +441,28 @@ public final class Planner {
         for (int i = 0; i < SITE_TRIES; i++) {
             int x = (int) ((cellX + 0.5 + rand.between(-spread, spread)) * size);
             int z = (int) ((cellZ + 0.5 + rand.between(-spread, spread)) * size);
-            double taste = rand.between(0, 0.5);
-            double height = terrain.height(x, z);
-            if (height < terrain.seaLevel() + 1) {
-                continue;
-            }
-            SiteSurvey site = SiteSurvey.of(terrain, x, z);
-            double score = 1 + taste
-                    + (site.nearWater() > 0.03 ? 0.6 : 0)
-                    - Math.max(0, site.nearWater() - 0.3) * 2.2
-                    - Math.max(0, site.sea() - 0.5) * 3
-                    - site.relief() / 32
-                    - Math.max(0, site.elevation() - 70) / 90;
+            double score = appeal(rand, x, z);
             if (score > bestScore) {
                 bestScore = score;
                 best = new int[]{x, z};
             }
         }
         return best;
+    }
+
+    /** How good a place is to settle, 0 or less if it will not do. */
+    private double appeal(Rand rand, int x, int z) {
+        double taste = rand.between(0, 0.5);
+        if (terrain.height(x, z) < terrain.seaLevel() + 1) {
+            return 0;
+        }
+        SiteSurvey site = SiteSurvey.of(terrain, x, z);
+        return 1 + taste
+                + (site.nearWater() > 0.03 ? 0.6 : 0)
+                - Math.max(0, site.nearWater() - 0.3) * 2.2
+                - Math.max(0, site.sea() - 0.5) * 3
+                - site.relief() / 32
+                - Math.max(0, site.elevation() - 70) / 90;
     }
 
     /**

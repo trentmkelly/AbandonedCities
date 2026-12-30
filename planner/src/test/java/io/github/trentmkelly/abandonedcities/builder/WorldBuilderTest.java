@@ -14,6 +14,7 @@ import io.github.trentmkelly.abandonedcities.planner.Realm;
 import io.github.trentmkelly.abandonedcities.planner.Road;
 import io.github.trentmkelly.abandonedcities.planner.Subway;
 import io.github.trentmkelly.abandonedcities.planner.Terrain;
+import io.github.trentmkelly.abandonedcities.planner.Town;
 import io.github.trentmkelly.abandonedcities.planner.WorldOptions;
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WorldBuilderTest {
 
-    private record Place(Terrain terrain, Planner planner, List<City> cities) {
+    record Place(Terrain terrain, Planner planner, List<City> cities) {
 
         static Place of(long seed) {
             return of(Realm.OVERWORLD, seed);
@@ -60,6 +61,11 @@ class WorldBuilderTest {
 
         Site site(City city, boolean intact) {
             return new Site(7, planner.layout(city), Palette.all(planner.realm()).get(city.identity().material().id()),
+                    Palette.worn(planner.realm()), Design.all(planner.realm()), intact);
+        }
+
+        Site site(Town town, boolean intact) {
+            return new Site(7, planner.layout(town), Palette.all(planner.realm()).get(town.place().identity().material().id()),
                     Palette.worn(planner.realm()), Design.all(planner.realm()), intact);
         }
     }
@@ -130,7 +136,7 @@ class WorldBuilderTest {
         assertTrue(climbed > buildings * 0.93, climbed + " of " + buildings + " can be climbed");
     }
 
-    private static boolean isReached(Building building, Set<Long> reached, int storey) {
+    static boolean isReached(Building building, Set<Long> reached, int storey) {
         for (int x = building.minX(); x <= building.lot.maxX(); x++) {
             for (int z = building.minZ(); z <= building.lot.maxZ(); z++) {
                 int feet = building.floorOf(storey) * 2;
@@ -424,7 +430,7 @@ class WorldBuilderTest {
             Place place = Place.of(seed);
             for (City city : place.cities) {
                 for (Highway highway : place.planner.highwaysOf(city)) {
-                    HighwayBuilder builder = new HighwayBuilder(7, place.terrain.seaLevel(), place.planner, highway, false);
+                    RoadBuilder builder = RoadBuilder.highway(7, place.terrain.seaLevel(), place.planner, highway, false);
                     double[] y = builder.heights();
                     List<Road.Point> points = highway.road().points();
                     for (int i = builder.firstPoint() + 1; i <= builder.lastPoint(); i++) {

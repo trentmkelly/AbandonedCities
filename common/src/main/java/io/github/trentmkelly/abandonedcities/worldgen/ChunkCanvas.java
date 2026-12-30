@@ -9,6 +9,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.FloatTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.Blocks;
@@ -18,12 +22,14 @@ import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.DoubleFunction;
 
 /** Writes straight into a chunk that has terrain but no light, features or heightmaps yet. */
 final class ChunkCanvas implements Canvas {
@@ -131,6 +137,41 @@ final class ChunkCanvas implements Canvas {
                     Rand.at(seed, "loot" + y, x, z).nextLong());
             chunk.setBlockEntity(container);
         }
+    }
+
+    /** A text display: letters that need no block to hang on and can be read from the road. */
+    @Override
+    public void text(double x, double y, double z, int side, double scale, int colour, String text) {
+        if (!(chunk instanceof ProtoChunk proto) || !isInside((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z))) {
+            return;
+        }
+        CompoundTag display = new CompoundTag();
+        display.putString("id", "minecraft:text_display");
+        display.put("Pos", floats(DoubleTag::valueOf, x, y, z));
+        display.put("Rotation", floats(value -> FloatTag.valueOf((float) value), side * 90 - 180, 0));
+        CompoundTag content = new CompoundTag();
+        content.putString("text", text);
+        content.putString("color", "#%06x".formatted(colour));
+        content.putBoolean("bold", true);
+        display.put("text", content);
+        display.putInt("line_width", 1000);
+        display.putInt("background", 0);
+        display.putFloat("view_range", 2);
+        CompoundTag shape = new CompoundTag();
+        shape.put("translation", floats(value -> FloatTag.valueOf((float) value), 0, 0, 0));
+        shape.put("left_rotation", floats(value -> FloatTag.valueOf((float) value), 0, 0, 0, 1));
+        shape.put("scale", floats(value -> FloatTag.valueOf((float) value), scale, scale, scale));
+        shape.put("right_rotation", floats(value -> FloatTag.valueOf((float) value), 0, 0, 0, 1));
+        display.put("transformation", shape);
+        proto.addEntity(display);
+    }
+
+    private static ListTag floats(DoubleFunction<Tag> kind, double... values) {
+        ListTag list = new ListTag();
+        for (double value : values) {
+            list.add(kind.apply(value));
+        }
+        return list;
     }
 
     private boolean isInside(int x, int y, int z) {

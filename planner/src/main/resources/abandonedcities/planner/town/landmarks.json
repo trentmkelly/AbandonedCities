@@ -1,0 +1,20 @@
+[
+  {"id": "grain_elevator", "name": "Grain elevator", "tier": "TRADE", "chance": 0.1, "size": 36, "siting": "GATE", "favours": {"farm_town": 40, "cattle_town": 10}},
+  {"id": "livestock_auction", "name": "Livestock auction", "tier": "TRADE", "chance": 0.1, "size": 44, "siting": "EDGE", "favours": {"cattle_town": 40, "farm_town": 8}},
+  {"id": "cannery", "name": "Cannery", "tier": "TRADE", "chance": 0.1, "size": 44, "siting": "WATERFRONT", "favours": {"fishing_village": 60}},
+  {"id": "mine_entrance", "name": "Old mine", "tier": "TRADE", "chance": 0.05, "size": 40, "siting": "EDGE", "favours": {"mining_camp": 90}},
+  {"id": "sawmill", "name": "Sawmill", "tier": "TRADE", "chance": 0.05, "size": 48, "siting": "EDGE", "favours": {"logging_town": 90}},
+  {"id": "company_works", "name": "The works", "tier": "TRADE", "chance": 0.05, "size": 56, "siting": "EDGE", "favours": {"company_town": 120}},
+  {"id": "truck_stop", "name": "Truck stop", "tier": "TRADE", "chance": 0.05, "size": 56, "siting": "GATE", "favours": {"truck_stop_town": 120, "remote": 0}},
+  {"id": "motel", "name": "Motel", "tier": "TRADE", "chance": 0.5, "size": 48, "siting": "GATE", "favours": {"motel_strip": 12, "remote": 0.1}},
+  {"id": "drive_in", "name": "Drive-in cinema", "tier": "TRADE", "chance": 0.5, "size": 56, "siting": "EDGE", "favours": {"motel_strip": 5, "fishing_village": 0.2, "mining_camp": 0.2}},
+  {"id": "fairground", "name": "Fairground", "tier": "TRADE", "chance": 0.45, "size": 56, "siting": "EDGE", "favours": {"mining_camp": 0.2}},
+  {"id": "radio_station", "name": "Radio station", "tier": "TRADE", "chance": 0.5, "size": 32, "siting": "HILLTOP", "favours": {"remote": 2}},
+  {"id": "chapel", "name": "Chapel", "tier": "TRADE", "chance": 1, "size": 32, "siting": "CENTRE", "favours": {"motel_strip": 0.2, "truck_stop_town": 0.2}},
+  {"id": "roadside_giant", "name": "Roadside giant", "tier": "TRADE", "chance": 0.7, "size": 24, "siting": "GATE", "favours": {"motel_strip": 5, "truck_stop_town": 3, "remote": 0}},
+  {"id": "water_tower", "name": "Water tower", "tier": "CIVIC", "chance": 0.45, "size": 20, "siting": "NEIGHBOURHOOD"},
+  {"id": "gas_station", "name": "Petrol station", "tier": "CIVIC", "chance": 0.4, "size": 32, "siting": "GATE", "favours": {"truck_stop_town": 0, "motel_strip": 2, "remote": 0.4}},
+  {"id": "diner", "name": "Diner", "tier": "CIVIC", "chance": 0.4, "size": 24, "siting": "CENTRE", "favours": {"truck_stop_town": 0.4, "motel_strip": 2}},
+  {"id": "trailer_park", "name": "Trailer park", "tier": "CIVIC", "chance": 0.2, "size": 44, "siting": "EDGE", "favours": {"mining_camp": 2.5, "motel_strip": 2, "company_town": 1.5}},
+  {"id": "farmstead", "name": "Farm", "tier": "CIVIC", "chance": 0.1, "per_radius": 40, "size": 36, "siting": "EDGE", "favours": {"farm_town": 9, "cattle_town": 7, "company_town": 0.5, "mining_camp": 0}}
+]

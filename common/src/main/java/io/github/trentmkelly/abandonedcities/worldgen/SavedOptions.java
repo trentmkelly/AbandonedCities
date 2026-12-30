@@ -33,11 +33,11 @@ final class SavedOptions {
     private static final String NETHER = "nether";
 
     /** What the config file holds. Anything may be missing from a file that an older version wrote. */
-    private record Config(String comment, Integer citySpacing, Boolean netherCities, Integer netherCitySpacing, Integer netherCitySize) {
+    private record Config(String comment, Integer citySpacing, Boolean towns, Boolean netherCities, Integer netherCitySpacing, Integer netherCitySize) {
     }
 
     /** What the game rules of a new world start with. */
-    record Defaults(int citySpacing, boolean netherCities, int netherCitySpacing, int netherCitySize) {
+    record Defaults(int citySpacing, boolean towns, boolean netherCities, int netherCitySpacing, int netherCitySize) {
     }
 
     private SavedOptions() {
@@ -52,9 +52,12 @@ final class SavedOptions {
             GameRules rules = level.getGameRules();
             if (saved == null) {
                 WorldOptions options = WorldOptions.withSpacing(rules.get(CityRules.CITY_SPACING));
+                if (!rules.get(CityRules.TOWNS)) {
+                    options = options.withoutTowns();
+                }
                 saved = GSON.toJsonTree(options).getAsJsonObject();
                 write(file, saved);
-                AbandonedCities.LOG.info("New world: cities about {} blocks apart", options.citySpacing());
+                AbandonedCities.LOG.info("New world: cities about {} blocks apart, {} towns", options.citySpacing(), options.townChance() > 0 ? "with" : "without");
             }
             if (!saved.has(NETHER)) {
                 if (rules.get(CityRules.NETHER_CITIES)) {
@@ -76,13 +79,14 @@ final class SavedOptions {
     /** Reads the config file, and adds whatever is missing from it. */
     static Defaults defaults() {
         Path file = Platform.INSTANCE.configFolder().resolve(FILE);
-        Config old = Files.exists(file) ? read(file, Config.class) : new Config(null, null, null, null, null);
+        Config old = Files.exists(file) ? read(file, Config.class) : new Config(null, null, null, null, null, null);
         Defaults defaults = new Defaults(
                 old.citySpacing != null ? within(old.citySpacing, CityRules.LEAST_SPACING, CityRules.MOST_SPACING) : WorldOptions.DEFAULT.citySpacing(),
+                old.towns == null || old.towns,
                 old.netherCities == null || old.netherCities,
                 old.netherCitySpacing != null ? within(old.netherCitySpacing, CityRules.LEAST_SPACING, CityRules.MOST_SPACING) : 2400,
                 old.netherCitySize != null ? within(old.netherCitySize, CityRules.LEAST_SIZE, CityRules.MOST_SIZE) : 420);
-        Config now = new Config(COMMENT, defaults.citySpacing, defaults.netherCities, defaults.netherCitySpacing, defaults.netherCitySize);
+        Config now = new Config(COMMENT, defaults.citySpacing, defaults.towns, defaults.netherCities, defaults.netherCitySpacing, defaults.netherCitySize);
         if (!now.equals(old)) {
             write(file, now);
         }

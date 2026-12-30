@@ -84,12 +84,14 @@ final class Design {
 
     /** Every design that ships with the mod: buildings by the kind of landmark, monuments by the place they are meant for. */
     static Map<String, List<Design>> all(Realm realm) {
-        Index index = load(realm, "index", reader -> new Gson().fromJson(reader, Index.class));
         Map<String, List<Design>> result = new HashMap<>();
-        for (List<String> ids : List.of(index.landmarks, index.monuments)) {
-            for (String id : ids) {
-                Design design = load(realm, id, reader -> read(id, reader));
-                result.computeIfAbsent(design.type, key -> new ArrayList<>()).add(design);
+        for (String folder : realm.hasTowns ? List.of(realm.folder, "town/") : List.of(realm.folder)) {
+            Index index = load(folder, "index", reader -> new Gson().fromJson(reader, Index.class));
+            for (List<String> ids : List.of(index.landmarks, index.monuments)) {
+                for (String id : ids) {
+                    Design design = load(folder, id, reader -> read(id, reader));
+                    result.computeIfAbsent(design.type, key -> new ArrayList<>()).add(design);
+                }
             }
         }
         return result;
@@ -110,8 +112,8 @@ final class Design {
         T parse(Reader reader);
     }
 
-    private static <T> T load(Realm realm, String name, Parser<T> parser) {
-        String path = "/abandonedcities/builder/" + realm.folder + "designs/" + name + ".json";
+    private static <T> T load(String folder, String name, Parser<T> parser) {
+        String path = "/abandonedcities/builder/" + folder + "designs/" + name + ".json";
         try (Reader reader = new InputStreamReader(Objects.requireNonNull(Design.class.getResourceAsStream(path), path), StandardCharsets.UTF_8)) {
             return parser.parse(reader);
         } catch (IOException e) {

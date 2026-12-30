@@ -122,6 +122,9 @@ final class Site {
     }
 
     private Designed raise(Lot lot, int number) {
+        if (layout.plan().city().isTown()) {
+            return null;
+        }
         Rand rand = Rand.at(seed, "monument", lot.minX(), lot.minZ());
         boolean plaza = lot.use() == Lot.Use.PLAZA;
         List<Design> grand = designs.getOrDefault("plaza", List.of());

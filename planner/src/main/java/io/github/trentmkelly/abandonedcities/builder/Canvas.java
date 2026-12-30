@@ -30,6 +30,17 @@ public interface Canvas {
         return true;
     }
 
+    /**
+     * Writes something in the air, for signs that are read from afar.
+     *
+     * @param x       the middle of the text, and {@code y} its lower edge
+     * @param side    where it faces: north, east, south, west
+     * @param scale   1 is a quarter of a block for each line
+     * @param colour  as 0xRRGGBB
+     */
+    default void text(double x, double y, double z, int side, double scale, int colour, String text) {
+    }
+
     /** Places a container filled from a loot table of this mod. */
     void container(int x, int y, int z, String block, String loot);
 }

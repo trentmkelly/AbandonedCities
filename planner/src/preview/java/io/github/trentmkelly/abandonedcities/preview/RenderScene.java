@@ -16,6 +16,7 @@ import io.github.trentmkelly.abandonedcities.planner.WorldOptions;
 import javax.imageio.ImageIO;
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
@@ -72,7 +73,8 @@ public final class RenderScene {
         Terrain terrain = NETHER ? new NetherTerrain(seed) : new FakeTerrain(seed);
         Planner planner = new Planner(seed, terrain, NETHER ? WorldOptions.forNether(2400, 420) : WorldOptions.DEFAULT,
                 Catalog.of(NETHER ? Realm.NETHER : Realm.OVERWORLD));
-        List<City> cities = planner.citiesIn(-8000, -8000, 8000, 8000);
+        List<City> cities = new ArrayList<>(planner.citiesIn(-8000, -8000, 8000, 8000));
+        planner.townsIn(-6000, -6000, 6000, 6000).forEach(town -> cities.add(town.place()));
         City city = cities.stream().filter(c -> c.identity().name().toLowerCase(Locale.ROOT).contains(args[3].toLowerCase(Locale.ROOT)))
                 .findFirst().orElse(null);
         if (city == null) {

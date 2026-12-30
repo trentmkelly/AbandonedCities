@@ -10,6 +10,7 @@ import io.github.trentmkelly.abandonedcities.planner.NetherTerrain;
 import io.github.trentmkelly.abandonedcities.planner.Planner;
 import io.github.trentmkelly.abandonedcities.planner.Realm;
 import io.github.trentmkelly.abandonedcities.planner.WorldOptions;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.Registries;
@@ -25,6 +26,7 @@ import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** The cities of one dimension. */
@@ -48,6 +50,9 @@ public final class CityWorld {
     private static final int ELBOW_ROOM = 80;
     /** The same in the Nether, where fortresses sprawl much further. */
     private static final int NETHER_ELBOW_ROOM = 176;
+
+    /** How far a lake must stay away, which includes its own size. */
+    private static final int LAKE = 32;
 
     private final long seed;
     private final Planner planner;
@@ -156,13 +161,21 @@ public final class CityWorld {
         }
     }
 
-    /** True if a city, or the land right around it, covers this chunk. */
+    /** True if a city or town, or the land right around it, covers this chunk. */
     public boolean isBuiltUp(ChunkPos pos) {
-        int x = pos.getMinBlockX() + 8;
-        int z = pos.getMinBlockZ() + 8;
-        int room = realm() == Realm.NETHER ? NETHER_ELBOW_ROOM : ELBOW_ROOM;
-        for (City city : planner.citiesTouching(x - room, z - room, x + room, z + room)) {
-            CityPlan plan = planner.plan(city);
+        return isCityWithin(pos.getMinBlockX() + 8, pos.getMinBlockZ() + 8, realm() == Realm.NETHER ? NETHER_ELBOW_ROOM : ELBOW_ROOM);
+    }
+
+    /** True if something the size of a lake would cut into a city, a town or a road here. */
+    public boolean isInTheWay(BlockPos pos) {
+        return isCityWithin(pos.getX(), pos.getZ(), LAKE) || planner.isRoadWithin(pos.getX(), pos.getZ(), LAKE);
+    }
+
+    private boolean isCityWithin(int x, int z, int room) {
+        List<CityPlan> plans = new ArrayList<>();
+        planner.citiesTouching(x - room, z - room, x + room, z + room).forEach(city -> plans.add(planner.plan(city)));
+        planner.townsTouching(x - room, z - room, x + room, z + room).forEach(town -> plans.add(planner.plan(town)));
+        for (CityPlan plan : plans) {
             for (int dx = -room; dx <= room; dx += CityPlan.CELL) {
                 for (int dz = -room; dz <= room; dz += CityPlan.CELL) {
                     if (plan.contains(x + dx, z + dz)) {

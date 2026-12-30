@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESOURCES = os.path.join(ROOT, "planner/src/main/resources/abandonedcities")
 
 # Where the data of each world lies
-WORLDS = {"overworld": "", "nether": "nether"}
+WORLDS = {"overworld": "", "town": "town", "nether": "nether"}
 
 
 def output(world):
@@ -125,7 +125,7 @@ def mirrored(block, axis):
 
 class Design:
     """A square plot, `size` blocks wide. Landmarks get their size from landmarks.json; monuments choose one. Whatever
-    belongs in the Nether says so with `world="nether"`."""
+    belongs in the Nether says so with `world="nether"`, and what belongs in small towns with `world="town"`."""
 
     def __init__(self, id, name, type=None, size=None, entrance=None, monument=False, world="overworld"):
         self.id, self.name, self.monument, self.world = id, name, monument, world
@@ -416,7 +416,7 @@ class Design:
 def write_index(world):
     """Lists every design, because the game cannot look into its own jar."""
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), WORLDS[world])
-    index = {kind: sorted(name[:-3] for name in os.listdir(os.path.join(here, kind))
+    index = {kind: sorted(name[:-3] for name in (os.listdir(os.path.join(here, kind)) if os.path.isdir(os.path.join(here, kind)) else [])
                           if name.endswith(".py") and os.path.exists(os.path.join(output(world), name[:-3] + ".json"))) for kind in ("landmarks", "monuments")}
     path = os.path.join(output(world), "index.json")
     with open(f"{path}.{os.getpid()}", "w") as file:

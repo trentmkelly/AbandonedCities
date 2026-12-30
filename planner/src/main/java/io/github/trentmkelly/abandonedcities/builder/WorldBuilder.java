@@ -5,7 +5,10 @@ import io.github.trentmkelly.abandonedcities.planner.Highway;
 import io.github.trentmkelly.abandonedcities.planner.Memo;
 import io.github.trentmkelly.abandonedcities.planner.Planner;
 import io.github.trentmkelly.abandonedcities.planner.Realm;
+import io.github.trentmkelly.abandonedcities.planner.Road;
+import io.github.trentmkelly.abandonedcities.planner.Town;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -24,10 +27,10 @@ public final class WorldBuilder {
     private static final Memo<Realm, Stock> STOCKS = new Memo<>(Realm.values().length + 1);
 
     /** Cities and highways hold a lot of data, so they are remembered by where they are. */
-    private record Place(int cellX, int cellZ, boolean intact) {
+    private record Place(int cellX, int cellZ, boolean town, boolean intact) {
 
         static Place of(City city, boolean intact) {
-            return new Place(city.cellX(), city.cellZ(), intact);
+            return new Place(city.cellX(), city.cellZ(), city.isTown(), intact);
         }
     }
 
@@ -39,7 +42,9 @@ public final class WorldBuilder {
     private final int sea;
     private final Stock stock;
     private final Memo<Place, Site> sites = new Memo<>(12);
-    private final Memo<Link, HighwayBuilder> highways = new Memo<>(64);
+    private final Memo<Place, Site> towns = new Memo<>(12);
+    private final Memo<Link, RoadBuilder> highways = new Memo<>(64);
+    private final Memo<Place, RoadBuilder> countryRoads = new Memo<>(64);
 
     public WorldBuilder(long seed, Planner planner, int seaLevel) {
         this.seed = seed;
@@ -49,14 +54,21 @@ public final class WorldBuilder {
     }
 
     /**
-     * Builds this chunk's part of any city or highway. The canvas is only asked for if there is something to build.
+     * Builds this chunk's part of any city, town or road. The canvas is only asked for if there is something to build.
      *
      * @param intact  true for a city as it was before its end: the same streets and buildings without the damage
      */
     public void build(Supplier<Canvas> chunk, int minX, int minZ, boolean intact) {
-        List<Site> cities = planner.citiesTouching(minX, minZ, minX + 15, minZ + 15).stream().map(city -> site(city, intact)).toList();
+        List<Site> cities = new ArrayList<>();
+        planner.citiesTouching(minX, minZ, minX + 15, minZ + 15).forEach(city -> cities.add(site(city, intact)));
         List<Highway> roads = planner.highwaysNear(minX, minZ, minX + 15, minZ + 15);
-        if (cities.isEmpty() && roads.isEmpty()) {
+        List<Town> towns = planner.townsTouching(minX, minZ, minX + 15, minZ + 15);
+        for (Town town : towns) {
+            if (Math.max(Math.abs(town.x() - minX - 8), Math.abs(town.z() - minZ - 8)) < town.reach() + 16) {
+                cities.add(site(town, intact));
+            }
+        }
+        if (cities.isEmpty() && roads.isEmpty() && towns.isEmpty()) {
             return;
         }
         Canvas canvas = chunk.get();
@@ -74,9 +86,22 @@ public final class WorldBuilder {
         if (under != null) {
             under.enter(cities.isEmpty() ? null : cities.getFirst());
         }
+        List<RoadBuilder> built = new ArrayList<>();
         for (Highway road : roads) {
-            highways.get(new Link(Place.of(road.from(), intact), Place.of(road.to(), intact)),
-                    () -> new HighwayBuilder(seed, sea, planner, road, intact)).build(canvas, cities);
+            built.add(highway(road, intact));
+        }
+        for (Town town : towns) {
+            Road road = planner.roadTo(town);
+            if (road != null) {
+                built.add(countryRoads.get(Place.of(town.place(), intact), () -> RoadBuilder.country(seed, sea, planner, town, road,
+                        highway(town.access().highway(), intact), intact)));
+            }
+        }
+        for (RoadBuilder road : built) {
+            road.build(canvas, cities);
+        }
+        for (RoadBuilder road : built) {
+            road.dress(canvas, cities);
         }
         for (Site city : cities) {
             if (under != null) {
@@ -86,6 +111,16 @@ public final class WorldBuilder {
             city.props.build(canvas);
             city.subway.build(canvas);
         }
+    }
+
+    private RoadBuilder highway(Highway road, boolean intact) {
+        return highways.get(new Link(Place.of(road.from(), intact), Place.of(road.to(), intact)),
+                () -> RoadBuilder.highway(seed, sea, planner, road, intact));
+    }
+
+    private Site site(Town town, boolean intact) {
+        return towns.get(Place.of(town.place(), intact), () -> new Site(seed, planner.layout(town),
+                stock.palettes.get(town.place().identity().material().id()), stock.worn, stock.designs, intact));
     }
 
     private Site site(City city, boolean intact) {

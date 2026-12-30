@@ -31,6 +31,11 @@ public record WorldOptions(int citySpacing, double cityChance, int minCityRadius
         return new WorldOptions(citySpacing, 0.9, Math.max(64, (int) (max * 0.5)), max, Math.max(700, citySpacing / 2), 0, false);
     }
 
+    /** The same cities and highways with nothing in between. */
+    public WorldOptions withoutTowns() {
+        return new WorldOptions(citySpacing, cityChance, minCityRadius, maxCityRadius, townSpacing, 0, extraHighways);
+    }
+
     /** Scales sensibly from very rare cities to a nearly endless one. */
     public static WorldOptions withSpacing(int citySpacing) {
         int max = Math.min(720, (int) (citySpacing * 0.42));

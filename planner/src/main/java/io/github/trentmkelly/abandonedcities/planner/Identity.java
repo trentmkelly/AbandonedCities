@@ -10,6 +10,8 @@ import java.util.List;
 public record Identity(String name, Trait purpose, Trait material, Trait tradition, Trait fortune, Trait ending,
                        Trait quirk) {
 
+    private static final Trait ORDINARY = new Trait("ordinary", "Ordinary", 1, null, null, null, null, null);
+
     static Identity choose(Rand rand, Catalog catalog, SiteSurvey site) {
         List<String> chosen = new ArrayList<>();
         Trait purpose = pick(rand, catalog.purposes(), site, chosen);
@@ -20,6 +22,24 @@ public record Identity(String name, Trait purpose, Trait material, Trait traditi
         Trait quirk = pick(rand, catalog.quirks(), site, chosen);
         String name = name(rand, catalog.nameParts(), purpose.names());
         return new Identity(name, purpose, material, tradition, fortune, ending, quirk);
+    }
+
+    /**
+     * What a town is like. It was built and usually ended together with the closest city, as far as its own land allows.
+     *
+     * @param near      the closest city, or null
+     * @param roadside  whether it lies beside a highway
+     */
+    static Identity forTown(Rand rand, Catalog catalog, SiteSurvey site, Identity near, boolean roadside) {
+        List<String> chosen = new ArrayList<>(List.of(roadside ? "roadside" : "remote"));
+        Trait trade = pick(rand, catalog.trades(), site, chosen);
+        boolean sameEnd = rand.chance(0.8);
+        Trait material = near != null && site.fits(near.material.requires()) ? near.material : pick(rand, catalog.materials(), site, chosen);
+        Trait tradition = near != null ? near.tradition : pick(rand, catalog.traditions(), site, chosen);
+        Trait fortune = near != null ? near.fortune : pick(rand, catalog.fortunes(), site, chosen);
+        Trait ending = near != null && sameEnd && site.fits(near.ending.requires()) ? near.ending : pick(rand, catalog.endings(), site, chosen);
+        String name = name(rand, catalog.nameParts(), trade.names().isEmpty() ? catalog.nameParts().townPatterns() : trade.names());
+        return new Identity(name, trade, material, tradition, fortune, ending, ORDINARY);
     }
 
     /** True if any part of the identity has this id. */

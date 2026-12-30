@@ -4,6 +4,8 @@
   "gamerule.abandonedcities.ruined_cities.description": "Turn this off to see cities as they were before their end, with nothing broken or overgrown. Only affects chunks that have not been generated yet.",
   "gamerule.abandonedcities.city_spacing": "Distance between cities",
   "gamerule.abandonedcities.city_spacing.description": "Average distance in blocks. 2000 is common, 4000 is somewhat rare, 10000 is very rare. Decided when the world is created; changing it later does nothing.",
+  "gamerule.abandonedcities.towns": "Small towns",
+  "gamerule.abandonedcities.towns.description": "Whether there are small towns along the highways between cities. Decided when the world is created; changing it later does nothing.",
   "gamerule.abandonedcities.nether_cities": "Cities in the Nether",
   "gamerule.abandonedcities.nether_cities.description": "Whether the Nether has cities of its own. Decided when the world is created; changing it later does nothing.",
   "gamerule.abandonedcities.nether_city_spacing": "Distance between Nether cities",

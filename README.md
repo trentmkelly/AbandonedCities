@@ -3,8 +3,17 @@
 A Minecraft mod about ruined cities that were built for a reason, fit the land around them, and ended in a way you can
 still read from what is left. For Minecraft 26.4.1 on Fabric and NeoForge.
 
-**Status:** early, but cities generate, in the Overworld and in the Nether: streets, buildings with rooms and stairs, 44 kinds
-of specialty buildings, monuments, subways, and highways between cities. Towns are not built yet, and the End has no cities.
+**Status:** early, but cities generate, in the Overworld and in the Nether: streets, buildings with rooms and stairs, 62 kinds
+of specialty buildings, monuments, subways, highways between cities, and small towns beside them. The End has no cities.
+
+## Towns and highways
+
+Small towns stand along the highways of the Overworld, each for a reason: a farm town with its barns, a mining camp, a fishing village,
+a truck stop, a strip of motels. A town is one main street with shops, a few side streets of houses, and fields. It is built like the
+closest city, and usually ended like it. A country road joins it to the highway if one is near.
+
+Signs along the highway say how far it is to the next town and city, and billboards advertise what is really there.
+Survivors have written on some of them.
 
 ## City maps
 
@@ -13,7 +22,9 @@ and yourself. Use it to turn it over: the whole city, a close-up that follows yo
 you hold it, it names the closest landmarks or stations and points the way. It works in item frames, and the cartography
 table copies it.
 
-`/abandonedcities` (for operators) lists the nearest cities of the dimension you are in.
+A city map found in a town shows the closest city.
+
+`/abandonedcities` (for operators) lists the nearest cities and towns of the dimension you are in.
 
 ## Cities in the Nether
 
@@ -32,6 +43,7 @@ These are game rules, on the Create World screen under *More > Game Rules*:
 |---|---|---|
 | `abandonedcities:ruined_cities` | true | See below. The only one that can be changed later. |
 | `abandonedcities:city_spacing` | 4000 | Average distance between cities, in blocks. 2000 is common, 10000 is very rare. |
+| `abandonedcities:towns` | true | Whether there are small towns in the Overworld. |
 | `abandonedcities:nether_cities` | true | Whether the Nether has cities. |
 | `abandonedcities:nether_city_spacing` | 2400 | Average distance between Nether cities, in Nether blocks. |
 | `abandonedcities:nether_city_size` | 420 | Radius of the largest Nether city, in blocks. |
@@ -61,6 +73,8 @@ specialty building drew into it, such as a survivors' camp, stays.
   on any thread, and must always get the same result.
 - Decide first, build later. A city's identity is chosen before its layout, and its layout before any block.
 - Content is data. Traits and specialty buildings live in `planner/src/main/resources/abandonedcities/planner`.
+- A town is planned as a very small city (`Town` holds one), with a planner of its own for streets and landmarks. Highways never depend on
+  towns: they are drawn first, and towns settle beside them.
 - `CityMap` draws the maps players find. It uses the same plan as the builder, so a map is right even where nobody has been.
 - No specialty building is guaranteed. Each has a chance, a place it wants to be, and traits that make it more or less
   likely. The tests check that every type can appear and that none always does.
@@ -74,6 +88,8 @@ specialty building drew into it, such as a survivors' camp, stays.
 - Shapes are measured from the edge of the footprint inwards, which works however crooked the street in front is.
 - You must be able to get around. A test walks from the street into buildings, up their stairs and down to the subway and back.
 - Every subway line is one closed loop of powered rails, so a minecart can ride it forever. Nothing may be built over it.
+- Vanilla lakes are kept away from everything we build (`LakeFeatureMixin`), since they dig into it afterwards.
+- Signs, wrecks and poles beside a road come last (`Roadside`), once everything they could stand in the way of is built.
 - The planner only knows roughly how high the land is. The ground between lots fills in ponds and caves it did not expect, and eases back to its natural shape beside real water.
 - Highways keep their gentle grade right up to the city's streets, on a viaduct or in a tunnel if they must.
 - The builder thinks in ordinary blocks and an open sky. In the Nether, `Underworld` first hollows out the cavern and lays the ground, then
@@ -92,12 +108,12 @@ CI=true ./gradlew :fabric:runClient           # play it; CI=true is explained be
 ```
 
 `renderMaps` also takes `-Pspan` (width of the region in blocks), `-Pspacing` (distance between cities) and `-Pcities`
-(how many city sheets to draw). On region maps, red road is a bridge or viaduct and purple is a tunnel.
+(how many city sheets to draw). It also draws the towns of the region. On region maps, red road is a bridge or viaduct and purple is a tunnel.
 Each city gets an overview and a `-streets` map at one pixel per block, with streets, lots, buildings and subway lines.
 
 It uses a made-up landscape, not real Minecraft terrain.
 
-`renderScene` takes pictures of blocks without starting the game. `-Pcity=?` lists the cities of `-Pseed`. Then give part of a
+`renderScene` takes pictures of blocks without starting the game. `-Pcity=?` lists the cities and towns of `-Pseed`. Then give part of a
 name and one or more cameras (and `-Pintact=true` for a city without damage, or `-Pnether=true` for a city of the Nether): `-Pcity=merstead -Pcameras=air:-250,130,250,-135,28`, meaning name:x,height,z,yaw,pitch from
 the centre. It reads textures from your own copy of the client, which Loom keeps in `~/.gradle/caches/fabric-loom`. To
 photograph a real world, use `-Pseed=saved -Pcity=path/to/region/folder` with in-game coordinates.
