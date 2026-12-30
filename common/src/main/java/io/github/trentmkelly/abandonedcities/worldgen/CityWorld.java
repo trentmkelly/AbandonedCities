@@ -82,10 +82,11 @@ public final class CityWorld {
         return planner;
     }
 
-    public void build(ChunkAccess chunk) {
+    /** @param ruined  false for cities as they were before their end */
+    public void build(ChunkAccess chunk, boolean ruined) {
         ChunkPos pos = chunk.getPos();
         try {
-            builder.build(() -> new ChunkCanvas(chunk, seed), pos.getMinBlockX(), pos.getMinBlockZ());
+            builder.build(() -> new ChunkCanvas(chunk, seed), pos.getMinBlockX(), pos.getMinBlockZ(), !ruined);
         } catch (RuntimeException e) {
             // Vanilla reports a failed chunk without saying what we were doing
             throw new IllegalStateException("Could not build the city at chunk " + pos, e);

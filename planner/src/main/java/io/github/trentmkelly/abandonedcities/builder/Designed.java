@@ -44,7 +44,7 @@ final class Designed implements Structure {
         this.walk = walk;
         Rand rand = Rand.at(seed, "design", minX, minZ);
         this.luck = rand.nextInt(1 << 20);
-        this.dry = rand.chance(0.5);
+        this.dry = rand.chance(0.5) && !decay.intact;
         double severity = rand.nextDouble() * (0.6 + 0.8 * decay.area(minX, minZ));
         this.ruined = severity > 1.02 - decay.collapse * 1.1;
         this.cutX = minX + (rand.chance(0.5) ? 0 : design.size);
@@ -186,6 +186,9 @@ final class Designed implements Structure {
                 return AIR;
             }
         }
+        if (decay.intact) {
+            return restored(skin.block(drawn));
+        }
         String block = skin.block(drawn);
         return Skin.wears(drawn) ? decay.wear(block, x, y, z) : block;
     }
@@ -196,7 +199,7 @@ final class Designed implements Structure {
             double roll = Rand.roll(luck, Math.floorDiv(x, 2), layer / 4, Math.floorDiv(z, 2));
             return roll > decay.glass * 1.25 - decay.area(x, z) * 0.28 && decay.roll(x, y, z) > 0.06;
         }
-        if (drawn.contains("_door[")) {
+        if (drawn.contains("_door[") && !decay.intact) {
             int lower = drawn.contains("half=upper") ? y - 1 : y;
             return Rand.roll(luck, x, lower, z) < 0.6;
         }
@@ -208,6 +211,17 @@ final class Designed implements Structure {
             return decay.patch(x * 1.3 + 40, z * 1.3) < decay.holes * 0.75 && isBare(x, y + 1, z) && isBare(x, y - 1, z);
         }
         return false;
+    }
+
+    /** The designs show long abandoned places. This takes back what only time did to them. */
+    private static String restored(String block) {
+        String name = Skin.nameOf(block);
+        return switch (name) {
+            case "cobweb", "moss_carpet", "leaf_litter" -> AIR;
+            case "redstone_lamp" -> "redstone_lamp[lit=true]";
+            default -> name.endsWith("copper_bulb") ? name + "[lit=true]"
+                    : block.startsWith("mossy_") ? block.substring("mossy_".length()) : block;
+        };
     }
 
     /** True if nothing here would be left hanging in the air. */

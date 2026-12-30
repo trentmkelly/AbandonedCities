@@ -3,6 +3,7 @@ package io.github.trentmkelly.abandonedcities.map;
 import io.github.trentmkelly.abandonedcities.AbandonedCities;
 import io.github.trentmkelly.abandonedcities.planner.Catalog;
 import io.github.trentmkelly.abandonedcities.planner.LandmarkType;
+import io.github.trentmkelly.abandonedcities.worldgen.CityRules;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentType;
@@ -40,6 +41,7 @@ public final class CityItems {
     }
 
     public static void register(Registrar registrar) {
+        registrar.add(Registries.GAME_RULE, id("ruined_cities"), () -> CityRules.RUINED_CITIES);
         registrar.add(Registries.DATA_COMPONENT_TYPE, id("open_sheet"), () -> OPEN_SHEET);
         registrar.add(Registries.ITEM, CITY_MAP,
                 () -> new CityMapItem(new Item.Properties().setId(ResourceKey.create(Registries.ITEM, CITY_MAP))

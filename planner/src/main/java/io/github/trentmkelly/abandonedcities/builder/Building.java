@@ -465,8 +465,11 @@ final class Building implements Structure {
         int rel = y - base[storey];
         boolean ceiling = rel == height - 1;
         int e = d - inset[storey];
-        if (courtyard && d > COURTYARD || storey == 0 && rel < 2 && inDoorway(x, z)) {
+        if (courtyard && d > COURTYARD) {
             return null;
+        }
+        if (storey == 0 && rel < 2 && inDoorway(x, z)) {
+            return isDoor(x, z) ? palette.wood() + "_door[facing=" + NAMES[(doorSide + 2) % 4] + (rel == 0 ? "]" : ",half=upper]") : null;
         }
         if (stilts && storey == 0 && !ceiling) {
             boolean post = d == 1 && (corner(x, z) || Math.floorMod(along(x, z), 4) == 0);
@@ -510,6 +513,15 @@ final class Building implements Structure {
         return !stilts && aside == 0 && inwards >= 0 && inwards <= (arcade ? 4 : 2);
     }
 
+    /** True where an intact building still has its front door, which only fits in a straight piece of wall. */
+    private boolean isDoor(int x, int z) {
+        int shift = arcade ? 2 : 0;
+        int dx = SIDES[doorSide][0];
+        int dz = SIDES[doorSide][1];
+        return decay.intact && lot.use() != Use.WAREHOUSE && x == doorX - dx * shift && z == doorZ - dz * shift
+                && depthAt(x, z) == shift + 1 && depthAt(x + dz, z + dx) == shift + 1 && depthAt(x - dz, z - dx) == shift + 1;
+    }
+
     private String wallBlock(int x, int y, int z, int d, int storey, int rel, int height) {
         int doorShift = arcade ? 2 : 0;
         int fromDoor = Math.abs(x - doorX + SIDES[doorSide][0] * doorShift) + Math.abs(z - doorZ + SIDES[doorSide][1] * doorShift);
@@ -518,6 +530,9 @@ final class Building implements Structure {
         if (hasDoor && !inner && rel <= 2) {
             boolean wide = shop || lot.use() == Use.WAREHOUSE || lot.use() == Use.LANDMARK;
             if (fromDoor <= (wide ? 1 : 0)) {
+                if (rel < 2 && isDoor(doorX - SIDES[doorSide][0] * doorShift, doorZ - SIDES[doorSide][1] * doorShift)) {
+                    return doorSide % 2 == 0 ? "glass_pane[east=true,west=true]" : "glass_pane[north=true,south=true]";
+                }
                 return rel < 2 || lot.use() == Use.WAREHOUSE ? null : trim;
             }
             if (fromDoor <= (wide ? 2 : 1)) {
@@ -613,14 +628,17 @@ final class Building implements Structure {
             boolean fallen = decay.patch(x - storey * 13, z + storey * 29) < 0.2 + decay.holes * 0.5;
             return doorway || fallen ? null : lot.use() == Use.OFFICES ? "light_gray_concrete" : "white_terracotta";
         }
+        if (decay.intact && rel == base[storey + 1] - base[storey] - 2 && alongX == roomSize / 2 && alongZ == roomSize / 2 && !inCore(x, z, 1)) {
+            return "lantern[hanging=true]";
+        }
         if (rel != 0 && rel != 1 || inCore(x, z, 1) || storey == 0 && fromDoor <= 3) {
-            return rel == 2 && decay.roll(x, y, z) < 0.012 ? "cobweb" : null;
+            return rel == 2 && !decay.intact && decay.roll(x, y, z) < 0.012 ? "cobweb" : null;
         }
         boolean edge = d - inset[storey] == 2 || rooms && (alongX == 1 || alongZ == 1 || alongX == roomSize - 1 || alongZ == roomSize - 1);
         boolean doorway = alongX == 3 || alongZ == 3;
         double roll = decay.roll(x, base[storey], z);
         if (!edge || doorway) {
-            return rel == 0 && roll < 0.02 ? palette.wood() + "_slab" : rel == 0 && roll > 0.975 ? "gravel" : null;
+            return decay.intact ? null : rel == 0 && roll < 0.02 ? palette.wood() + "_slab" : rel == 0 && roll > 0.975 ? "gravel" : null;
         }
         return furniture(roll, rel);
     }
@@ -633,7 +651,7 @@ final class Building implements Structure {
         if (rel == 1) {
             // Only what stands on something tall enough
             boolean shelves = roll >= 0.05 && roll < 0.10;
-            return shelves ? lot.use() == Use.WAREHOUSE ? "barrel" : "bookshelf" : roll >= 0.10 && roll < 0.12 ? "flower_pot" : null;
+            return shelves ? lot.use() == Use.WAREHOUSE ? "barrel" : "bookshelf" : roll >= 0.10 && roll < 0.12 ? decay.intact ? "potted_fern" : "flower_pot" : null;
         }
         return switch (lot.use()) {
             case WAREHOUSE -> roll < 0.10 ? "barrel" : roll < 0.14 ? "hay_block" : roll < 0.17 ? "iron_block" : null;

@@ -64,10 +64,10 @@ final class StreetProps {
                     double lane = rand.between(0.5, Math.max(0.6, kerb - 1.5)) * (rand.chance(0.5) ? 1 : -1);
                     add(new Prop(Type.CAR, (int) Math.floor(x - dz * lane), (int) Math.floor(z + dx * lane), side(dx, dz), rand.nextInt(1000)));
                 }
-                if (site.decay.ending.equals("quarantine") && rand.chance(0.05)) {
+                if (site.identity.ending().id().equals("quarantine") && rand.chance(0.05)) {
                     add(new Prop(Type.BARRICADE, (int) Math.floor(x), (int) Math.floor(z), side(dx, dz), rand.nextInt(1000)));
                 }
-                if (site.decay.craters && rand.chance(0.16)) {
+                if (site.identity.ending().value("craters", 0) > 0 && rand.chance(0.16)) {
                     add(new Prop(Type.CRATER, (int) Math.floor(x + rand.between(-6, 6)), (int) Math.floor(z + rand.between(-6, 6)), 0, rand.nextInt(1000)));
                 }
                 count++;
@@ -85,6 +85,10 @@ final class StreetProps {
     }
 
     private void add(Prop prop) {
+        // Chosen all the same, so that everything else stands where it does in the ruined city
+        if (site.decay.intact && (prop.type == Type.BARRICADE || prop.type == Type.CRATER)) {
+            return;
+        }
         for (int cx = prop.x - REACH >> 4; cx <= prop.x + REACH >> 4; cx++) {
             for (int cz = prop.z - REACH >> 4; cz <= prop.z + REACH >> 4; cz++) {
                 byChunk.computeIfAbsent(((long) cx << 32) ^ (cz & 0xffffffffL), k -> new ArrayList<>()).add(prop);
@@ -137,7 +141,8 @@ final class StreetProps {
     private static final int[][] SIDES = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
 
     private void lamp(Canvas canvas, Prop prop, int y) {
-        int height = prop.variant % 7 == 0 ? 1 + prop.variant % 3 : 5;
+        boolean intact = site.decay.intact;
+        int height = !intact && prop.variant % 7 == 0 ? 1 + prop.variant % 3 : 5;
         for (int i = 0; i < height; i++) {
             canvas.set(prop.x, y + i, prop.z, i == 0 ? "polished_blackstone_wall" : "iron_bars");
         }
@@ -148,13 +153,13 @@ final class StreetProps {
             canvas.set(prop.x, y + 5, prop.z, "smooth_stone_slab");
             canvas.set(prop.x + dx, y + 5, prop.z + dz, "smooth_stone_slab");
             // A few still work, which is worse
-            canvas.set(prop.x + dx, y + 4, prop.z + dz, prop.variant < 40 ? "lantern[hanging=true]" : "iron_chain");
+            canvas.set(prop.x + dx, y + 4, prop.z + dz, intact || prop.variant < 40 ? "lantern[hanging=true]" : "iron_chain");
         }
     }
 
     private void tree(Canvas canvas, Prop prop, int y) {
         String wood = site.palette.wood();
-        boolean alive = site.decay.plants > 0.3;
+        boolean alive = site.decay.intact || site.decay.plants > 0.3;
         int height = 4 + prop.variant % 3;
         canvas.set(prop.x, y - 1, prop.z, "rooted_dirt");
         for (int i = 0; i < height; i++) {
@@ -195,12 +200,13 @@ final class StreetProps {
         }
         int y = Math.ceilDiv(site.ground.halves(prop.x, prop.z), 2);
         String paint = PAINT[prop.variant % PAINT.length];
-        boolean burnt = site.decay.soot > 0.5 || prop.variant % 11 == 0;
+        boolean intact = site.decay.intact;
+        boolean burnt = !intact && (site.decay.soot > 0.5 || prop.variant % 11 == 0);
         for (int i = -2; i < 2; i++) {
             for (int j = 0; j < 2; j++) {
                 int x = prop.x + dx * i - dz * j;
                 int z = prop.z + dz * i + dx * j;
-                double roll = site.decay.roll(x, 3, z);
+                double roll = intact ? 1 : site.decay.roll(x, 3, z);
                 String body = burnt ? "black" : roll < 0.22 ? "brown" : paint;
                 boolean end = i == -2 || i == 1;
                 canvas.set(x, y, z, end ? body + "_concrete_stairs[facing=" + NAMES[i == 1 ? (prop.side + 2) % 4 : prop.side] + "]" : body + "_concrete");

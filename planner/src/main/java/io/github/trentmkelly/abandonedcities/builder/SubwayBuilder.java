@@ -286,8 +286,8 @@ final class SubwayBuilder {
             }
         }
         if (Math.floorMod(along, 14) == 0 && across < 0.8) {
-            canvas.set(x, level + height - 1, z, decay.roll(along, 3, i) < 0.12 ? "sea_lantern" : "light_gray_stained_glass");
-        } else if (decay.roll(x, 4, z) < 0.012) {
+            canvas.set(x, level + height - 1, z, decay.intact || decay.roll(along, 3, i) < 0.12 ? "sea_lantern" : "light_gray_stained_glass");
+        } else if (!decay.intact && decay.roll(x, 4, z) < 0.012) {
             canvas.set(x, level + height - 1, z, "cobweb");
         }
     }

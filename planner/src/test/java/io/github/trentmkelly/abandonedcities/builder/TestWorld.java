@@ -22,7 +22,7 @@ final class TestWorld {
     private static final int HEIGHT = 340;
     private static final int MARGIN = 3;
     private static final Map<String, Boolean> PASSABLE = new ConcurrentHashMap<>();
-    private static final Pattern THIN = Pattern.compile("^(air|water|cobweb|bush|fern|large_fern|dead_bush|flower_pot|leaf_litter|lever|sugar_cane|bamboo|end_rod|pointed_dripstone|tripwire_hook|tripwire|redstone_wire|sea_pickle|hanging_roots|glow_lichen"
+    private static final Pattern THIN = Pattern.compile("^(air|water|cobweb|bush|fern|large_fern|dead_bush|flower_pot|potted_[a-z_]+|leaf_litter|lever|sugar_cane|bamboo|end_rod|pointed_dripstone|tripwire_hook|tripwire|redstone_wire|sea_pickle|hanging_roots|glow_lichen"
             + "|dandelion|poppy|cornflower|azure_bluet|oxeye_daisy|allium|lily_of_the_valley|lilac|peony|wildflowers|ladder|vine|scaffolding)$"
             + "|_carpet$|_door$|_fence_gate$|_button$|_plate$|_sign$|_banner$|torch$|rail$|_grass$|_bush$|_sapling$|_tulip$|_mushroom$|_shelf$|_rod$|_coral$|_coral_fan$|_petals$");
 
@@ -34,7 +34,7 @@ final class TestWorld {
     final Set<String> loot = new HashSet<>();
 
     /** @param radius  in chunks */
-    TestWorld(Terrain terrain, WorldBuilder builder, int x, int z, int radius) {
+    TestWorld(Terrain terrain, WorldBuilder builder, int x, int z, int radius, boolean intact) {
         this.terrain = terrain;
         this.minX = (x >> 4) - radius << 4;
         this.minZ = (z >> 4) - radius << 4;
@@ -42,7 +42,7 @@ final class TestWorld {
         this.blocks = new String[size * size * HEIGHT];
         IntStream.range(0, (radius * 2 + 1) * (radius * 2 + 1)).parallel().forEach(i -> {
             Chunk chunk = new Chunk(minX + i % (radius * 2 + 1) * 16, minZ + i / (radius * 2 + 1) * 16);
-            builder.build(() -> chunk, chunk.minX, chunk.minZ);
+            builder.build(() -> chunk, chunk.minX, chunk.minZ, intact);
         });
     }
 

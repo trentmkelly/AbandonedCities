@@ -16,6 +16,14 @@ table copies it.
 `/abandonedcities` (for operators) lists the nearest cities. New worlds take the distance between cities from
 `config/abandonedcities.json`; each world then keeps its own copy, since changing it would move every city.
 
+## Cities without damage
+
+The game rule **Ruined cities** (`abandonedcities:ruined_cities`) is on by default. Turn it off to see cities as they were
+before their end: whole windows, clean streets, lights on. It is on the Create World screen under *More > Game Rules*, or
+use `/gamerule abandonedcities:ruined_cities false` in an existing world. It only affects chunks that have not been
+generated yet, and moves nothing: the same seed has the same streets and buildings either way. What the designers of a
+specialty building drew into it, such as a survivors' camp, stays.
+
 ## Layout
 
 | Module | What it is |
@@ -65,7 +73,7 @@ Each city gets an overview and a `-streets` map at one pixel per block, with str
 It uses a made-up landscape, not real Minecraft terrain.
 
 `renderScene` takes pictures of blocks without starting the game. `-Pcity=?` lists the cities of `-Pseed`. Then give part of a
-name and one or more cameras: `-Pcity=merstead -Pcameras=air:-250,130,250,-135,28`, meaning name:x,height,z,yaw,pitch from
+name and one or more cameras (and `-Pintact=true` for a city without damage): `-Pcity=merstead -Pcameras=air:-250,130,250,-135,28`, meaning name:x,height,z,yaw,pitch from
 the centre. It reads textures from your own copy of the client, which Loom keeps in `~/.gradle/caches/fabric-loom`. To
 photograph a real world, use `-Pseed=saved -Pcity=path/to/region/folder` with in-game coordinates.
 

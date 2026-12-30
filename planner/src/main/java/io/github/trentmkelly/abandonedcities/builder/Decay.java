@@ -9,7 +9,10 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
-/** How a city's ending shows, block by block. All damage comes in patches, so some corners are nearly untouched. */
+/**
+ * How a city's ending shows, block by block. All damage comes in patches, so some corners are nearly untouched. A city
+ * can also be intact, as if nothing ever happened to it.
+ */
 final class Decay {
 
     static final String AIR = "air";
@@ -30,27 +33,31 @@ final class Decay {
     final double vines;
     final double drifts;
     final boolean craters;
+    /** What ended the city, or {@code none} if it is intact. */
     final String ending;
+    final boolean intact;
 
     private final long seed;
     private final Map<String, List<String>> worn;
     private final Noise patches;
     private final Noise fine;
 
-    Decay(long seed, Trait ending, Map<String, List<String>> worn) {
+    Decay(long seed, Trait ending, Map<String, List<String>> worn, boolean intact) {
         this.seed = seed;
         this.worn = worn;
-        this.ending = ending.id();
-        this.glass = ending.value("glass", 0.5);
-        this.collapse = ending.value("collapse", 0.1);
-        this.holes = ending.value("holes", 0.1);
-        this.moss = ending.value("moss", 0);
-        this.soot = ending.value("char", 0);
-        this.plants = ending.value("plants", 0.1);
-        this.boards = ending.value("boards", 0.05);
-        this.vines = ending.value("vines", 0);
-        this.drifts = ending.value("drifts", 0);
-        this.craters = ending.value("craters", 0) > 0;
+        this.intact = intact;
+        this.ending = intact ? "none" : ending.id();
+        // Far outside the usual range, so that no roll ever breaks a window or a floor
+        this.glass = intact ? 9 : ending.value("glass", 0.5);
+        this.collapse = intact ? -9 : ending.value("collapse", 0.1);
+        this.holes = intact ? -9 : ending.value("holes", 0.1);
+        this.moss = intact ? 0 : ending.value("moss", 0);
+        this.soot = intact ? 0 : ending.value("char", 0);
+        this.plants = intact ? 0 : ending.value("plants", 0.1);
+        this.boards = intact ? 0 : ending.value("boards", 0.05);
+        this.vines = intact ? 0 : ending.value("vines", 0);
+        this.drifts = intact ? 0 : ending.value("drifts", 0);
+        this.craters = !intact && ending.value("craters", 0) > 0;
         this.patches = new Noise(seed ^ 0x51f1L);
         this.fine = new Noise(seed ^ 0x92a7L);
     }
@@ -76,6 +83,9 @@ final class Decay {
 
     /** The block, or what years of weather and the end itself made of it. */
     String wear(String block, int x, int y, int z) {
+        if (intact) {
+            return block;
+        }
         double roll = roll(x, y, z);
         double patch = patch(x + y * 0.7, z - y * 0.6);
         if (soot > 0 && patch * 0.8 + area(x, z) * 0.5 + roll * 0.25 > 1.32 - soot * 0.62) {

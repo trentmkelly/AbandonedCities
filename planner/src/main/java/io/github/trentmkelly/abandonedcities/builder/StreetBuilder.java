@@ -147,7 +147,7 @@ final class StreetBuilder {
     private String road(int x, int z, Kind kind, Lines.Hit<Street> line) {
         double roll = decay.roll(x, 1, z);
         double patch = decay.patch(x + 500, z);
-        if (patch < 0.12 + decay.plants * 0.22) {
+        if (!decay.intact && patch < 0.12 + decay.plants * 0.22) {
             return roll < decay.plants * 0.7 ? "grass_block" : roll < 0.8 ? "gravel" : "coarse_dirt";
         }
         boolean old = plan.districtAt(x, z) == CityPlan.District.OLD_CORE;
@@ -159,7 +159,7 @@ final class StreetBuilder {
         if (own && kind == Kind.GRAND_AVENUE && Math.abs(across) < 2.5) {
             return Math.abs(across) < 1.6 ? "grass_block" : palette.foundation();
         }
-        if (own && roll > 0.18 && !crossing(x, z, line)) {
+        if (own && (decay.intact || roll > 0.18) && !crossing(x, z, line)) {
             boolean dash = Math.floorMod((int) line.along(), 9) < 4;
             boolean wide = kind.width >= Kind.AVENUE.width;
             double middle = kind == Kind.GRAND_AVENUE ? 7 : wide ? 3 : 0;
@@ -170,7 +170,7 @@ final class StreetBuilder {
                 return "yellow_concrete";
             }
         }
-        return roll < 0.10 ? "gray_concrete_powder" : roll < 0.16 ? "cyan_terracotta" : roll < 0.19 ? "tuff" : "gray_concrete";
+        return decay.intact ? "gray_concrete" : roll < 0.10 ? "gray_concrete_powder" : roll < 0.16 ? "cyan_terracotta" : roll < 0.19 ? "tuff" : "gray_concrete";
     }
 
     /** True where another street passes, so that lane markings stop at junctions. */
@@ -331,8 +331,10 @@ final class StreetBuilder {
                 if (industrial || decay.patch(x, z) > 0.45) {
                     canvas.set(x, y - 1, z, roll < 0.5 ? "gravel" : roll < 0.8 ? "coarse_dirt" : palette.cobbles());
                 }
-                if (boundary(x, z, lot) && lot.use() == Lot.Use.YARD && decay.patch(z, x) > 0.42) {
-                    canvas.set(x, y, z, industrial ? "iron_bars" : palette.wood() + "_fence");
+                String fence = lot.use() == Lot.Use.YARD && (decay.intact || decay.patch(z, x) > 0.42)
+                        ? fence(x, z, lot, industrial ? "iron_bars" : palette.wood() + "_fence") : null;
+                if (fence != null) {
+                    canvas.set(x, y, z, fence);
                 } else if (industrial && Rand.roll(site.seed, Math.floorDiv(x, 3), 9, Math.floorDiv(z, 3)) < 0.06) {
                     boolean container = Rand.roll(site.seed, Math.floorDiv(x, 3), 8, Math.floorDiv(z, 3)) < 0.5;
                     canvas.set(x, y, z, container ? "barrel" : "cut_copper");
@@ -343,11 +345,13 @@ final class StreetBuilder {
             }
             default -> {
                 Structure building = site.structure(lot);
+                String fence = lot.use() == Lot.Use.HOUSE && (decay.intact || decay.patch(z, x) > 0.4)
+                        ? fence(x, z, lot, lot.minX() % 3 == 0 ? palette.wood() + "_leaves[persistent=true]" : palette.wood() + "_fence") : null;
                 if (building != null && building.isPath(x, z)) {
                     canvas.set(x, y - 1, z, lot.use() == Lot.Use.LANDMARK ? palette.paving().getFirst() : palette.cobbles());
                     settle(x, z, y, 0, 0.3);
-                } else if (lot.use() == Lot.Use.HOUSE && boundary(x, z, lot) && decay.patch(z, x) > 0.4) {
-                    canvas.set(x, y, z, lot.minX() % 3 == 0 ? palette.wood() + "_leaves[persistent=true]" : palette.wood() + "_fence");
+                } else if (fence != null) {
+                    canvas.set(x, y, z, fence);
                 } else {
                     settle(x, z, y, 0, 1.2);
                 }
@@ -386,7 +390,7 @@ final class StreetBuilder {
                 canvas.set(x, y, z, palette.foundation());
             } else {
                 canvas.set(x, y - 1, z, centre < 1 ? palette.foundation() : "clay");
-                canvas.set(x, y, z, centre < 1 ? palette.foundation() : decay.roll(lot.minX(), 0, lot.minZ()) < 0.5 ? "water" : "coarse_dirt");
+                canvas.set(x, y, z, centre < 1 ? palette.foundation() : decay.intact || decay.roll(lot.minX(), 0, lot.minZ()) < 0.5 ? "water" : "coarse_dirt");
                 if (centre < 1) {
                     canvas.set(x, y + 1, z, palette.foundation());
                     canvas.set(x, y + 2, z, palette.pavingSlab());
@@ -415,11 +419,49 @@ final class StreetBuilder {
         return false;
     }
 
+    /**
+     * What a yard or garden puts around itself here, or null for nothing. Neighbours share one fence, with a gate in the
+     * middle, so that every yard can be reached.
+     *
+     * @param block  the fence or hedge itself
+     */
+    private String fence(int x, int z, Lot lot, String block) {
+        String result = null;
+        for (int[] side : SIDES) {
+            int nx = x + side[0];
+            int nz = z + side[1];
+            Lot other = lots.lotAt(nx, nz);
+            if (other == lot || lots.isBuilt(nx, nz) || other != null && isFenced(other) && !isFirst(lot, other)) {
+                continue;
+            }
+            int fromMiddle = Math.abs(side[0] == 0 ? x - (lot.minX() + lot.maxX()) / 2 : z - (lot.minZ() + lot.maxZ()) / 2);
+            // The way to a front door already leads through the hedge
+            boolean gate = other != null || lot.use() == Lot.Use.YARD;
+            if (gate && block.endsWith("_fence") && fromMiddle == 0) {
+                return palette.wood() + "_fence_gate[facing=" + (side[0] == 0 ? "north" : "east") + "]";
+            }
+            if (gate && !block.endsWith("_fence") && fromMiddle <= 1) {
+                return AIR;
+            }
+            result = block;
+        }
+        return result;
+    }
+
+    private static boolean isFenced(Lot lot) {
+        return lot.use() == Lot.Use.YARD || lot.use() == Lot.Use.HOUSE;
+    }
+
+    /** Settles which of two neighbours puts up the fence between them. */
+    private static boolean isFirst(Lot lot, Lot other) {
+        return lot.minX() != other.minX() ? lot.minX() < other.minX() : lot.minZ() < other.minZ();
+    }
+
     // ---- What came afterwards
 
     /** Plants, sand, snow and vines on whatever is at y - 1. {@code raised} is 1 if that block is only a slab. */
     private void settle(int x, int z, int y, int raised, double plants) {
-        if (y < sea) {
+        if (y < sea || decay.intact) {
             return;
         }
         double roll = decay.roll(x, 6, z);

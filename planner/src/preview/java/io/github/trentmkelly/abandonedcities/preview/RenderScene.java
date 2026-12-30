@@ -24,6 +24,8 @@ public final class RenderScene {
 
     private static final int BOTTOM = -64;
     private static final int TOP = 320;
+    /** Shows cities as they were before their end. */
+    private static final boolean INTACT = Boolean.getBoolean("intact");
 
     private final Terrain terrain;
     private final Blocks blocks;
@@ -175,7 +177,7 @@ public final class RenderScene {
             long start = System.nanoTime();
             Chunk canvas = chunk;
             if (builder != null) {
-                builder.build(() -> canvas, cx * 16, cz * 16);
+                builder.build(() -> canvas, cx * 16, cz * 16, INTACT);
             }
             buildTime.addAndGet(System.nanoTime() - start);
             Chunk other = chunks.putIfAbsent(key, chunk);

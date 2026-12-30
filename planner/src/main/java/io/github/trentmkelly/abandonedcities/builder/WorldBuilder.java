@@ -17,10 +17,10 @@ public final class WorldBuilder {
     private static final Map<String, List<Design>> DESIGNS = Design.all();
 
     /** Cities and highways hold a lot of data, so they are remembered by where they are. */
-    private record Place(int cellX, int cellZ) {
+    private record Place(int cellX, int cellZ, boolean intact) {
 
-        static Place of(City city) {
-            return new Place(city.cellX(), city.cellZ());
+        static Place of(City city, boolean intact) {
+            return new Place(city.cellX(), city.cellZ(), intact);
         }
     }
 
@@ -39,9 +39,13 @@ public final class WorldBuilder {
         this.sea = seaLevel;
     }
 
-    /** Builds this chunk's part of any city or highway. The canvas is only asked for if there is something to build. */
-    public void build(Supplier<Canvas> chunk, int minX, int minZ) {
-        List<Site> cities = planner.citiesTouching(minX, minZ, minX + 15, minZ + 15).stream().map(this::site).toList();
+    /**
+     * Builds this chunk's part of any city or highway. The canvas is only asked for if there is something to build.
+     *
+     * @param intact  true for a city as it was before its end: the same streets and buildings without the damage
+     */
+    public void build(Supplier<Canvas> chunk, int minX, int minZ, boolean intact) {
+        List<Site> cities = planner.citiesTouching(minX, minZ, minX + 15, minZ + 15).stream().map(city -> site(city, intact)).toList();
         List<Highway> roads = planner.highwaysNear(minX, minZ, minX + 15, minZ + 15);
         if (cities.isEmpty() && roads.isEmpty()) {
             return;
@@ -51,7 +55,8 @@ public final class WorldBuilder {
             new StreetBuilder(city, canvas).build();
         }
         for (Highway road : roads) {
-            highways.get(new Link(Place.of(road.from()), Place.of(road.to())), () -> new HighwayBuilder(seed, sea, planner, road)).build(canvas, cities);
+            highways.get(new Link(Place.of(road.from(), intact), Place.of(road.to(), intact)),
+                    () -> new HighwayBuilder(seed, sea, planner, road, intact)).build(canvas, cities);
         }
         for (Site city : cities) {
             city.props.build(canvas);
@@ -59,8 +64,8 @@ public final class WorldBuilder {
         }
     }
 
-    private Site site(City city) {
-        return sites.get(Place.of(city), () -> new Site(seed, planner.layout(city),
-                PALETTES.get(city.identity().material().id()), WORN, DESIGNS));
+    private Site site(City city, boolean intact) {
+        return sites.get(Place.of(city, intact), () -> new Site(seed, planner.layout(city),
+                PALETTES.get(city.identity().material().id()), WORN, DESIGNS, intact));
     }
 }

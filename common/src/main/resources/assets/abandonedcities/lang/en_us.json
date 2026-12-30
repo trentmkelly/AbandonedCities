@@ -1,4 +1,7 @@
 {
+  "gamerule.category.abandonedcities.cities": "Abandoned Cities",
+  "gamerule.abandonedcities.ruined_cities": "Ruined cities",
+  "gamerule.abandonedcities.ruined_cities.description": "Turn this off to see cities as they were before their end, with nothing broken or overgrown. Only affects chunks that have not been generated yet.",
   "item.abandonedcities.city_map": "City Map",
   "item.abandonedcities.city_map.of": "Map of %s",
   "abandonedcities.map.landmarks": "Landmarks:",

@@ -41,7 +41,7 @@ public final class RenderDesign {
 
     /**
      * Arguments: client jar, design file, image to write, material of the city, number of the wall blocks to use, id of
-     * the city's ending or {@code new}, columns, width and height of each picture, then the pictures as
+     * the city's ending, {@code intact} for a city without damage or {@code new} for the plain drawing, columns, width and height of each picture, then the pictures as
      * {@code title:x,y,z,yaw,pitch,cut}. Positions are those of the drawing; layers from {@code cut} upwards are left out.
      */
     public static void main(String[] args) throws IOException {
@@ -54,8 +54,9 @@ public final class RenderDesign {
         Skin skin = new Skin(palette, Skin.walls(palette, Integer.parseInt(args[4])));
         Designed ruin = null;
         if (!args[5].equals("new")) {
-            Trait ending = Catalog.builtIn().endings().stream().filter(each -> each.id().equals(args[5])).findFirst().orElseThrow();
-            ruin = new Designed(3, design, skin, new Decay(3, ending, Palette.worn()), 0, 0, 1, 0, 0);
+            boolean intact = args[5].equals("intact");
+            Trait ending = Catalog.builtIn().endings().stream().filter(each -> intact || each.id().equals(args[5])).findFirst().orElseThrow();
+            ruin = new Designed(3, design, skin, new Decay(3, ending, Palette.worn(), intact), 0, 0, 1, 0, 0);
         }
         int columns = Integer.parseInt(args[6]);
         int width = Integer.parseInt(args[7]);

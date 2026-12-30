@@ -20,6 +20,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -35,11 +36,19 @@ class WorldBuilderTest {
         }
 
         TestWorld build(int x, int z, int radius) {
-            return new TestWorld(terrain, new WorldBuilder(7, planner, terrain.seaLevel()), x, z, radius);
+            return build(x, z, radius, false);
+        }
+
+        TestWorld build(int x, int z, int radius, boolean intact) {
+            return new TestWorld(terrain, new WorldBuilder(7, planner, terrain.seaLevel()), x, z, radius, intact);
         }
 
         Site site(City city) {
-            return new Site(7, planner.layout(city), Palette.all().get(city.identity().material().id()), Palette.worn(), Design.all());
+            return site(city, false);
+        }
+
+        Site site(City city, boolean intact) {
+            return new Site(7, planner.layout(city), Palette.all().get(city.identity().material().id()), Palette.worn(), Design.all(), intact);
         }
     }
 
@@ -52,15 +61,34 @@ class WorldBuilderTest {
 
     @Test
     void mostBuildingsCanBeExplored() {
+        explore(false);
+    }
+
+    /** Fences and front doors are only complete in a city without damage, so nothing else would notice one in the way. */
+    @Test
+    void mostIntactBuildingsCanBeExplored() {
+        explore(true);
+    }
+
+    private static void explore(boolean intact) {
         int buildings = 0;
         int entered = 0;
         int climbed = 0;
         for (long seed = 1; seed <= 3; seed++) {
             Place place = Place.of(seed);
             for (City city : place.cities) {
-                TestWorld world = place.build(city.x(), city.z(), 5);
-                Site site = place.site(city);
-                Set<Long> reached = world.walk(world.standingPlaces(city.x(), city.z(), 12, site.ground.halves(city.x(), city.z())));
+                TestWorld world = place.build(city.x(), city.z(), 5, intact);
+                Site site = place.site(city, intact);
+                Map<Integer, Integer> starts = world.standingPlaces(city.x(), city.z(), 12, site.ground.halves(city.x(), city.z()));
+                // Streets often join outside of the small area built here, and nobody can cut through whole fences
+                for (int x = world.minX; intact && x < world.minX + world.size; x += 4) {
+                    for (int z = world.minZ; z < world.minZ + world.size; z += 4) {
+                        if (site.layout.lots().roadAt(x, z) != null) {
+                            starts.putAll(world.standingPlaces(x, z, 0, site.ground.halves(x, z)));
+                        }
+                    }
+                }
+                Set<Long> reached = world.walk(starts);
                 assertTrue(reached.size() > 1000, city.identity().name() + ": only got to " + reached.size() + " places");
                 for (Lot lot : site.layout.lots().lots()) {
                     Building building = site.building(lot);
@@ -288,7 +316,7 @@ class WorldBuilderTest {
             Place place = Place.of(seed);
             for (City city : place.cities) {
                 for (Highway highway : place.planner.highwaysOf(city)) {
-                    HighwayBuilder builder = new HighwayBuilder(7, place.terrain.seaLevel(), place.planner, highway);
+                    HighwayBuilder builder = new HighwayBuilder(7, place.terrain.seaLevel(), place.planner, highway, false);
                     double[] y = builder.heights();
                     List<Road.Point> points = highway.road().points();
                     for (int i = builder.firstPoint() + 1; i <= builder.lastPoint(); i++) {
@@ -302,6 +330,42 @@ class WorldBuilderTest {
             }
         }
         assertTrue(highways > 20, "Only " + highways + " highways to test with");
+    }
+
+    @Test
+    void intactCitiesShowNoDamage() {
+        Pattern time = Pattern.compile("cobweb|moss_carpet|leaf_litter");
+        Pattern damage = Pattern.compile("cracked|mossy|coarse_dirt|concrete_powder|coal_block|^vine|^snow\\[|dead_bush");
+        // Whatever a design was drawn with belongs to it
+        Set<String> drawn = new HashSet<>();
+        Design.all().values().forEach(designs -> designs.forEach(design -> design.names(0).forEach(block -> drawn.add(Skin.nameOf(block)))));
+        for (long seed = 1; seed <= 3; seed++) {
+            Place place = Place.of(seed);
+            for (City city : place.cities) {
+                for (String block : place.build(city.x(), city.z(), 5, true).names()) {
+                    assertTrue(!time.matcher(block).find(), city.identity().name() + ": " + block);
+                    assertTrue(!damage.matcher(block).find() || drawn.contains(Skin.nameOf(block)), city.identity().name() + ": " + block);
+                }
+            }
+        }
+    }
+
+    @Test
+    void damageDoesNotMoveBuildings() {
+        Place place = Place.of(2);
+        for (City city : place.cities) {
+            if (city.identity().has("flood")) {
+                // The land itself sank
+                continue;
+            }
+            Site ruined = place.site(city);
+            Site intact = place.site(city, true);
+            for (Lot lot : ruined.layout.lots().lots()) {
+                Structure before = intact.structure(lot);
+                assertTrue(before == null || !before.isRuined());
+                assertEquals(before == null ? 0 : before.floor(), before == null ? 0 : ruined.structure(lot).floor());
+            }
+        }
     }
 
     @Test
@@ -359,7 +423,7 @@ class WorldBuilderTest {
                 }
             };
             Site site = place.site(city);
-            TestWorld world = new TestWorld(pitted, new WorldBuilder(7, place.planner, pitted.seaLevel()), city.x(), city.z(), 24);
+            TestWorld world = new TestWorld(pitted, new WorldBuilder(7, place.planner, pitted.seaLevel()), city.x(), city.z(), 24, false);
             for (int x = world.minX + 24; x < world.minX + world.size; x += 48) {
                 for (int z = world.minZ + 24; z < world.minZ + world.size; z += 48) {
                     int px = Math.floorDiv(x, 48) * 48 + 24;

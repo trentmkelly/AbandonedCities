@@ -35,14 +35,14 @@ final class Site {
     private final Map<Lot, Integer> numbers = new IdentityHashMap<>();
     private final AtomicReferenceArray<Structure> buildings;
 
-    Site(long worldSeed, CityLayout layout, Palette palette, Map<String, List<String>> worn, Map<String, List<Design>> designs) {
+    Site(long worldSeed, CityLayout layout, Palette palette, Map<String, List<String>> worn, Map<String, List<Design>> designs, boolean intact) {
         this.designs = designs;
         this.layout = layout;
         this.identity = layout.plan().city().identity();
         this.palette = palette;
         this.seed = Rand.hash(worldSeed, layout.plan().city().x(), layout.plan().city().z());
-        this.decay = new Decay(seed, identity.ending(), worn);
-        this.ground = new Ground(layout.plan(), identity.has("flood"));
+        this.decay = new Decay(seed, identity.ending(), worn, intact);
+        this.ground = new Ground(layout.plan(), !intact && identity.has("flood"));
         for (Street street : layout.streets()) {
             double along = 0;
             for (int i = 1; i < street.points().size(); i++) {

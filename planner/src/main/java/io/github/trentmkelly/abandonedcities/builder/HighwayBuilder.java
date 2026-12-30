@@ -39,14 +39,16 @@ final class HighwayBuilder {
     private final int sea;
     private final Planner planner;
     private final Highway highway;
+    private final boolean intact;
     private final Lines<Highway> lines = new Lines<>(SHOULDER + 1);
     private volatile Profile profile;
 
-    HighwayBuilder(long seed, int sea, Planner planner, Highway highway) {
+    HighwayBuilder(long seed, int sea, Planner planner, Highway highway, boolean intact) {
         this.seed = seed;
         this.sea = sea;
         this.planner = planner;
         this.highway = highway;
+        this.intact = intact;
         List<Road.Point> points = highway.road().points();
         double along = 0;
         for (int i = 1; i < points.size(); i++) {
@@ -98,7 +100,7 @@ final class HighwayBuilder {
         CityPlan plan = planner.plan(city);
         int last = Math.max(0, plan.pointsInside(outward) - 1);
         int point = reversed ? outward.size() - 1 - last : last;
-        return new Gate(point, along[point], new Ground(plan, city.identity().has("flood")));
+        return new Gate(point, along[point], new Ground(plan, !intact && city.identity().has("flood")));
     }
 
     double[] heights() {
@@ -198,7 +200,7 @@ final class HighwayBuilder {
             }
             if (across > HALF_WIDTH - 1 && (kind != Kind.GROUND || overStreet || surface < top - 5)) {
                 canvas.set(x, top + 1, z, "stone_brick_wall");
-            } else if (across < 0.6 && roll(x, 3, z) > 0.15) {
+            } else if (across < 0.6 && (intact || roll(x, 3, z) > 0.15)) {
                 canvas.set(x, top + 1, z, "stone_brick_wall");
             }
         }
@@ -218,13 +220,13 @@ final class HighwayBuilder {
     private String surface(int x, int z, double across, int along) {
         double roll = roll(x, 1, z);
         double patch = Rand.roll(seed, Math.floorDiv(x, 4), 2, Math.floorDiv(z, 4));
-        if (patch < 0.06 && roll < 0.7) {
+        if (!intact && patch < 0.06 && roll < 0.7) {
             return roll < 0.35 ? "gravel" : "grass_block";
         }
-        if (Math.abs(across - 3.2) < 0.5 && Math.floorMod(along, 10) < 5 && roll > 0.15) {
+        if (Math.abs(across - 3.2) < 0.5 && Math.floorMod(along, 10) < 5 && (intact || roll > 0.15)) {
             return "white_concrete";
         }
-        return across > HALF_WIDTH - 1 ? "light_gray_concrete" : roll < 0.12 ? "gray_concrete_powder" : roll < 0.16 ? "tuff" : "gray_concrete";
+        return across > HALF_WIDTH - 1 ? "light_gray_concrete" : intact ? "gray_concrete" : roll < 0.12 ? "gray_concrete_powder" : roll < 0.16 ? "tuff" : "gray_concrete";
     }
 
     private void bridge(Canvas canvas, int x, int z, int top, double across, int along, int surface) {
@@ -238,7 +240,7 @@ final class HighwayBuilder {
                 canvas.set(x, y, z, "stone_bricks");
             }
             for (int y = top - 4; leg && y > top - 120 && (y >= surface - 1 || !canvas.isSolid(x, y, z)); y--) {
-                canvas.set(x, y, z, roll(x, y, z) < 0.12 ? "cracked_stone_bricks" : "stone_bricks");
+                canvas.set(x, y, z, bricks(x, y, z, 0.12));
             }
         }
         for (int y = top + 1; y < Math.max(surface, top + 5); y++) {
@@ -255,11 +257,15 @@ final class HighwayBuilder {
         canvas.set(x, top - 1, z, "stone_bricks");
         for (int y = top; y <= top + height + 1; y++) {
             boolean shell = wall || y == top + height + 1 || y > top + height;
-            canvas.set(x, y, z, shell ? roll(x, y, z) < 0.2 ? "cracked_stone_bricks" : "stone_bricks" : AIR);
+            canvas.set(x, y, z, shell ? bricks(x, y, z, 0.2) : AIR);
         }
         if (!wall && Math.floorMod(along, 16) < 2 && across > 2 && across < 4) {
-            canvas.set(x, top + height + 1, z, roll(along / 16, 5, 0) < 0.15 ? "sea_lantern" : "light_gray_concrete");
+            canvas.set(x, top + height + 1, z, intact || roll(along / 16, 5, 0) < 0.15 ? "sea_lantern" : "light_gray_concrete");
         }
+    }
+
+    private String bricks(int x, int y, int z, double cracked) {
+        return !intact && roll(x, y, z) < cracked ? "cracked_stone_bricks" : "stone_bricks";
     }
 
     private double roll(int x, int y, int z) {
