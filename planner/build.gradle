@@ -33,6 +33,8 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    // Some tests build whole neighbourhoods, block by block
+    maxHeapSize = '2g'
     testLogging.showStandardStreams = true
     // The tests share nothing that can change, so they can overlap
     systemProperty('junit.jupiter.execution.parallel.enabled', 'true')
@@ -50,6 +52,18 @@ tasks.register('renderMaps', JavaExec) {
     javaLauncher = javaToolchains.launcherFor(java.toolchain)
     args(rootProject.file('maps').absolutePath, findProperty('seed') ?: '1', findProperty('span') ?: '16000',
             findProperty('spacing') ?: '4000', findProperty('cities') ?: '4')
+}
+
+tasks.register('renderScene', JavaExec) {
+    group = 'planner'
+    description = 'Takes pictures of a generated city. Options: -Pclient=JAR -Pseed=N -Pcity=NAME -Pcameras="name:x,height,z,yaw,pitch ..."'
+    classpath = sourceSets.preview.runtimeClasspath
+    mainClass = 'io.github.trentmkelly.abandonedcities.preview.RenderScene'
+    maxHeapSize = '2g'
+    systemProperty('java.awt.headless', 'true')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    args(rootProject.file('maps').absolutePath, findProperty('client') ?: 'client.jar', findProperty('seed') ?: '1', findProperty('city') ?: '?')
+    args((findProperty('cameras') ?: '').tokenize())
 }
 
 configurations {

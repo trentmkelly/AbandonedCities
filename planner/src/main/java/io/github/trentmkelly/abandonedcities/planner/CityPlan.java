@@ -90,7 +90,7 @@ public final class CityPlan {
         return size * CELL;
     }
 
-    boolean contains(double x, double z) {
+    public boolean contains(double x, double z) {
         return districtAt((int) Math.floor(x), (int) Math.floor(z)) != District.NONE;
     }
 

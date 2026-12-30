@@ -1,0 +1,84 @@
+package io.github.trentmkelly.abandonedcities.builder;
+
+import io.github.trentmkelly.abandonedcities.planner.Noise;
+import io.github.trentmkelly.abandonedcities.planner.Rand;
+import io.github.trentmkelly.abandonedcities.planner.Trait;
+
+import java.util.List;
+import java.util.Map;
+
+/** How a city's ending shows, block by block. All damage comes in patches, so some corners are nearly untouched. */
+final class Decay {
+
+    static final String AIR = "air";
+
+    final double glass;
+    final double collapse;
+    final double holes;
+    final double moss;
+    final double soot;
+    final double plants;
+    final double boards;
+    final double vines;
+    final double drifts;
+    final boolean craters;
+    final String ending;
+
+    private final long seed;
+    private final Map<String, List<String>> worn;
+    private final Noise patches;
+    private final Noise fine;
+
+    Decay(long seed, Trait ending, Map<String, List<String>> worn) {
+        this.seed = seed;
+        this.worn = worn;
+        this.ending = ending.id();
+        this.glass = ending.value("glass", 0.5);
+        this.collapse = ending.value("collapse", 0.1);
+        this.holes = ending.value("holes", 0.1);
+        this.moss = ending.value("moss", 0);
+        this.soot = ending.value("char", 0);
+        this.plants = ending.value("plants", 0.1);
+        this.boards = ending.value("boards", 0.05);
+        this.vines = ending.value("vines", 0);
+        this.drifts = ending.value("drifts", 0);
+        this.craters = ending.value("craters", 0) > 0;
+        this.patches = new Noise(seed ^ 0x51f1L);
+        this.fine = new Noise(seed ^ 0x92a7L);
+    }
+
+    double roll(int x, int y, int z) {
+        return Rand.roll(seed, x, y, z);
+    }
+
+    /** Smooth, from about 0 to 1, with patches a few blocks wide. */
+    double patch(double x, double z) {
+        return Math.max(0, Math.min(1, fine.fractal(x / 7, z / 7, 2) + 0.5));
+    }
+
+    /** Smooth, from about 0 to 1, with patches the size of a street block. */
+    double area(double x, double z) {
+        return Math.max(0, Math.min(1, patches.fractal(x / 70, z / 70, 2) + 0.5));
+    }
+
+    /** The block, or what years of weather and the end itself made of it. */
+    String wear(String block, int x, int y, int z) {
+        double roll = roll(x, y, z);
+        double patch = patch(x + y * 0.7, z - y * 0.6);
+        if (soot > 0 && patch * 0.8 + area(x, z) * 0.5 + roll * 0.25 > 1.32 - soot * 0.62) {
+            return roll < 0.5 ? "blackstone" : roll < 0.8 ? "black_concrete_powder" : "coal_block";
+        }
+        if (patch > 0.62 && roll < moss * 0.55) {
+            return switch (block) {
+                case "stone_bricks" -> "mossy_stone_bricks";
+                case "cobblestone" -> "mossy_cobblestone";
+                default -> roll < moss * 0.3 ? "moss_block" : block;
+            };
+        }
+        List<String> others = worn.get(block);
+        if (others != null && (patch > 0.6 && roll < 0.38 || roll < 0.025)) {
+            return others.get(roll * 1000 % 1 < 0.7 ? 0 : 1);
+        }
+        return block;
+    }
+}

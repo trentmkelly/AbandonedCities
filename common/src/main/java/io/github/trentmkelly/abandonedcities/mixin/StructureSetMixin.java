@@ -1,0 +1,29 @@
+package io.github.trentmkelly.abandonedcities.mixin;
+
+import com.llamalad7.mixinextras.sugar.Local;
+import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
+import net.minecraft.world.level.levelgen.GenerationStep;
+import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/** Keeps villages, temples and the like from landing on top of a city. Whatever is underground may stay. */
+@Mixin(StructureSet.class)
+abstract class StructureSetMixin {
+
+    @Inject(method = "tryGenerateStartInChunk", at = @At("HEAD"), cancellable = true)
+    private void abandonedcities$skip(CallbackInfoReturnable<StructureStart> info,
+                                      @Local(argsOnly = true) ChunkGeneratorStructureState state, @Local(argsOnly = true) ChunkPos pos) {
+        CityWorld cities = CityWorld.known(state.randomState());
+        boolean surface = cities != null && ((StructureSet) (Object) this).structures().stream()
+                .anyMatch(entry -> entry.structure().value().step() == GenerationStep.Decoration.SURFACE_STRUCTURES);
+        if (surface && cities.isBuiltUp(pos)) {
+            info.setReturnValue(null);
+        }
+    }
+}

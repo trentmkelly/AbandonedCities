@@ -1,0 +1,51 @@
+package io.github.trentmkelly.abandonedcities.builder;
+
+import com.google.gson.FieldNamingPolicy;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.reflect.TypeToken;
+
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.io.UncheckedIOException;
+import java.lang.reflect.Type;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * The blocks one city was built from.
+ *
+ * @param walls   pairs of a main and a trim block for ordinary buildings
+ * @param towers  the same for tall ones
+ * @param wood    wood type of doors, fences and furniture
+ */
+record Palette(List<List<String>> walls, List<List<String>> towers, String foundation, String roof, String roofStairs,
+               String roofSlab, String flatRoof, String floor, String wood, List<String> paving, String pavingSlab,
+               String cobbles, String cobblesSlab) {
+
+    private static final Gson GSON = new GsonBuilder()
+            .setFieldNamingPolicy(FieldNamingPolicy.LOWER_CASE_WITH_UNDERSCORES).create();
+
+    /** By the id of the city's material. */
+    static Map<String, Palette> all() {
+        return read("palettes", new TypeToken<Map<String, Palette>>() { }.getType());
+    }
+
+    /** What each block looks like after years of neglect. */
+    static Map<String, List<String>> worn() {
+        return read("worn", new TypeToken<Map<String, List<String>>>() { }.getType());
+    }
+
+    private static <T> T read(String name, Type type) {
+        String path = "/abandonedcities/builder/" + name + ".json";
+        try (Reader reader = new InputStreamReader(
+                Objects.requireNonNull(Palette.class.getResourceAsStream(path), path), StandardCharsets.UTF_8)) {
+            return GSON.fromJson(reader, type);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}

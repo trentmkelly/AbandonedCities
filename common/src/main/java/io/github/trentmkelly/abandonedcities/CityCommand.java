@@ -1,0 +1,53 @@
+package io.github.trentmkelly.abandonedcities;
+
+import com.mojang.brigadier.CommandDispatcher;
+import io.github.trentmkelly.abandonedcities.planner.City;
+import io.github.trentmkelly.abandonedcities.planner.Identity;
+import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
+import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+
+import java.util.Comparator;
+import java.util.List;
+
+/** {@code /abandonedcities} lists the nearest cities and what became of them. */
+public final class CityCommand {
+
+    private static final int SHOWN = 5;
+
+    private CityCommand() {
+    }
+
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal(AbandonedCities.MOD_ID)
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                .executes(context -> list(context.getSource())));
+    }
+
+    private static int list(CommandSourceStack source) {
+        CityWorld cities = CityWorld.of(source.getLevel());
+        if (cities == null) {
+            source.sendFailure(Component.literal("There are no cities in this dimension"));
+            return 0;
+        }
+        int x = (int) source.getPosition().x;
+        int z = (int) source.getPosition().z;
+        List<City> near = List.of();
+        for (int reach = 6000; reach <= 48000 && near.size() < SHOWN; reach *= 2) {
+            near = cities.planner().citiesIn(x - reach, z - reach, x + reach, z + reach);
+        }
+        near.stream().sorted(Comparator.comparingDouble(city -> distance(city, x, z))).limit(SHOWN).forEach(city -> {
+            Identity identity = city.identity();
+            source.sendSuccess(() -> Component.literal("%s at %d, %d (%d blocks away): %s. %s, %s. %s.".formatted(identity.name(),
+                    city.x(), city.z(), (int) distance(city, x, z), identity.purpose().name(), identity.material().name(),
+                    identity.quirk().name(), identity.ending().name())), false);
+        });
+        return near.size();
+    }
+
+    private static double distance(City city, int x, int z) {
+        return Math.hypot((double) city.x() - x, (double) city.z() - z);
+    }
+}

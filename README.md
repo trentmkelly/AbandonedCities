@@ -3,14 +3,18 @@
 A Minecraft mod about ruined cities that were built for a reason, fit the land around them, and ended in a way you can
 still read from what is left. For Minecraft 26.4.1 on Fabric and NeoForge.
 
-**Status:** early. The planner draws maps; nothing generates in the game yet.
+**Status:** early, but cities generate: streets, buildings with rooms and stairs, subways, and highways between cities.
+Specialty buildings are planned but still look like large ordinary ones, and towns are not built yet.
+
+`/abandonedcities` (for operators) lists the nearest cities. New worlds take the distance between cities from
+`config/abandonedcities.json`; each world then keeps its own copy, since changing it would move every city.
 
 ## Layout
 
 | Module | What it is |
 |---|---|
-| `planner` | Decides where cities go, who they were and how they are laid out. Plain Java, no Minecraft code. |
-| `common` | Shared mod code, compiled against vanilla Minecraft. |
+| `planner` | Decides where cities go, who they were and how they are laid out (`planner` package), then turns that into blocks, one chunk at a time (`builder` package). Plain Java, no Minecraft code. |
+| `common` | Connects the two to Minecraft: reads its terrain, writes its chunks. Compiled against vanilla. |
 | `fabric`, `neoforge` | Entry points for each loader. |
 
 ## Planner rules
@@ -22,11 +26,21 @@ still read from what is left. For Minecraft 26.4.1 on Fabric and NeoForge.
 - No specialty building is guaranteed. Each has a chance, a place it wants to be, and traits that make it more or less
   likely. The tests check that every type can appear and that none always does.
 
+## Builder rules
+
+- A building is a function from position to block. Chunks can ask for any part of it, in any order.
+- Cities are built right after a chunk's terrain and before its heightmaps, so vanilla lights them and grows plants on
+  them like any other land.
+- Shapes are measured from the edge of the footprint inwards, which works however crooked the street in front is.
+- You must be able to get around. A test walks from the street into buildings, up their stairs and down to the subway.
+- Damage comes from how the city ended and follows from the structure: corners give way, floors sag, panes break whole.
+
 ## Commands
 
 ```
 ./gradlew :planner:test
 ./gradlew :planner:renderMaps -Pseed=1        # writes to maps/
+./gradlew :planner:renderScene -Pcity=? -Pclient=path/to/minecraft-client.jar
 ./gradlew :fabric:build :neoforge:build
 ```
 
@@ -35,6 +49,11 @@ still read from what is left. For Minecraft 26.4.1 on Fabric and NeoForge.
 Each city gets an overview and a `-streets` map at one pixel per block, with streets, lots, buildings and subway lines.
 
 It uses a made-up landscape, not real Minecraft terrain.
+
+`renderScene` takes pictures of blocks without starting the game. `-Pcity=?` lists the cities of `-Pseed`. Then give part of a
+name and one or more cameras: `-Pcity=merstead -Pcameras=air:-250,130,250,-135,28`, meaning name:x,height,z,yaw,pitch from
+the centre. It reads textures from your own copy of the client, which Loom keeps in `~/.gradle/caches/fabric-loom`. To
+photograph a real world, use `-Pseed=saved -Pcity=path/to/region/folder` with in-game coordinates.
 
 The first loader build decompiles Minecraft, which can take 5 GB of memory. Set `CI=true` to skip that if you do not need
 Minecraft's source in your editor, and avoid `--parallel` for that first build.

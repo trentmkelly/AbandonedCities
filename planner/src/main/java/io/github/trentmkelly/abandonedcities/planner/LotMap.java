@@ -59,9 +59,26 @@ public final class LotMap {
         return i < 0 ? NOTHING : cells[i];
     }
 
+    /**
+     * The cell that decides what is at this position. Usually the one it lies in, but along slanted edges the
+     * corners of a cell belong to its neighbours, so that diagonals climb in steps of one block instead of two.
+     */
     private int index(int x, int z) {
         int cx = Math.floorDiv(x - minX, CELL);
         int cz = Math.floorDiv(z - minZ, CELL);
-        return cx < 0 || cz < 0 || cx >= size || cz >= size ? -1 : cx + cz * size;
+        if (cx < 1 || cz < 1 || cx >= size - 1 || cz >= size - 1) {
+            return -1;
+        }
+        int i = cx + cz * size;
+        int sideX = Math.floorMod(x - minX, CELL) == 0 ? -1 : 1;
+        int sideZ = Math.floorMod(z - minZ, CELL) == 0 ? -size : size;
+        boolean corner = same(i + sideX, i + sideZ) && !same(i, i + sideX);
+        // Without a slope running past it, this is the corner of something square and should stay sharp
+        boolean slanted = same(i, i + sideX - sideZ) || same(i, i - sideX + sideZ);
+        return corner && slanted ? i + sideX : i;
+    }
+
+    private boolean same(int a, int b) {
+        return cells[a] == cells[b] && built[a] == built[b];
     }
 }

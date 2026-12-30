@@ -1,32 +1,46 @@
 package io.github.trentmkelly.abandonedcities.planner;
 
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 /**
- * Remembers results. Everything planned is a pure function of its key, so forgetting an entry or computing one
- * twice on two threads costs time but never changes the world.
+ * Remembers results. Everything planned is a pure function of its key, so forgetting an entry costs time but never
+ * changes the world. When several threads want the same answer, one works it out and the others wait.
+ *
+ * <p>Working out one thing may ask other memos, but never in a circle, or two threads could wait for each other:
+ * layouts ask plans, plans ask highways, highways ask cities, and cities ask nobody.
  */
-final class Memo<K, V> {
+public final class Memo<K, V> {
 
-    private final ConcurrentHashMap<K, Optional<V>> entries = new ConcurrentHashMap<>();
+    private static final class Slot<V> {
+        private boolean known;
+        private V value;
+
+        synchronized V get(Supplier<V> compute) {
+            if (!known) {
+                value = compute.get();
+                known = true;
+            }
+            return value;
+        }
+    }
+
+    private final ConcurrentHashMap<K, Slot<V>> slots = new ConcurrentHashMap<>();
     private final int limit;
 
-    Memo(int limit) {
+    public Memo(int limit) {
         this.limit = limit;
     }
 
-    /** Null results are remembered too. Not computeIfAbsent, because planning one thing often needs another. */
-    V get(K key, Supplier<V> compute) {
-        Optional<V> known = entries.get(key);
-        if (known == null) {
-            known = Optional.ofNullable(compute.get());
-            if (entries.size() >= limit) {
-                entries.clear();
+    /** Null results are remembered too. */
+    public V get(K key, Supplier<V> compute) {
+        Slot<V> slot = slots.get(key);
+        if (slot == null) {
+            if (slots.size() >= limit) {
+                slots.clear();
             }
-            entries.put(key, known);
+            slot = slots.computeIfAbsent(key, k -> new Slot<>());
         }
-        return known.orElse(null);
+        return slot.get(compute);
     }
 }

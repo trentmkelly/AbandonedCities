@@ -23,7 +23,7 @@ public record Trait(String id, String name, double weight, Map<String, double[]>
         names = names == null ? List.of() : List.copyOf(names);
     }
 
-    double value(String key, double fallback) {
+    public double value(String key, double fallback) {
         return values.getOrDefault(key, fallback);
     }
 

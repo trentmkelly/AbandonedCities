@@ -1,0 +1,220 @@
+package io.github.trentmkelly.abandonedcities.builder;
+
+import io.github.trentmkelly.abandonedcities.planner.LotMap;
+import io.github.trentmkelly.abandonedcities.planner.Rand;
+import io.github.trentmkelly.abandonedcities.planner.Street;
+import io.github.trentmkelly.abandonedcities.planner.Street.Kind;
+import io.github.trentmkelly.abandonedcities.planner.Street.Vec;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Lamps, wrecked cars, trees and benches: small things that stand along streets, placed once for the whole city. */
+final class StreetProps {
+
+    private static final int REACH = 5;
+    private static final String[] PAINT = {"white", "light_gray", "gray", "black", "red", "blue", "yellow", "green", "brown", "orange"};
+
+    enum Type { LAMP, CAR, TREE, BENCH, BARRICADE, CRATER }
+
+    /** @param side  the direction it faces: north, east, south, west */
+    record Prop(Type type, int x, int z, int side, int variant) {
+    }
+
+    private final Site site;
+    private final Map<Long, List<Prop>> byChunk = new HashMap<>();
+
+    StreetProps(Site site) {
+        this.site = site;
+        Rand rand = Rand.at(site.seed, "props", 0, 0);
+        for (Street street : site.layout.streets()) {
+            if (street.kind() != Kind.CANAL && street.kind() != Kind.LANE) {
+                line(rand, street);
+            }
+        }
+    }
+
+    private void line(Rand rand, Street street) {
+        Kind kind = street.kind();
+        boolean trees = kind.ordinal() >= Kind.AVENUE.ordinal() && kind != Kind.HIGHWAY && rand.chance(0.7);
+        double kerb = kind.width / 2.0;
+        double next = rand.between(4, 14);
+        double along = 0;
+        int count = 0;
+        for (int i = 1; i < street.points().size(); i++) {
+            Vec a = street.points().get(i - 1);
+            Vec b = street.points().get(i);
+            double length = Math.hypot(b.x() - a.x(), b.z() - a.z());
+            while (next < along + length) {
+                double t = (next - along) / length;
+                double dx = (b.x() - a.x()) / length;
+                double dz = (b.z() - a.z()) / length;
+                double x = a.x() + (b.x() - a.x()) * t;
+                double z = a.z() + (b.z() - a.z()) * t;
+                int hand = count % 2 == 0 ? 1 : -1;
+                double off = (kerb + 0.6) * hand;
+                int facing = side(dz * hand, -dx * hand);
+                onPavement(count % 3 == 2 && trees ? Type.TREE : Type.LAMP, x - dz * off, z + dx * off, facing, rand);
+                if (rand.chance(0.25)) {
+                    onPavement(Type.BENCH, x - dz * -off, z + dx * -off, side(-dz * hand, dx * hand), rand);
+                }
+                if (rand.chance(kind == Kind.STREET ? 0.3 : 0.55)) {
+                    double lane = rand.between(0.5, Math.max(0.6, kerb - 1.5)) * (rand.chance(0.5) ? 1 : -1);
+                    add(new Prop(Type.CAR, (int) Math.floor(x - dz * lane), (int) Math.floor(z + dx * lane), side(dx, dz), rand.nextInt(1000)));
+                }
+                if (site.decay.ending.equals("quarantine") && rand.chance(0.05)) {
+                    add(new Prop(Type.BARRICADE, (int) Math.floor(x), (int) Math.floor(z), side(dx, dz), rand.nextInt(1000)));
+                }
+                if (site.decay.craters && rand.chance(0.16)) {
+                    add(new Prop(Type.CRATER, (int) Math.floor(x + rand.between(-6, 6)), (int) Math.floor(z + rand.between(-6, 6)), 0, rand.nextInt(1000)));
+                }
+                count++;
+                next += rand.between(9, 13);
+            }
+            along += length;
+        }
+    }
+
+    private void onPavement(Type type, double x, double z, int side, Rand rand) {
+        Prop prop = new Prop(type, (int) Math.floor(x), (int) Math.floor(z), side, rand.nextInt(1000));
+        if (site.layout.lots().isPavement(prop.x, prop.z)) {
+            add(prop);
+        }
+    }
+
+    private void add(Prop prop) {
+        for (int cx = prop.x - REACH >> 4; cx <= prop.x + REACH >> 4; cx++) {
+            for (int cz = prop.z - REACH >> 4; cz <= prop.z + REACH >> 4; cz++) {
+                byChunk.computeIfAbsent(((long) cx << 32) ^ (cz & 0xffffffffL), k -> new ArrayList<>()).add(prop);
+            }
+        }
+    }
+
+    private static int side(double dx, double dz) {
+        return Math.abs(dx) > Math.abs(dz) ? dx > 0 ? 1 : 3 : dz > 0 ? 2 : 0;
+    }
+
+    void build(Canvas canvas) {
+        LotMap lots = site.layout.lots();
+        for (Prop prop : byChunk.getOrDefault(((long) (canvas.minX() >> 4) << 32) ^ ((canvas.minZ() >> 4) & 0xffffffffL), List.of())) {
+            int halves = site.ground.halves(prop.x, prop.z);
+            switch (prop.type) {
+                case LAMP -> lamp(canvas, prop, Math.ceilDiv(halves + 1, 2));
+                case BENCH -> canvas.set(prop.x, Math.ceilDiv(halves + 1, 2), prop.z,
+                        site.palette.wood() + "_stairs[facing=" + NAMES[(prop.side + 2) % 4] + "]");
+                case TREE -> tree(canvas, prop, Math.ceilDiv(halves + 1, 2));
+                case CAR -> car(canvas, prop, lots);
+                case BARRICADE -> barricade(canvas, prop, lots);
+                case CRATER -> {
+                    // Dug by the street itself, since it changes the ground
+                }
+            }
+        }
+    }
+
+    /** How deep a crater is here, in blocks; 0 for none. */
+    int craterAt(Canvas canvas, int x, int z) {
+        if (!site.decay.craters) {
+            return 0;
+        }
+        double deepest = 0;
+        for (Prop prop : byChunk.getOrDefault(((long) (canvas.minX() >> 4) << 32) ^ ((canvas.minZ() >> 4) & 0xffffffffL), List.of())) {
+            if (prop.type == Type.CRATER) {
+                double radius = 2.5 + prop.variant % 3;
+                double distance = Math.hypot(x - prop.x, z - prop.z) + site.decay.patch(x * 2, z * 2) - 0.5;
+                deepest = Math.max(deepest, Math.min(4, (radius - distance) * 1.1));
+            }
+        }
+        return (int) Math.round(deepest);
+    }
+
+    private static final String[] NAMES = {"north", "east", "south", "west"};
+    private static final int[][] SIDES = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+
+    private void lamp(Canvas canvas, Prop prop, int y) {
+        int height = prop.variant % 7 == 0 ? 1 + prop.variant % 3 : 5;
+        for (int i = 0; i < height; i++) {
+            canvas.set(prop.x, y + i, prop.z, i == 0 ? "polished_blackstone_wall" : "iron_bars");
+        }
+        if (height == 5) {
+            int dx = SIDES[prop.side][0];
+            int dz = SIDES[prop.side][1];
+            canvas.set(prop.x, y + 5, prop.z, "smooth_stone_slab");
+            canvas.set(prop.x + dx, y + 5, prop.z + dz, "smooth_stone_slab");
+            // A few still work, which is worse
+            canvas.set(prop.x + dx, y + 4, prop.z + dz, prop.variant < 40 ? "lantern[hanging=true]" : "iron_chain");
+        }
+    }
+
+    private void tree(Canvas canvas, Prop prop, int y) {
+        String wood = site.palette.wood();
+        boolean alive = site.decay.plants > 0.3;
+        int height = 4 + prop.variant % 3;
+        canvas.set(prop.x, y - 1, prop.z, "rooted_dirt");
+        for (int i = 0; i < height; i++) {
+            canvas.set(prop.x, y + i, prop.z, alive ? wood + "_log" : "stripped_" + wood + "_log");
+        }
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                for (int dy = -1; dy <= 2; dy++) {
+                    int px = prop.x + dx;
+                    int pz = prop.z + dz;
+                    double far = Math.sqrt(dx * dx + dz * dz + dy * dy * 1.6);
+                    boolean trunk = dx == 0 && dz == 0 && dy < 0;
+                    if (!trunk && far < 2.6 && site.decay.roll(px, dy, pz) < (alive ? 0.85 : 0.12) && site.building(site.layout.lots().lotAt(px, pz)) == null) {
+                        canvas.set(px, y + height + dy, pz, wood + "_leaves[persistent=true]");
+                    }
+                }
+            }
+        }
+    }
+
+    /** Two blocks wide and four long, with rust where the paint gave up. */
+    private void car(Canvas canvas, Prop prop, LotMap lots) {
+        int dx = SIDES[prop.side][0];
+        int dz = SIDES[prop.side][1];
+        for (int i = -2; i < 2; i++) {
+            for (int j = 0; j < 2; j++) {
+                if (lots.roadAt(prop.x + dx * i - dz * j, prop.z + dz * i + dx * j) == null) {
+                    return;
+                }
+            }
+        }
+        int y = Math.ceilDiv(site.ground.halves(prop.x, prop.z), 2);
+        String paint = PAINT[prop.variant % PAINT.length];
+        boolean burnt = site.decay.soot > 0.5 || prop.variant % 11 == 0;
+        for (int i = -2; i < 2; i++) {
+            for (int j = 0; j < 2; j++) {
+                int x = prop.x + dx * i - dz * j;
+                int z = prop.z + dz * i + dx * j;
+                double roll = site.decay.roll(x, 3, z);
+                String body = burnt ? "black" : roll < 0.22 ? "brown" : paint;
+                boolean end = i == -2 || i == 1;
+                canvas.set(x, y, z, end ? body + "_concrete_stairs[facing=" + NAMES[i == 1 ? (prop.side + 2) % 4 : prop.side] + "]" : body + "_concrete");
+                if (!end) {
+                    canvas.set(x, y + 1, z, burnt || roll < 0.35 ? "iron_bars" : "gray_stained_glass");
+                    if (roll > 0.12) {
+                        canvas.set(x, y + 2, z, body + "_carpet");
+                    }
+                }
+            }
+        }
+    }
+
+    private void barricade(Canvas canvas, Prop prop, LotMap lots) {
+        int dx = -SIDES[prop.side][1];
+        int dz = SIDES[prop.side][0];
+        for (int i = -4; i <= 4; i++) {
+            int x = prop.x + dx * i;
+            int z = prop.z + dz * i;
+            if (lots.roadAt(x, z) == null || i == prop.variant % 5 - 2) {
+                continue;
+            }
+            int y = Math.ceilDiv(site.ground.halves(x, z), 2);
+            canvas.set(x, y, z, Math.floorMod(i, 2) == 0 ? "yellow_concrete" : "black_concrete");
+            canvas.set(x, y + 1, z, Math.floorMod(i, 3) == 0 ? "dark_oak_fence" : "iron_bars");
+        }
+    }
+}

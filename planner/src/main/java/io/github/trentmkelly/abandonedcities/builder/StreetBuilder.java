@@ -1,0 +1,416 @@
+package io.github.trentmkelly.abandonedcities.builder;
+
+import io.github.trentmkelly.abandonedcities.planner.CityPlan;
+import io.github.trentmkelly.abandonedcities.planner.Lot;
+import io.github.trentmkelly.abandonedcities.planner.LotMap;
+import io.github.trentmkelly.abandonedcities.planner.Rand;
+import io.github.trentmkelly.abandonedcities.planner.Street;
+import io.github.trentmkelly.abandonedcities.planner.Street.Kind;
+
+import java.util.List;
+
+import static io.github.trentmkelly.abandonedcities.builder.Decay.AIR;
+
+/** Everything at ground level: graded land, roads, pavements, canals, gardens, parks, and what has settled on them. */
+final class StreetBuilder {
+
+    private static final int[][] SIDES = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+    private static final String[] NAMES = {"north", "east", "south", "west"};
+    private static final int QUAY = 14;
+
+    private final Site site;
+    private final Canvas canvas;
+    private final CityPlan plan;
+    private final LotMap lots;
+    private final Decay decay;
+    private final Palette palette;
+    private final int sea;
+
+    StreetBuilder(Site site, Canvas canvas) {
+        this.site = site;
+        this.canvas = canvas;
+        this.plan = site.layout.plan();
+        this.lots = site.layout.lots();
+        this.decay = site.decay;
+        this.palette = site.palette;
+        this.sea = site.seaLevel();
+    }
+
+    void build() {
+        for (int x = canvas.minX(); x < canvas.minX() + 16; x++) {
+            for (int z = canvas.minZ(); z < canvas.minZ() + 16; z++) {
+                column(x, z);
+            }
+        }
+    }
+
+    private void column(int x, int z) {
+        Street.Kind road = lots.roadAt(x, z);
+        if (road == Kind.CANAL) {
+            canal(x, z);
+            return;
+        }
+        if (road != null || lots.isPavement(x, z)) {
+            street(x, z, road);
+            return;
+        }
+        Lot lot = lots.lotAt(x, z);
+        Building building = lots.isBuilt(x, z) ? site.building(lot) : null;
+        if (building != null) {
+            house(x, z, building);
+            return;
+        }
+        double influence = site.ground.influence(x + 0.5, z + 0.5);
+        int surface = canvas.surface(x, z);
+        if (influence <= 0 || lot == null && surface < sea - 1) {
+            return;
+        }
+        double level = surface + (site.ground.level(x + 0.5, z + 0.5) - surface) * (lot != null ? 1 : influence);
+        int y = (int) Math.round(level);
+        String top = canvas.topBlock(x, z);
+        if (y != surface) {
+            fill(x, z, y - 1, "dirt");
+            canvas.set(x, y - 1, z, top.equals("air") || top.equals("water") ? "grass_block" : top);
+        }
+        clear(x, z, y, surface);
+        if (lot != null) {
+            openLot(x, z, y, lot);
+        } else {
+            settle(x, z, y, 0, 0.3 * influence);
+        }
+    }
+
+    // ---- Ground
+
+    /** Solid ground up to and including this height, faced with stone where it drops off steeply. */
+    private void fill(int x, int z, int top, String block) {
+        int surface = canvas.surface(x, z);
+        for (int y = top; y > top - 40 && (y >= surface - 2 || !canvas.isSolid(x, y, z)); y--) {
+            canvas.set(x, y, z, block);
+        }
+    }
+
+    /** Opens the sky above a height, leaving water where the city sank. */
+    private void clear(int x, int z, int from, int surface) {
+        for (int y = from; y < Math.max(surface, sea); y++) {
+            canvas.set(x, y, z, y < sea ? "water" : AIR);
+        }
+    }
+
+    // ---- Streets
+
+    private void street(int x, int z, Kind kind) {
+        int surface = canvas.surface(x, z);
+        int crater = kind == null ? 0 : site.props.craterAt(canvas, x, z);
+        int halves = site.ground.halves(x, z) + (kind == null ? 1 : 0) - crater * 2;
+        boolean slab = Math.floorMod(halves, 2) == 1;
+        int top = Math.floorDiv(halves, 2) - (slab ? 0 : 1);
+        boolean bridge = plan.isWater(x, z) && surface < sea - 1;
+
+        Lines.Hit<Street> line = site.streets.nearest(x + 0.5, z + 0.5);
+        String full = kind == null ? pavement(x, z) : crater > 0 ? "coarse_dirt" : road(x, z, kind, line);
+        String half = kind == null ? palette.pavingSlab() : slabOf(full);
+        int under = slab ? top - 1 : top;
+        if (bridge) {
+            bridge(x, z, under, kind, line);
+        } else {
+            fill(x, z, under, under - surface > 3 ? palette.foundation() : "stone");
+        }
+        canvas.set(x, under, z, full);
+        if (slab) {
+            canvas.set(x, top, z, half + (top < sea ? "[waterlogged=true]" : ""));
+        }
+        clear(x, z, top + 1, surface);
+        if (!bridge) {
+            settle(x, z, top + 1, slab ? 1 : 0, kind == null ? 0.7 : 0.5);
+        }
+    }
+
+    private String pavement(int x, int z) {
+        List<String> paving = palette.paving();
+        double roll = decay.roll(x, 0, z);
+        if (decay.patch(x, z) < decay.plants * 0.35) {
+            return roll < 0.5 ? "grass_block" : "coarse_dirt";
+        }
+        return Math.floorMod(x, 4) == 0 || Math.floorMod(z, 4) == 0 ? paving.getLast() : decay.wear(paving.getFirst(), x, 0, z);
+    }
+
+    private String road(int x, int z, Kind kind, Lines.Hit<Street> line) {
+        double roll = decay.roll(x, 1, z);
+        double patch = decay.patch(x + 500, z);
+        if (patch < 0.12 + decay.plants * 0.22) {
+            return roll < decay.plants * 0.7 ? "grass_block" : roll < 0.8 ? "gravel" : "coarse_dirt";
+        }
+        boolean old = plan.districtAt(x, z) == CityPlan.District.OLD_CORE;
+        if (kind == Kind.LANE || old && kind != Kind.HIGHWAY && kind != Kind.GRAND_AVENUE) {
+            return decay.wear(palette.cobbles(), x, 1, z);
+        }
+        double across = line == null ? 99 : line.across();
+        boolean own = line != null && line.segment().owner().kind() == kind;
+        if (own && kind == Kind.GRAND_AVENUE && Math.abs(across) < 2.5) {
+            return Math.abs(across) < 1.6 ? "grass_block" : palette.foundation();
+        }
+        if (own && roll > 0.18 && !crossing(x, z, line)) {
+            boolean dash = Math.floorMod((int) line.along(), 9) < 4;
+            boolean wide = kind.width >= Kind.AVENUE.width;
+            double middle = kind == Kind.GRAND_AVENUE ? 7 : wide ? 3 : 0;
+            if (dash && Math.abs(Math.abs(across) - middle) < 0.5) {
+                return "white_concrete";
+            }
+            if (wide && kind != Kind.GRAND_AVENUE && Math.abs(across) < 0.6) {
+                return "yellow_concrete";
+            }
+        }
+        return roll < 0.10 ? "gray_concrete_powder" : roll < 0.16 ? "cyan_terracotta" : roll < 0.19 ? "tuff" : "gray_concrete";
+    }
+
+    /** True where another street passes, so that lane markings stop at junctions. */
+    private boolean crossing(int x, int z, Lines.Hit<Street> line) {
+        for (Lines.Segment<Street> other : site.streets.near(x + 0.5, z + 0.5)) {
+            if (other.owner() != line.segment().owner()
+                    && Math.abs(Lines.hit(other, x + 0.5, z + 0.5).across()) < other.owner().kind().width / 2.0 + 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String slabOf(String block) {
+        return switch (block) {
+            case "white_concrete", "yellow_concrete" -> block + "_slab";
+            case "gray_concrete", "gray_concrete_powder", "cyan_terracotta" -> "gray_concrete_slab";
+            case "tuff" -> "tuff_slab";
+            default -> palette.cobblesSlab();
+        };
+    }
+
+    private void bridge(int x, int z, int deck, Kind kind, Lines.Hit<Street> line) {
+        canvas.set(x, deck - 1, z, palette.foundation());
+        for (int y = deck - 2; y >= sea; y--) {
+            canvas.set(x, y, z, AIR);
+        }
+        if (line != null && Math.floorMod((int) Math.floor(line.along()), 18) < 3 && Math.abs(line.across()) < line.segment().owner().kind().width / 2.0) {
+            for (int y = deck - 2; y > deck - 60 && !canvas.isSolid(x, y, z); y--) {
+                canvas.set(x, y, z, palette.foundation());
+            }
+        }
+        if (kind == null && edge(x, z)) {
+            canvas.set(x, deck + 1, z, palette.foundation());
+            canvas.set(x, deck + 2, z, "iron_bars");
+        }
+    }
+
+    private boolean edge(int x, int z) {
+        for (int[] side : SIDES) {
+            if (lots.roadAt(x + side[0], z + side[1]) == null && !lots.isPavement(x + side[0], z + side[1])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void canal(int x, int z) {
+        int surface = canvas.surface(x, z);
+        int bed = sea - 4;
+        fill(x, z, bed, "clay");
+        if (decay.patch(x, z) > 0.6) {
+            canvas.set(x, bed, z, "gravel");
+        }
+        int level = (int) Math.round(site.ground.level(x, z));
+        for (int y = bed + 1; y < Math.max(surface, level + 2); y++) {
+            canvas.set(x, y, z, y < sea ? "water" : AIR);
+        }
+        // Lining, so that the banks are walls and not dirt
+        for (int[] side : SIDES) {
+            if (lots.roadAt(x + side[0], z + side[1]) != Kind.CANAL) {
+                canvas.set(x, bed, z, palette.foundation());
+            }
+        }
+    }
+
+    // ---- Lots
+
+    private void house(int x, int z, Building building) {
+        int surface = canvas.surface(x, z);
+        fill(x, z, building.floor - 2, building.foundation());
+        String below = null;
+        int top = Math.max(building.top(), surface);
+        for (int y = building.floor - 1; y < top; y++) {
+            String block = y < building.top() ? building.blockAt(x, y, z) : AIR;
+            if (block == null || block.equals(AIR)) {
+                String filling = indoors(x, y, z, below);
+                canvas.set(x, y, z, filling);
+                below = filling.equals(AIR) || filling.equals("water") ? null : filling;
+            } else if (block.startsWith(Building.LOOT)) {
+                canvas.container(x, y, z, "chest", block.substring(Building.LOOT.length()));
+                below = null;
+            } else {
+                canvas.set(x, y, z, block);
+                below = block.contains("[") || block.contains("slab") ? null : block;
+            }
+        }
+    }
+
+    /** What drifted, dripped or flowed into an empty space, given the full block under it if there is one. */
+    private String indoors(int x, int y, int z, String below) {
+        if (y < sea) {
+            return "water";
+        }
+        if (below == null) {
+            return AIR;
+        }
+        double roll = decay.roll(x, y, z);
+        double patch = decay.patch(x + y * 3, z - y * 2);
+        return switch (decay.ending) {
+            case "sand" -> patch > 0.6 && roll < 0.5 ? "sand" : AIR;
+            case "freeze" -> patch > 0.58 ? "snow[layers=" + (1 + (int) (roll * 3)) + "]" : AIR;
+            case "overgrown" -> patch > 0.55 && roll < 0.4 ? "moss_carpet" : AIR;
+            default -> AIR;
+        };
+    }
+
+    private void openLot(int x, int z, int y, Lot lot) {
+        double roll = decay.roll(x, 5, z);
+        switch (lot.use()) {
+            case PARK -> park(x, z, y, lot, roll);
+            case YARD, WAREHOUSE -> {
+                boolean industrial = lot.district() == CityPlan.District.INDUSTRIAL;
+                if (industrial || decay.patch(x, z) > 0.45) {
+                    canvas.set(x, y - 1, z, roll < 0.5 ? "gravel" : roll < 0.8 ? "coarse_dirt" : palette.cobbles());
+                }
+                if (boundary(x, z, lot) && lot.use() == Lot.Use.YARD && decay.patch(z, x) > 0.42) {
+                    canvas.set(x, y, z, industrial ? "iron_bars" : palette.wood() + "_fence");
+                } else if (industrial && Rand.roll(site.seed, Math.floorDiv(x, 3), 9, Math.floorDiv(z, 3)) < 0.06) {
+                    boolean container = Rand.roll(site.seed, Math.floorDiv(x, 3), 8, Math.floorDiv(z, 3)) < 0.5;
+                    canvas.set(x, y, z, container ? "barrel" : "cut_copper");
+                    canvas.set(x, y + 1, z, container && roll < 0.5 ? "barrel" : AIR);
+                } else {
+                    settle(x, z, y, 0, 1);
+                }
+            }
+            default -> {
+                Building building = site.building(lot);
+                if (building != null && onPath(x, z, building)) {
+                    canvas.set(x, y - 1, z, palette.cobbles());
+                    settle(x, z, y, 0, 0.3);
+                } else if (lot.use() == Lot.Use.HOUSE && boundary(x, z, lot) && decay.patch(z, x) > 0.4) {
+                    canvas.set(x, y, z, lot.minX() % 3 == 0 ? palette.wood() + "_leaves[persistent=true]" : palette.wood() + "_fence");
+                } else {
+                    settle(x, z, y, 0, 1.2);
+                }
+            }
+        }
+    }
+
+    private static boolean onPath(int x, int z, Building building) {
+        int dx = SIDES[building.doorSide][0];
+        int dz = SIDES[building.doorSide][1];
+        int step = (x - building.stepX) * dx + (z - building.stepZ) * dz;
+        return step >= 0 && step < building.walk && (x - building.stepX) * dz + (z - building.stepZ) * dx == 0;
+    }
+
+    /** Two paths crossing at a fountain, with trees in the quarters between them. */
+    private void park(int x, int z, int y, Lot lot, double roll) {
+        int middleX = (lot.minX() + lot.maxX()) / 2;
+        int middleZ = (lot.minZ() + lot.maxZ()) / 2;
+        double centre = Math.hypot(x - middleX, z - middleZ);
+        if (centre < 4.5) {
+            if (centre > 3.4) {
+                canvas.set(x, y, z, palette.foundation());
+            } else {
+                canvas.set(x, y - 1, z, centre < 1 ? palette.foundation() : "clay");
+                canvas.set(x, y, z, centre < 1 ? palette.foundation() : decay.roll(lot.minX(), 0, lot.minZ()) < 0.5 ? "water" : "coarse_dirt");
+                if (centre < 1) {
+                    canvas.set(x, y + 1, z, palette.foundation());
+                    canvas.set(x, y + 2, z, palette.pavingSlab());
+                }
+            }
+            return;
+        }
+        if (centre < 7 || Math.abs(x - middleX) <= 1 || Math.abs(z - middleZ) <= 1) {
+            canvas.set(x, y - 1, z, decay.patch(x, z) < decay.plants * 0.5 ? "grass_block" : "dirt_path");
+            return;
+        }
+        canvas.set(x, y - 1, z, "grass_block");
+        settle(x, z, y, 0, 1.6);
+    }
+
+    private boolean boundary(int x, int z, Lot lot) {
+        for (int[] side : SIDES) {
+            if (lots.lotAt(x + side[0], z + side[1]) != lot) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ---- What came afterwards
+
+    /** Plants, sand, snow and vines on whatever is at y - 1. {@code raised} is 1 if that block is only a slab. */
+    private void settle(int x, int z, int y, int raised, double plants) {
+        if (y < sea) {
+            return;
+        }
+        double roll = decay.roll(x, 6, z);
+        double shelter = shelter(x, z);
+        if (decay.drifts > 0) {
+            // Drifts lean against walls and run in long low waves elsewhere
+            double depth = (decay.patch(x * 0.35, z * 0.35) - 0.42 + shelter * 0.5) * decay.drifts;
+            boolean sand = decay.ending.equals("sand");
+            int layers = (int) Math.round(Math.max(sand ? 0 : 0.12, depth) * 8);
+            if (raised == 1 && layers > 0) {
+                canvas.set(x, y - 1, z, sand ? "sand" : "snow_block");
+            }
+            for (int i = 0; i < layers / 8; i++) {
+                canvas.set(x, y + i, z, sand ? "sand" : "snow_block");
+            }
+            if (!sand && layers % 8 > 0) {
+                canvas.set(x, y + layers / 8, z, "snow[layers=" + layers % 8 + "]");
+            } else if (sand && roll < 0.008) {
+                canvas.set(x, y + layers / 8, z, "dead_bush");
+                canvas.set(x, y + layers / 8 - 1, z, "sand");
+            }
+            return;
+        }
+        vines(x, z, y);
+        if (raised == 1) {
+            return;
+        }
+        if (roll < decay.plants * 0.4 * plants) {
+            canvas.set(x, y - 1, z, "grass_block");
+            canvas.set(x, y, z, roll < decay.plants * 0.05 * plants ? "bush" : roll < decay.plants * 0.1 * plants ? "fern" : "short_grass");
+        } else if (roll > 1 - 0.05 * (0.4 + shelter)) {
+            canvas.set(x, y, z, roll > 0.99 ? palette.cobblesSlab() : "leaf_litter[segment_amount=" + (1 + (int) (roll * 10000) % 4) + "]");
+        }
+    }
+
+    /** From 0 in the open to 1 right beside a building. */
+    private double shelter(int x, int z) {
+        for (int distance = 1; distance <= 3; distance++) {
+            for (int[] side : SIDES) {
+                if (lots.isBuilt(x + side[0] * distance, z + side[1] * distance)) {
+                    return 1 - (distance - 1) / 3.0;
+                }
+            }
+        }
+        return 0;
+    }
+
+    private void vines(int x, int z, int y) {
+        for (int side = 0; side < 4 && decay.vines > 0; side++) {
+            int wx = x + SIDES[side][0];
+            int wz = z + SIDES[side][1];
+            Building building = lots.isBuilt(wx, wz) ? site.building(lots.lotAt(wx, wz)) : null;
+            if (building == null || decay.patch(x * 1.7, z * 1.7) < 1 - decay.vines) {
+                continue;
+            }
+            int top = y + 3 + (int) (decay.roll(x, 7, z) * 26);
+            for (int vy = top; vy > y; vy--) {
+                if (building.isWall(wx, vy, wz)) {
+                    canvas.set(x, vy, z, "vine[" + NAMES[side] + "=true]");
+                }
+            }
+            return;
+        }
+    }
+}

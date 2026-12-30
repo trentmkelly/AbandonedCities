@@ -56,6 +56,21 @@ public final class Planner {
         return found;
     }
 
+    /** All cities whose streets or outskirts could reach into the area. */
+    public List<City> citiesTouching(int minX, int minZ, int maxX, int maxZ) {
+        int most = reach(options.maxCityRadius() * 2);
+        List<City> found = new ArrayList<>(citiesIn(minX - most, minZ - most, maxX + most, maxZ + most));
+        found.removeIf(city -> {
+            int reach = reach(city.radius());
+            return !within(city.x(), city.z(), minX - reach, minZ - reach, maxX + reach, maxZ + reach);
+        });
+        return found;
+    }
+
+    private static int reach(int radius) {
+        return radius * CityPlan.REACH_PERCENT / 100 + 64;
+    }
+
     /** All towns whose centre lies in the area. */
     public List<Town> townsIn(int minX, int minZ, int maxX, int maxZ) {
         List<Town> found = new ArrayList<>();

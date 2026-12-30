@@ -16,8 +16,13 @@ public final class Rand {
         return new Rand(hash(seed ^ saltHash(salt), x, z));
     }
 
-    static long hash(long seed, int x, int z) {
+    public static long hash(long seed, int x, int z) {
         return mix(mix(mix(seed) ^ (x * 0x9e3779b97f4a7c15L)) ^ (z * 0xc2b2ae3d27d4eb4fL));
+    }
+
+    /** A single roll for one block, in [0, 1). */
+    public static double roll(long seed, int x, int y, int z) {
+        return (mix(hash(seed, x, z) ^ (y * 0xd6e8feb86659fd93L)) >>> 11) * 0x1.0p-53;
     }
 
     private static long saltHash(String salt) {

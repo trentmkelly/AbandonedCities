@@ -22,6 +22,7 @@ loom {
         }
         server {
             server()
+            programArgs('--nogui')
             setConfigName('Fabric Server')
             ideConfigGenerated(true)
             runDir('runs/server')

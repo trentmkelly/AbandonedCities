@@ -22,6 +22,11 @@ public record Identity(String name, Trait purpose, Trait material, Trait traditi
         return new Identity(name, purpose, material, tradition, fortune, ending, quirk);
     }
 
+    /** True if any part of the identity has this id. */
+    public boolean has(String id) {
+        return ids().contains(id);
+    }
+
     List<String> ids() {
         return List.of(purpose.id(), material.id(), tradition.id(), fortune.id(), ending.id(), quirk.id());
     }
