@@ -591,6 +591,9 @@ for z in (GZ1, GZ2):
     for x in (57, 62):
         d.box(x, 1, z, x, 7, z, "trim")
     d.box(57, 8, z, 62, 8, z, "trim")
+for z in range(GZ1 + 1, GZ2):
+    if (z - GZ1) % 4:
+        d.box(59, 7, z, 60, 7, z, slab("trim", True))
 d.set(59, 7, 106, LAMP)
 d.set(60, 7, 106, LAMP)
 for a, b in ((58, "east"), (61, "west")):                              # The gates, standing open
@@ -895,8 +898,6 @@ for x in (NX1, NX2):
     d.clear(x, GAL + 1, 80, x, GAL + 3, 81)
     d.box(x, GAL, 80, x, GAL, 81, "trim")
     d.box(x, GAL + 4, 79, x, GAL + 4, 82, "trim")
-for x in (17, 18, 19, 27, 28, 29):
-    pass
 d.box(22, 5, 79, 24, 5, 80, "polished_blackstone")
 d.box(22, 6, 79, 24, 6, 79, QUARTZ)
 d.set(23, 6, 80, QUARTZ)
@@ -1839,7 +1840,7 @@ for x, z, c in ((92, 90, "red"), (95, 88, "blue"), (99, 89, "yellow"), (93, 94, 
     d.set(x, 7, z, "birch_fence")
     d.set(x, 8, z, f"{c}_glazed_terracotta[facing=south]")
     seat(x, 7, z + 2, "north", "wood") if (x + z) % 2 else d.set(x + 1, 7, z + 1, candle(c, 3))
-    d.set(x, 6, z + 1, f"{c}_concrete" if x % 2 else "wood")
+    d.set(x, 7, z + 1, f"{c}_carpet") if d.get(x, 7, z + 1) is None else None
 d.box(96, 7, 91, 97, 7, 92, "white_concrete")                          # The model's plinth and what is left of a bowl of fruit
 d.set(96, 8, 91, "melon")
 d.set(97, 8, 92, "decorated_pot")
@@ -3143,7 +3144,7 @@ for i in range(10):
         tall, block = tile[int(len(tile) * 0.8)]
         tall = min(tall, tile[int(len(tile) * 0.55)][0] + 14)
         half = round(tall / 6)
-        paint = "gray_concrete" if "roof" in block else "light_gray_concrete"
+        paint = "light_gray_concrete" if "roof" in block else "white_concrete"
         if half <= 0:
             d.set(x1 + i, 8, z1 + k, ("lime_carpet" if (i + k) % 3 else "green_carpet") if sum("grass" == d.get(x, 0, z) for x in range(i * 12, i * 12 + 12) for z in range(k * 12, k * 12 + 12)) > 50 else "white_carpet")
             continue

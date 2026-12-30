@@ -359,8 +359,7 @@ for a, b in ((23, 25), (48, 50)):
 for z in range(19, 53):
     if d.get(27, 6, z) is None:
         d.set(27, 6, z, slab("trim", True))
-for a in range(28, 46):                                              # Round windows in the attic
-    pass
+# Round windows in the attic
 for m in (30, 36, 43):
     window("west", 28, m, m + 1, 20, 21, arch=False)
 cornice("west", 28, 18, 53, R, posts=(18, 21, 27, 32, 41, 46, 52))
@@ -383,8 +382,7 @@ for x in COLUMNS:
         for a, b, s in ((x - 1, z, "east"), (x - 1, z + 1, "east"), (x + 2, z, "west"), (x + 2, z + 1, "west"), (x, z - 1, "south"), (x + 1, z - 1, "south"), (x, z + 2, "north"), (x + 1, z + 2, "north")):
             d.set(a, 18, b, stairs("trim", s, True))
             d.set(a, 7, b, stairs("trim", s))
-for z in (65, 66):                                                    # Half columns against the wall
-    pass
+# Half columns against the wall
 for x in (29, 30, 34, 35, 39, 40):
     pilaster("south", 63, x, 7, 18)
 d.box(27, 19, 64, 60, 19, 72, "trim")
@@ -407,8 +405,6 @@ for x in range(26, 62):
     for z in range(53, 74):
         rim = z >= 72
         d.set(x, y, z, slab("trim" if rim else "roof", half % 2 == 1))
-        if half % 2 == 1 and False:
-            d.set(x, y, z, "roof")
     d.box(x, 21, 71, x, y - 1, 71, "wall") if y > 21 else None
     d.box(x, 21, 53, x, y - 1, 53, "wall") if y > 21 else None
     d.box(x, y - 1, 73, x, y - 1, 73, stairs("trim", "north", True)) if y > 21 else None
@@ -456,13 +452,12 @@ def lion(x, y, z):
         d.set(x + side, y, z, slab("trim"))
         d.set(x + side, y + 2, z, "accent")
         d.set(x + side, y + 1, z, "accent")
-        d.set(x + side, y + 3, z, slab("accent" if False else "trim"))
+        d.set(x + side, y + 3, z, slab("trim"))
     d.box(x, y + 2, z - 1, x, y + 3, z, "accent")
     d.set(x, y + 2, z + 1, "trim")
     d.set(x, y + 3, z + 1, slab("trim"))
     d.set(x, y + 2, z - 2, stairs("trim", "south"))
     d.set(x, y + 1, z + 1, stairs("trim", "north", True))
-    d.set(x, y + 1, z - 5, "trim_wall") if False else None
 
 
 lion(28, 8, 77)
@@ -674,7 +669,7 @@ d.set(43, LAN + 4, 36, "bell[attachment=ceiling,facing=north]")
 
 GREEN = "green_wool"
 SEAT = "green_wool"
-PANEL, POSTS = "oak_planks", "stripped_dark_oak_log[axis=y]"
+PANEL, POSTS = "wood", "stripped_dark_oak_log[axis=y]"
 WOOD = "wood"
 OAK = "oak"
 ROUND = 13.6
@@ -817,7 +812,7 @@ for row, line in enumerate(TREE):
             d.set(39 + i, 22 - row, 25, GOLD if dot == "#" and (i * 3 + row * 5) % 7 else "raw_gold_block" if dot == "#" else "copper_block")
 votes = ["lime_concrete"] * 23 + ["red_concrete"] * 22
 for i in range(45):
-    x = (36, 37, 38, 49, 50, 51)[i % 6] if False else None
+    x = None
 for i, colour in enumerate(votes):
     column, layer = divmod(i, 8)
     x = (36, 37, 38, 49, 50, 51)[column]
@@ -1156,8 +1151,7 @@ for x1, x2, hue in ((17, 27, "green"), (60, 70, "red")):
         d.set(x, P + 2, 35, "lectern[facing=south]" if x < mid else "wood_pressure_plate")
         seat(x + 1, P + 1, 35, "west", hue + "_wool")
     d.box(mid - 1, P + 1, 38, mid + 1, P + 1, 38, stairs(hue + "_wool", "south"))
-    for x in range(x1 + 1, x2, 4):                                    # Arches below, down to the court
-        pass
+    # Arches below, down to the court
     for x in (x1 + 3, x2 - 3):
         for z in (34, 39):
             d.box(x, 1, z, x, P - 1, z, "accent")
@@ -1177,8 +1171,6 @@ for x in range(29, 59):
         q = far(x, z)
         if 12.5 < q <= ROUND and not rib(x, z, 4, 5.5) and not in_turret(x, z):
             d.box(x, 1, z, x, 4 if (x + z) % 5 else 3, z, FILES)
-        elif 11 < q <= 12 and rib(x, z, 16, 1.0) and rib(x, z, 8, 1.0) is False and False:
-            pass
 for angle in range(0, 360, 45):
     x, z = CX + 11.5 * math.sin(math.radians(angle + 22.5)), CZ + 11.5 * math.cos(math.radians(angle + 22.5))
     d.set(round(x), 5, round(z), LAMP)
@@ -1239,8 +1231,7 @@ for x in (32, 38, 49, 55):
         d.set(x, 1, z, "polished_andesite")
 for x in (35, 43, 44, 52):
     lamp(x, 58, 0, 5)
-for z in (55, 58):                                                     # Security: two gates, a belt with a scanner, trays
-    pass
+# Security: two gates, a belt with a scanner, trays
 for z in (57, 61):
     d.box(31, 1, z, 31, 3, z, "light_gray_concrete")
     d.box(31, 1, z - 2, 31, 3, z - 2, "light_gray_concrete")
@@ -1250,7 +1241,7 @@ d.box(29, 1, 57, 34, 1, 57, "black_concrete_slab[type=top]")
 d.box(31, 2, 57, 32, 2, 57, "gray_concrete")
 screen(33, 2, 56, "south")
 d.set(33, 1, 56, "gray_concrete")
-d.box(37, 1, 54, 41, 1, 54, "wood_planks" if False else "wood")          # Cloakroom counter with numbered pegs
+d.box(37, 1, 54, 41, 1, 54, "wood")          # Cloakroom counter with numbered pegs
 d.box(36, 1, 56, 41, 1, 56, stairs("wood", "north", True))
 for x in range(36, 42):
     d.set(x, 3, 54, f"tripwire_hook[attached=false,facing=south]") if d.get(x, 3, 53) else None
@@ -1261,7 +1252,7 @@ for x in range(46, 52):
     d.set(x, 2, 62, ("potted_azure_bluet", "yellow_candle[candles=3,lit=false]", "decorated_pot", "bookshelf", "decorated_pot", "green_candle[candles=4,lit=false]")[x - 46])
 d.box(47, 1, 58, 47, 1, 60, stairs("cyan_wool", "west"))
 d.box(50, 1, 58, 50, 1, 60, stairs("cyan_wool", "east"))
-d.set(51, 1, 60, "wood_planks" if False else "potted_fern")
+d.set(51, 1, 60, "potted_fern")
 d.loot(41, 1, 55, "shop", "south")
 d.set(46, 1, 56, "gray_concrete")                                      # A rope to queue along
 for x in range(48, 58, 3):
@@ -1397,8 +1388,7 @@ for x in range(6, 14):
     for z in range(55, 62):
         d.set(x, 1, z, "smooth_quartz")
         street = x == 9 or z == 58
-        d.set(x, 2, z, "gray_concrete_slab[type=bottom]" if street else "water" if False else ("lime_concrete_slab[type=bottom]" if (x, z) in ((7, 60), (8, 60)) else "end_rod" if False else
-              ("stone_brick_wall", "brick_wall", "calcite", "sandstone_wall", "white_candle[candles=4,lit=false]", "chiseled_stone_bricks", "polished_andesite_slab[type=bottom]", "bricks", "tuff_wall")[(x * 5 + z * 7) % 9]))
+        d.set(x, 2, z, "gray_concrete_slab[type=bottom]" if street else "lime_concrete_slab[type=bottom]" if (x, z) in ((7, 60), (8, 60)) else ("stone_brick_wall", "brick_wall", "calcite", "sandstone_wall", "white_candle[candles=4,lit=false]", "chiseled_stone_bricks", "polished_andesite_slab[type=bottom]", "bricks", "tuff_wall")[(x * 5 + z * 7) % 9])
         if x in (6, 13) or z in (55, 61):
             d.set(x, 2, z, "glass")
 d.set(10, 2, 59, "smooth_quartz")
@@ -1458,7 +1448,6 @@ for z, thing in ((21, "cake"), (23, "stonecutter[facing=east]"), (25, "brown_can
     d.set(77, 2, z, thing)
 for z in (22, 24, 29):
     d.set(77, 5, z, BARS)
-    d.set(77, 4, z, "light_weighted_pressure_plate" if False else "tripwire_hook[attached=false,facing=east]") if False else None
     d.set(76, 5, z, LAMP)
 d.box(73, 1, 19, 80, 3, 19, mixed("barrel[facing=south]", "hay_block", "barrel[facing=south]", "pumpkin", "barrel[facing=up]", "melon"))
 d.box(73, 1, 29, 73, 2, 31, "iron_block")                                # The cold store, door ajar
@@ -1538,8 +1527,7 @@ for x1, x2, wall_a, wall_b in ((19, 26, 18, 27), (61, 68, 69, 60)):
     lamp(x1 + 3, 11, 0, 5)
 d.box(20, 1, 8, 20, 2, 12, mixed("coal_block", "barrel[facing=east]", "coal_block", "iron_block"))
 d.box(22, 1, 8, 25, 1, 8, stairs("wood", "north", True))
-d.set(23, 2, 8, "damaged_anvil[facing=east]") if False else d.set(23, 2, 8, "stonecutter[facing=south]")
-d.set(25, 2, 8, "lantern[hanging=false]") if False else None
+d.set(23, 2, 8, "stonecutter[facing=south]")
 d.loot(25, 1, 11, "tools", "west")
 d.bed(62, 1, 9, "north", "blue")
 d.bed(64, 1, 9, "north", "blue")
@@ -1573,8 +1561,7 @@ for x in range(28, 60):
         d.set(x, top, z, block)
     for z, facing in ((54, "north"), (62, "south")):
         d.set(x, 18, z, stairs("smooth_quartz", facing, True))
-for x in (28, 59):                                                     # End walls of the vault
-    pass
+# End walls of the vault
 for x in (31, 36, 49, 54):                                             # Tall windows between the columns outside
     for a in range(x, x + 3):
         d.box(a, P + 3, 63, a, 16, 63, GLASS)
@@ -1625,7 +1612,7 @@ def statue(x, z, facing, body, holds, y=P):
 
 
 MARBLE = ("smooth_quartz", "polished_calcite_brick_wall", "smooth_quartz")
-BRONZE = ("oxidized_copper", "waxed_oxidized_copper_bars" if False else "prismarine_wall", "oxidized_cut_copper")
+BRONZE = ("oxidized_copper", "prismarine_wall", "oxidized_cut_copper")
 BASALT = ("polished_blackstone", "polished_blackstone_wall", "polished_blackstone")
 ROSE = ("polished_granite", "granite_wall", "polished_granite")
 for x, facing, body, holds in ((35, "north", MARBLE, "torch"), (40, "north", BRONZE, "sword"), (47, "north", ROSE, "book"), (52, "north", BASALT, "globe")):
@@ -1652,8 +1639,7 @@ for x in (27, 60):
     d.box(x, P + 1, 54, x, 20, 62, lambda x, y, z: "white_concrete" if d.get(x, y, z) == "wall" else None)
 d.box(29, P + 1, 53, 58, 18, 53, lambda x, y, z: ("smooth_quartz" if x % 5 in (3, 4) else "light_blue_terracotta") if d.get(x, y, z) == "wall" else None)
 d.box(42, P, 52, 45, P, 54, "red_wool")
-for x in (42, 45):                                                     # The doors of the chamber: heavy, one leaf ajar
-    pass
+# The doors of the chamber: heavy, one leaf ajar
 for x, hinge in ((42, "left"), (43, "right"), (44, "left"), (45, "right")):
     d.door(x, P + 1, 52, "north", "dark_oak", hinge, open=x != 45)
 d.box(42, P + 3, 52, 45, P + 3, 52, "dark_oak_planks")
@@ -1667,8 +1653,6 @@ d.loot(56, P + 1, 54, "treasure", "south")
 # ---- Speaker's lobby, behind the chamber
 
 chequer(28, 18, 59, 20, P, QUARTZ, "green_terracotta")
-for y in range(P + 1, 18):
-    pass
 d.box(29, P + 7, 18, 58, P + 7, 20, "floor")
 for z in (17, 21):                                                     # Inner walls can be painted themselves
     d.box(29, P + 1, z, 58, U - 1, z, lambda x, y, z: (WOOD if y < P + 3 else "stripped_dark_oak_log[axis=y]" if x % 4 == 1 else "lime_terracotta") if d.get(x, y, z) == "wall" else None)
@@ -1714,7 +1698,7 @@ bay(-1, 7.4, 19, 19, "trim")
 bay(6.6, 7.4, P, P, slab("trim", True))
 for h in range(0, 6):                                                 # A half dome over it
     r0, r1 = 6.4 * math.sqrt(1 - (h / 6.4) ** 2), 6.4 * math.sqrt(max(0, 1 - ((h + 1) / 6.4) ** 2))
-    bay(min(r0 - 1.05, r1 - 0.4) if h < 5 else -1, r0, 20 + h, 20 + h, "trim" if False else "roof", 5)
+    bay(min(r0 - 1.05, r1 - 0.4) if h < 5 else -1, r0, 20 + h, 20 + h, "roof", 5)
 d.box(37, 20, 6, 50, 22, 6, "wall")
 for x in range(37, 51):
     for y in range(23, 27):
@@ -1769,12 +1753,9 @@ for x in range(28, 60):                                                # The gal
                 d.set(x, U + 1, z, "dark_oak_fence")
 bookwall(P, U - 1)
 bookwall(U, 17)
-for x in (33, 54):
-    d.box(x, P + 1, 14, x, 17, 14, "stripped_dark_oak_log[axis=y]") if False else None
 for x in (31, 36, 51, 56):
     d.box(x, P + 1, 15, x, U - 1, 15, "stripped_dark_oak_log[axis=y]")
-for i in range(7):                                                     # A curling stair to the gallery at each end of the room
-    pass
+# A curling stair to the gallery at each end of the room
 d.clear(31, U + 1, 9, 31, U + 1, 14)
 d.flight(37, P + 1, 14, "west", 7, 1, "dark_oak", "dark_oak_planks")
 d.flight(50, P + 1, 14, "east", 7, 1, "dark_oak", "dark_oak_planks")
@@ -1808,8 +1789,6 @@ d.box(33, 19, 10, 54, 19, 13, "glass")                                  # Skylig
 for x in range(32, 56):
     for z in (9, 14):
         d.set(x, 20, z, "trim")
-    for i, z in ((0, 9), (1, 10), (2, 11)):
-        pass
 for x in range(32, 56):
     rib_ = (x - 32) % 4 == 3 or x in (32, 55)
     for z, y in ((9, 21), (10, 22), (11, 23), (12, 23), (13, 22), (14, 21)):
@@ -1848,7 +1827,6 @@ for z in range(8, 13):
     d.box(62, P + 1, z, 62, P + 4, z, lambda x, y, z: ("iron_block", "copper_grate", "gray_concrete", "observer[facing=west]", "black_concrete")[(y * 3 + z) % 5])
     d.box(66, P + 1, z, 66, P + 4, z, lambda x, y, z: ("black_concrete", "iron_block", "observer[facing=east]", "gray_concrete", "copper_grate")[(y * 2 + z) % 5])
 d.box(64, P + 5, 8, 64, P + 5, 13, "polished_basalt[axis=z]")
-desk(63, 16, 66, 16, P + 1, "north") if False else None
 d.loot(67, P + 1, 8, "office", "south")
 
 # ---- West wing: a corridor along the court and three committee rooms
@@ -1865,7 +1843,6 @@ for z in (28, 39):
     partition(4, z, 11, z, P, U, "white_concrete", "stripped_dark_oak_log[axis=x]")
 for z in (22, 34, 46):
     way(12, z, P, "west", 2, "dark_oak", open=z == 46)
-    d.set(12, P + 3, z, GOLD) if False else None
 for z in (24, 31, 43):
     d.box(15, P + 1, z, 15, P + 1, z + 1, stairs("green_wool", "east")) if d.get(16, P + 2, z) == "wall" else None
 
@@ -1926,7 +1903,7 @@ for x in range(6, 13):
     for z in range(55, 62):
         q = math.hypot((x - 9) / 0.8, z - 58)
         if q < 3.4:
-            d.set(x, P + 1, z, "dark_oak_planks" if q < 2.4 else stairs("dark_oak", opposite("south" if abs(z - 58) >= abs(x - 9) and z > 58 else "north" if abs(z - 58) >= abs(x - 9) else "east" if x > 9 else "west"), True) if False else "dark_oak_slab[type=top]")
+            d.set(x, P + 1, z, "dark_oak_planks" if q < 2.4 else "dark_oak_slab[type=top]")
 for x, z, f in ((5, 57, "east"), (5, 59, "east"), (13, 57, "west"), (13, 59, "west"), (8, 53, "south"), (10, 53, "south"), (8, 62, "north"), (10, 62, "north"), (5, 58, "east"), (13, 58, "west"), (9, 53, "south"), (9, 62, "north")):
     seat(x, P + 1, z, f, "blue_wool")
 d.set(9, P + 2, 58, "gold_block")
@@ -1947,7 +1924,7 @@ def hearth(x, z, floor, facing, stone="smooth_quartz", deep=True):
     d.set(x, floor, z, "nether_bricks")
     for i in (-1, 0, 1):
         d.set(x + dx * i + fx, floor + 3, z + dz * i + fz, slab(stone, True))
-        d.set(x + dx * i + fx, floor + 4, z + dz * i + fz, "white_candle[candles=2,lit=false]" if i else "clay" if False else None)
+        d.set(x + dx * i + fx, floor + 4, z + dz * i + fz, "white_candle[candles=2,lit=false]" if i else None)
 
 
 hearth(7, 51, P, "south")
@@ -1969,9 +1946,6 @@ for x in range(74, 81):
 d.box(80, P + 1, 62, 82, P + 1, 62, "black_concrete")                    # The piano
 d.box(80, P + 1, 63, 81, P + 1, 63, "black_concrete")
 d.box(80, P + 2, 62, 81, P + 2, 62, "black_concrete_slab[type=bottom]")
-for x in (80, 81, 82):
-    d.set(x, P + 1, 61, "smooth_quartz_stairs[facing=north,half=top]") if False else None
-d.set(82, P + 2, 62, "note_block") if False else None
 d.set(81, P + 1, 61, "polished_blackstone_slab[type=bottom]")
 hearth(80, 51, P, "south")
 crown(77, 57, U, 1, GOLD)
@@ -2004,10 +1978,9 @@ d.box(77, P + 1, 33, 78, P + 1, 35, "dark_oak_planks")
 d.set(77, P + 2, 34, "gold_block")
 d.set(78, P + 2, 33, "lectern[facing=north]")
 d.box(76, P + 1, 24, 79, P + 1, 25, "red_wool")                          # The throne on its steps
-d.box(75, P + 1, 26, 80, P + 1, 26, stairs("smooth_quartz", "north")) if False else None
 for x in (76, 77, 78, 79):
     d.set(x, P + 1, 26, stairs("red_wool", "north"))
-d.box(77, P + 2, 24, 78, P + 2, 24, stairs("gold_block" if False else "yellow_wool", "north"))
+d.box(77, P + 2, 24, 78, P + 2, 24, stairs("yellow_wool", "north"))
 for x in (76, 79):
     d.box(x, P + 2, 24, x, P + 6, 24, "stripped_dark_oak_log[axis=y]")
     d.set(x, P + 7, 24, GOLD)
@@ -2047,7 +2020,6 @@ for x in (74, 75, 76):
     d.set(x, P + 1, 18, "dark_oak_planks")
     d.set(x, P + 2, 18, "white_wool_slab[type=bottom]" if x != 75 else "decorated_pot")
 d.loot(82, P + 1, 19, "home", "west")
-d.box(79, P + 1, 18, 80, P + 3, 18, "glass") if False else None
 seat(79, P + 1, 19, "south", "red_wool")
 lamp(77, 20, P, 6)
 way(73, 17, P, "north", 2)
@@ -2187,8 +2159,7 @@ for x, y, z, b in ((36, 1, 18, stairs("green_wool", "south")), (37, 1, 18, stair
                    (46, 1, 18, "red_wool"), (47, 1, 18, "barrel[facing=up]"), (50, 1, 20, "dark_oak_planks"), (51, 1, 20, "lectern[facing=north]"), (53, 1, 18, "bookshelf"), (53, 2, 18, "bookshelf"), (54, 1, 18, "bookshelf")):
     d.set(x, A + y, z, b)
 d.loot(44, A + 1, 18, "treasure", "south")
-for x in (34, 53):                                                     # Spotlights and a camera at the little openings high in the chamber
-    pass
+# Spotlights and a camera at the little openings high in the chamber
 
 # ---- West wing: the newsroom, the radio, the whips, one tidy member
 
@@ -2251,7 +2222,6 @@ for x in (76, 79, 82):
     d.set(x, U + 2, 22, f"{('light_blue', 'white', 'lime')[x % 3]}_candle[candles=3,lit=false]")
     d.box(x, U + 3, 22, x, U + 4, 22, "light_blue_stained_glass_pane")
 d.set(74, U + 1, 22, "water_cauldron[level=2]")
-d.set(83, U + 1, 19, "red_glazed_terracotta") if False else None
 d.box(74, U + 1, 18, 76, U + 1, 18, stairs("wood", "north")) if d.get(75, U + 2, 17) else None
 d.loot(82, U + 1, 19, "home", "west")
 lamp(78, 20, U, 5)
@@ -2351,7 +2321,7 @@ d.loot(4, A + 1, 60, "home", "east")
 d.box(76, A + 1, 58, 78, A + 1, 60, "dark_oak_planks")
 d.box(77, A + 2, 59, 77, A + 3, 59, "copper_block")
 for i in range(5):
-    d.set(77, A + 3 + i, 59 + i if False else 59 + min(i, 4), "waxed_cut_copper" if i % 2 else "copper_block")
+    d.set(77, A + 3 + i, 59 + min(i, 4), "waxed_cut_copper" if i % 2 else "copper_block")
 d.set(76, A + 3, 59, "grindstone[face=wall,facing=west]")
 d.set(76, A + 1, 61, stairs("dark_oak", "north"))
 d.box(82, A + 1, 54, 83, A + 1, 56, "gray_wool_slab[type=bottom]")
@@ -2360,11 +2330,9 @@ d.box(80, A + 1, 52, 83, A + 1, 52, stairs("wood", "north", True))
 d.set(81, A + 2, 52, "white_carpet")
 d.set(82, A + 2, 52, "lectern[facing=south]")
 d.loot(79, A + 1, 52, "tools", "south")
-for z in (55, 58):
-    d.box(83, A + 1, z, 83, A + 1, z + 1, "sandstone") if False else None
 
 # North-west: the speaker's railway. Nobody was ever to know
-d.box(4, A + 1, 5, 12, A + 1, 13, lambda x, y, z: "dark_oak_planks" if 7 <= x <= 9 and 8 <= z <= 13 and False else "green_concrete")
+d.box(4, A + 1, 5, 12, A + 1, 13, lambda x, y, z: "green_concrete")
 d.clear(7, A + 1, 8, 9, A + 1, 13)
 for x in range(4, 13):
     for z in range(5, 14):
@@ -2457,8 +2425,6 @@ for x in (36, 51):
 for z1, z2, door in ((23, 26, 25), (47, 50, 48)):                      # From the roof into the drum
     d.clear(43, R + 1, z1, 44, R + 3, z2)
     d.box(43, R, z1, 44, R, z2, "paving")
-    for x, s in ((42, "west"), (45, "east")):
-        pass
     d.box(43, R + 4, door, 44, R + 4, door, "trim")
 for z, inner, away in ((65, 64, 1), (3, 4, -1)):                        # Out to the balconies of the four pavilions
     for x in (10, 77):
@@ -2623,7 +2589,7 @@ for side in (0, 1):
         px = fx(x)
         d.set(px, 1, 85, "trim")
         d.box(px, 2, 85, px, 10, 85, "iron_bars[east=false,north=false,south=false,west=false]")
-        d.set(px, 11, 85, "gold_block") if False else d.set(px, 11, 85, "lightning_rod[facing=up]")
+        d.set(px, 11, 85, "lightning_rod[facing=up]")
         if i not in ((1, 4) if side == 0 else (3,)):
             for k in (1, 2, 3):
                 if 0 <= px + k < 88:
@@ -2703,9 +2669,8 @@ def carrier(x, z):
     d.box(x + 2, 4, z + 4, x + 3, 4, z + 5, hull)
     d.set(x + 2, 5, z + 4, "iron_trapdoor[facing=north,half=bottom,open=true]")
     d.box(x + 2, 4, z + 6, x + 2, 4, z + 8, "lightning_rod[facing=south]")
-    d.set(x + 1, 2, z + 4, "green_wool_stairs[facing=north,half=bottom]") if False else None
 
 
-carrier(62, 77) if False else carrier(70, 70 - 0)
+carrier(70, 70 - 0)
 panel_turrets()
 d.save()
