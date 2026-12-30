@@ -14,6 +14,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.saveddata.maps.MapDecorationType;
 import net.minecraft.world.level.saveddata.maps.MapDecorationTypes;
@@ -57,6 +58,10 @@ public final class CityItems {
 
     public static Item cityMap() {
         return BuiltInRegistries.ITEM.getValue(CITY_MAP);
+    }
+
+    public static boolean isCityMap(ItemStack stack) {
+        return stack.getItem() instanceof CityMapItem;
     }
 
     static Holder<MapDecorationType> icon(String place) {
