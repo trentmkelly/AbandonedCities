@@ -6,12 +6,16 @@ import io.github.trentmkelly.abandonedcities.worldgen.SavedOptions;
 import net.minecraft.core.QuartPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.NoiseBiomeResolver;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import org.bukkit.Registry;
+import org.bukkit.World;
 import org.bukkit.block.Biome;
 import org.bukkit.craftbukkit.CraftWorld;
 import org.bukkit.craftbukkit.block.CraftBiome;
 import org.bukkit.craftbukkit.generator.CraftChunkData;
+import org.bukkit.craftbukkit.generator.CustomChunkGenerator;
 import org.bukkit.generator.BiomeProvider;
+import org.bukkit.generator.BlockPopulator;
 import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.generator.WorldInfo;
 
@@ -23,6 +27,7 @@ import java.util.Random;
 final class CityGenerator extends ChunkGenerator implements CityWorld.Keeper {
     final SavedOptions.Settings settings;
     private volatile CityWorld cities;
+    private volatile boolean filteredDecorations;
 
     CityGenerator(SavedOptions.Settings settings) {
         this.settings = settings;
@@ -42,9 +47,21 @@ final class CityGenerator extends ChunkGenerator implements CityWorld.Keeper {
     @Override public boolean shouldGenerateSurface() { return true; }
     @Override public boolean shouldGenerateBedrock() { return true; }
     @Override public boolean shouldGenerateCaves() { return true; }
-    @Override public boolean shouldGenerateDecorations() { return true; }
+    @Override public boolean shouldGenerateDecorations() { return !filteredDecorations; }
     @Override public boolean shouldGenerateMobs() { return true; }
     @Override public boolean shouldGenerateStructures() { return true; }
+
+    @Override
+    public List<BlockPopulator> getDefaultPopulators(World world) {
+        var generator = ((CraftWorld) world).getHandle().getChunkSource().getGenerator();
+        if (world.getEnvironment() == World.Environment.NORMAL && generator instanceof CustomChunkGenerator wrapper
+                && wrapper.getDelegate() instanceof NoiseBasedChunkGenerator terrain) {
+            var populator = new CityDecorations(terrain).populator();
+            filteredDecorations = true;
+            return List.of(populator);
+        }
+        return List.of();
+    }
 
     // Last hook in Paper's terrain pass, before decorations and lighting.
     @Override
@@ -87,9 +104,9 @@ final class CityGenerator extends ChunkGenerator implements CityWorld.Keeper {
                         continue;
                     }
                     boolean possible = switch (biome.getKey().getKey()) {
-                        case "infernal_city" -> info.getEnvironment() == org.bukkit.World.Environment.NETHER;
-                        case "hidden_city", "hidden_city_dark", "sunken_city" -> info.getEnvironment() == org.bukkit.World.Environment.NORMAL;
-                        case "broken_city", "mended_city" -> info.getEnvironment() == org.bukkit.World.Environment.THE_END;
+                        case "infernal_city" -> info.getEnvironment() == World.Environment.NETHER;
+                        case "hidden_city", "hidden_city_dark", "sunken_city" -> info.getEnvironment() == World.Environment.NORMAL;
+                        case "broken_city", "mended_city" -> info.getEnvironment() == World.Environment.THE_END;
                         default -> false;
                     };
                     if (possible) {
