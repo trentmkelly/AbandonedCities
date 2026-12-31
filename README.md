@@ -1,7 +1,11 @@
 # Abandoned Cities
 
 A Minecraft mod about ruined cities that were built for a reason, fit the land around them, and ended in a way you can
-still read from what is left. For Minecraft 26.4.1 on Fabric, NeoForge and [Paper](paper/README.md).
+still read from what is left. Available for Minecraft **1.21.1 on [NeoForge](neoforge121/README.md)** and
+**26.4.1** on Fabric, NeoForge and [Paper](paper/README.md).
+
+[Download the 1.21.1 NeoForge release](https://github.com/trentmkelly/AbandonedCities/releases/tag/v0.1.0-mc1.21.1) ·
+[Download the 26.4.1 builds](https://github.com/trentmkelly/AbandonedCities/releases/tag/v0.1.0)
 
 **Status:** early, but cities generate, in the Overworld, the Nether and the End: streets, buildings with rooms and stairs, more than 70 kinds
 of specialty buildings, monuments, subways, highways between cities, small towns beside them, and here and there somebody who still lives there. Far out at sea there is something older.
@@ -147,7 +151,8 @@ specialty building drew into it, such as a survivors' camp, stays.
 |---|---|
 | `planner` | Decides where cities go, who they were and how they are laid out (`planner` package), then turns that into blocks, one chunk at a time (`builder` package). Plain Java, no Minecraft code. |
 | `common` | Connects the two to Minecraft: reads its terrain, writes its chunks. Compiled against vanilla. |
-| `fabric`, `neoforge` | Entry points for each loader. |
+| `fabric`, `neoforge` | Entry points for the 26.4.1 loaders. |
+| [`neoforge121`](neoforge121/README.md) | Minecraft 1.21.1 bindings for the same planner, builder, maps and repairs. |
 | `paper` | Paper plugin, server events and vanilla items. Compiles the same `common` code with Paper hooks in place of mixins. |
 
 ## Planner rules
@@ -203,6 +208,7 @@ specialty building drew into it, such as a survivors' camp, stays.
 ./gradlew :planner:renderRegionMaps -Pseed=1  # and the regional ones
 ./gradlew :planner:renderScene -Pcity=? -Pclient=path/to/minecraft-client.jar
 ./gradlew :fabric:build :neoforge:build
+./gradlew :neoforge121:build                 # Minecraft 1.21.1, Java 21
 ./gradlew :paper:jar
 CI=true ./gradlew :fabric:runClient           # play it; CI=true is explained below
 ```
