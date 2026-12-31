@@ -1,7 +1,7 @@
 # Abandoned Cities
 
 A Minecraft mod about ruined cities that were built for a reason, fit the land around them, and ended in a way you can
-still read from what is left. For Minecraft 26.4.1 on Fabric and NeoForge.
+still read from what is left. For Minecraft 26.4.1 on Fabric, NeoForge and [Paper](paper/README.md).
 
 **Status:** early, but cities generate, in the Overworld, the Nether and the End: streets, buildings with rooms and stairs, more than 70 kinds
 of specialty buildings, monuments, subways, highways between cities, small towns beside them, and here and there somebody who still lives there. Far out at sea there is something older.
@@ -9,6 +9,9 @@ of specialty buildings, monuments, subways, highways between cities, small towns
 [![A city in the outer End](gallery/end-needle.jpg)](GALLERY.md)
 
 **[See the gallery](GALLERY.md)** for pictures of the cities, the buildings and the places in between.
+
+On a Paper server you can explore with an unmodified Minecraft Java client, including the maps and repairs.
+See the [Paper setup guide](paper/README.md) for the tested server build, world generator settings and differences.
 
 ## Towns and highways
 
@@ -102,7 +105,8 @@ not been generated yet.
 
 ## Settings
 
-These are game rules, on the Create World screen under *More > Game Rules*:
+Fabric and NeoForge put these game rules on the Create World screen under *More > Game Rules*.
+On [Paper](paper/README.md#settings), use the same names without the namespace in the plugin configuration.
 
 | Game rule | Normally | What it does |
 |---|---|---|
@@ -144,6 +148,7 @@ specialty building drew into it, such as a survivors' camp, stays.
 | `planner` | Decides where cities go, who they were and how they are laid out (`planner` package), then turns that into blocks, one chunk at a time (`builder` package). Plain Java, no Minecraft code. |
 | `common` | Connects the two to Minecraft: reads its terrain, writes its chunks. Compiled against vanilla. |
 | `fabric`, `neoforge` | Entry points for each loader. |
+| `paper` | Paper plugin, server events and vanilla items. Compiles the same `common` code with Paper hooks in place of mixins. |
 
 ## Planner rules
 
@@ -198,6 +203,7 @@ specialty building drew into it, such as a survivors' camp, stays.
 ./gradlew :planner:renderRegionMaps -Pseed=1  # and the regional ones
 ./gradlew :planner:renderScene -Pcity=? -Pclient=path/to/minecraft-client.jar
 ./gradlew :fabric:build :neoforge:build
+./gradlew :paper:jar
 CI=true ./gradlew :fabric:runClient           # play it; CI=true is explained below
 ```
 
