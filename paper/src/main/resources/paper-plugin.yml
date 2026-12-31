@@ -1,0 +1,12 @@
+name: AbandonedCities
+version: '${version}'
+api-version: '${minecraft}'
+main: io.github.trentmkelly.abandonedcities.paper.CitiesPlugin
+bootstrapper: io.github.trentmkelly.abandonedcities.paper.CityPack
+load: STARTUP
+description: Cities with a history, planned to fit the terrain.
+authors: [trentmkelly]
+permissions:
+  abandonedcities.locate:
+    description: List nearby cities, towns and outposts.
+    default: op

@@ -1,0 +1,88 @@
+plugins {
+    id 'java'
+    id 'io.papermc.paperweight.userdev' version '2.0.0-beta.24'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(java_version)
+
+repositories {
+    mavenCentral()
+    maven { url = uri('https://repo.papermc.io/repository/maven-public/') }
+}
+
+dependencies {
+    paperweight.paperDevBundle('26.4.1.build.94-beta')
+    implementation project(':planner')
+}
+
+// Compile the same Minecraft integration against Paper's server, without the loader hooks.
+sourceSets.main.java {
+    srcDir '../common/src/main/java'
+    exclude '**/mixin/**'
+}
+
+processResources {
+    filesMatching('paper-plugin.yml') {
+        expand(version: project.version, minecraft: minecraft_version)
+    }
+}
+
+jar {
+    archiveBaseName = 'abandonedcities-paper'
+    from project(':planner').sourceSets.main.output
+    from rootProject.file('LICENSE')
+}
+
+// Preserve the mod's loot weights and trade costs. Only the registered items
+// need a vanilla carrier and a server-readable tag on unmodified clients.
+def pack = tasks.register('cityPack') {
+    def source = rootProject.file('common/src/main/resources/data')
+    def target = layout.buildDirectory.dir('generated/pack/data')
+    inputs.dir source
+    outputs.dir target
+    doLast {
+        def data = target.get().asFile
+        project.delete(data)
+        def items = [
+            city_map: ['filled_map', 'City Map'],
+            region_map: ['filled_map', 'Regional Map'],
+            warm_crystal: ['amethyst_shard', 'Warm Crystal']
+        ]
+        def adapt
+        adapt = { node ->
+            if (node instanceof List) {
+                node.each { adapt(it) }
+            } else if (node instanceof Map) {
+                node.values().each { adapt(it) }
+                def key = node.type == 'minecraft:item' ? 'name' : 'id'
+                def id = node[key]
+                if (id instanceof String && id.startsWith('abandonedcities:')) {
+                    def kind = id.substring('abandonedcities:'.length())
+                    def item = items[kind]
+                    if (!item) throw new GradleException("No vanilla item for $id")
+                    node[key] = 'minecraft:' + item[0]
+                    def components = ['minecraft:custom_data': [abandonedcities: kind],
+                                      'minecraft:item_name': [text: item[1]],
+                                      'minecraft:max_stack_size': kind == 'warm_crystal' ? 16 : 1]
+                    if (key == 'name') {
+                        node.functions = (node.functions ?: []) + [[function: 'minecraft:set_components', components: components]]
+                    } else {
+                        node.components = (node.components ?: [:]) + components
+                    }
+                }
+            }
+        }
+        fileTree(source).visit { details ->
+            if (details.directory) return
+            def output = new File(data, details.relativePath.pathString)
+            output.parentFile.mkdirs()
+            def json = new groovy.json.JsonSlurper().parse(details.file)
+            if (details.path.contains('/loot_table/') || details.path.contains('/villager_trade/')) adapt(json)
+            output.setText(groovy.json.JsonOutput.toJson(json), 'UTF-8')
+        }
+    }
+}
+
+processResources {
+    from(pack) { into 'pack/data' }
+}
