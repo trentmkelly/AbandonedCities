@@ -3,8 +3,10 @@ package io.github.trentmkelly.abandonedcities.preview;
 import io.github.trentmkelly.abandonedcities.builder.Canvas;
 import io.github.trentmkelly.abandonedcities.builder.Mood;
 import io.github.trentmkelly.abandonedcities.builder.WorldBuilder;
+import io.github.trentmkelly.abandonedcities.planner.BrokenCity;
 import io.github.trentmkelly.abandonedcities.planner.Catalog;
 import io.github.trentmkelly.abandonedcities.planner.City;
+import io.github.trentmkelly.abandonedcities.planner.FakeEnd;
 import io.github.trentmkelly.abandonedcities.planner.FakeNether;
 import io.github.trentmkelly.abandonedcities.planner.FakeTerrain;
 import io.github.trentmkelly.abandonedcities.planner.HiddenCity;
@@ -37,6 +39,8 @@ public final class RenderScene {
     private static final boolean RECENT = Boolean.getBoolean("recent");
     /** Shows cities of the Nether. */
     private static final boolean NETHER = Boolean.getBoolean("nether");
+    /** Shows a city of the End, whatever city was asked for. */
+    private static final boolean END = Boolean.getBoolean("end");
     /** Leaves out all water, to see what lies under it. */
     private static final boolean DRAINED = Boolean.getBoolean("drained");
     private static final FakeNether CAVES = new FakeNether(5);
@@ -54,7 +58,7 @@ public final class RenderScene {
         this.blocks = blocks;
         this.builder = builder;
         this.saved = saved;
-        this.tracer = new Tracer(blocks, BOTTOM, TOP, this::chunk, NETHER, lamp);
+        this.tracer = new Tracer(blocks, BOTTOM, TOP, this::chunk, END ? Tracer.Sky.END : lamp != null ? Tracer.Sky.CAVERN : NETHER ? Tracer.Sky.NETHER : Tracer.Sky.DAY, lamp);
     }
 
     /**
@@ -77,6 +81,16 @@ public final class RenderScene {
             return;
         }
         long seed = Long.parseLong(args[2]);
+        if (END) {
+            Terrain islands = new FakeEnd(seed);
+            Planner planner = new Planner(seed, islands, WorldOptions.forEnd(WorldOptions.END_SPACING), Catalog.of(Realm.END));
+            BrokenCity city = planner.brokenTouching(-7000, -7000, 7000, 7000).getFirst();
+            WorldBuilder builder = new WorldBuilder(seed, planner, 0);
+            int[] middle = builder.broken(city).middle();
+            System.out.printf("At %d, %d, needle at %d, %d%n", city.x(), city.z(), middle[0], middle[2]);
+            shoot(args, islands, builder, middle[0], middle[2]);
+            return;
+        }
         Terrain terrain = NETHER ? new NetherTerrain(seed) : new FakeTerrain(seed);
         Planner planner = new Planner(seed, terrain, NETHER ? WorldOptions.forNether(2400, 420) : WorldOptions.DEFAULT,
                 Catalog.of(NETHER ? Realm.NETHER : Realm.OVERWORLD));
@@ -124,7 +138,7 @@ public final class RenderScene {
         shoot(args, terrain, builder, middleX, middleZ, null);
     }
 
-    /** @param lamp  the sun of a cavern, or null under the open sky. Heights of cameras in a cavern are those of the world */
+    /** @param lamp  the sun of a cavern, or null under the open sky. Heights of cameras in a cavern or the End are those of the world */
     private static void shoot(String[] args, Terrain terrain, WorldBuilder builder, int middleX, int middleZ, double[] lamp) throws IOException {
         try (ZipFile client = new ZipFile(args[1])) {
             RenderScene scene = new RenderScene(terrain, new Blocks(client), builder, null, lamp);
@@ -132,7 +146,7 @@ public final class RenderScene {
                 String[] at = args[i].substring(args[i].indexOf(':') + 1).split(",");
                 int x = middleX + (int) Double.parseDouble(at[0]);
                 int z = middleZ + (int) Double.parseDouble(at[2]);
-                scene.shoot(args[0], args[i], middleX + 0.5, lamp != null ? 0 : Math.max(terrain.height(x, z), terrain.seaLevel()), middleZ + 0.5);
+                scene.shoot(args[0], args[i], middleX + 0.5, lamp != null || END ? 0 : Math.max(terrain.height(x, z), terrain.seaLevel()), middleZ + 0.5);
             }
             System.out.printf("%d chunks, %.2f ms of building each%n", scene.chunks.size(), scene.buildTime.get() / 1e6 / scene.chunks.size());
             System.out.println("No texture for: " + scene.blocks.missing);
@@ -165,6 +179,17 @@ public final class RenderScene {
             minZ = cz * 16;
             if (saved != null) {
                 saved.read(cx, cz, this::set);
+                return;
+            }
+            if (terrain instanceof FakeEnd islands) {
+                boolean[][] rock = islands.chunk(minX, minZ);
+                for (int i = 0; i < 256; i++) {
+                    for (int y = 0; y < rock[i].length; y++) {
+                        if (rock[i][y]) {
+                            set(minX + i % 16, y, minZ + i / 16, "end_stone");
+                        }
+                    }
+                }
                 return;
             }
             if (NETHER) {

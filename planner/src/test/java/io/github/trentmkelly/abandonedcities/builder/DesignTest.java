@@ -27,8 +27,15 @@ class DesignTest {
     @Test
     void everyDesignFitsItsPlot() {
         for (Realm realm : Realm.values()) {
-            fits(realm);
+            if (realm != Realm.END) {
+                fits(realm);
+            }
         }
+        Map<String, Set<Integer>> sizes = Map.of("heart", Set.of(45), "great", Set.of(25, 27, 29, 31), "rim", Set.of(17, 19, 21), "dock", Set.of(29, 31, 33), "hanging", Set.of(17, 19, 21),
+                "home_first", Set.of(11, 13, 15), "home_second", Set.of(11, 13, 15), "home_third", Set.of(11, 13, 15), "plaza", Set.of(9, 11, 13), "islet", Set.of(9, 11));
+        Map<String, List<Design>> end = Design.all(Realm.END);
+        assertEquals(sizes.keySet(), end.keySet());
+        end.forEach((type, designs) -> designs.forEach(design -> assertTrue(sizes.get(type).contains(design.size) && design.bottom >= -24, design.id)));
     }
 
     private static void fits(Realm realm) {

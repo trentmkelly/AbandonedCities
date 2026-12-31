@@ -1,5 +1,6 @@
 package io.github.trentmkelly.abandonedcities.builder;
 
+import io.github.trentmkelly.abandonedcities.planner.BrokenCity;
 import io.github.trentmkelly.abandonedcities.planner.City;
 import io.github.trentmkelly.abandonedcities.planner.HiddenCity;
 import io.github.trentmkelly.abandonedcities.planner.Highway;
@@ -37,6 +38,9 @@ public final class WorldBuilder {
     private static final String HIDDEN = "hidden/";
     private static final Memo<String, HiddenSite.Stock> HIDDEN_STOCK = new Memo<>(2);
 
+    private static final String END = "end/";
+    private static final Memo<String, BrokenLayout.Stock> BROKEN_STOCK = new Memo<>(2);
+
     /** Cities and highways hold a lot of data, so they are remembered by where they are. */
     private record Place(int cellX, int cellZ, boolean town, boolean intact) {
 
@@ -63,6 +67,7 @@ public final class WorldBuilder {
     private final Memo<SunkenPlace, SunkenSite> sunken = new Memo<>(8);
     private final Memo<HiddenPlace, HiddenSite> hidden = new Memo<>(8);
     private final Memo<HiddenPlace, HiddenRail> links = new Memo<>(8);
+    private final Memo<BrokenCity, BrokenSite> broken = new Memo<>(4);
     private final Memo<Link, RoadBuilder> highways = new Memo<>(64);
     private final Memo<Place, RoadBuilder> countryRoads = new Memo<>(64);
 
@@ -80,6 +85,10 @@ public final class WorldBuilder {
      */
     public void build(Supplier<Canvas> chunk, int minX, int minZ, Mood mood) {
         boolean intact = mood.intact();
+        if (planner.realm() == Realm.END) {
+            planner.brokenTouching(minX, minZ, minX + 15, minZ + 15).forEach(city -> broken(city).build(chunk.get(), intact ? BrokenSite.WHOLE : 0));
+            return;
+        }
         List<Site> cities = new ArrayList<>();
         planner.citiesTouching(minX, minZ, minX + 15, minZ + 15).forEach(city -> cities.add(site(city, intact)));
         List<Highway> roads = planner.highwaysNear(minX, minZ, minX + 15, minZ + 15);
@@ -155,8 +164,18 @@ public final class WorldBuilder {
         }
     }
 
+    private static SunkenSite.Stock sunkenStock() {
+        return SUNKEN_STOCK.get(DEEP, () -> new SunkenSite.Stock(Palette.in(DEEP), Palette.wornIn(DEEP), Design.in(List.of(DEEP))));
+    }
+
+    /** A city of the End, whatever state it is in. Not cheap the first time. */
+    public BrokenSite broken(BrokenCity city) {
+        BrokenLayout.Stock stock = BROKEN_STOCK.get(END, () -> new BrokenLayout.Stock(Palette.in(END), Palette.wornIn(END), Design.in(List.of(END))));
+        return broken.get(city, () -> new BrokenSite(city, planner.islands(), stock, sunkenStock()));
+    }
+
     SunkenSite sunken(SunkenCity city, boolean intact) {
-        SunkenSite.Stock stock = SUNKEN_STOCK.get(DEEP, () -> new SunkenSite.Stock(Palette.in(DEEP), Palette.wornIn(DEEP), Design.in(List.of(DEEP))));
+        SunkenSite.Stock stock = sunkenStock();
         return sunken.get(new SunkenPlace(city, intact), () -> new SunkenSite(city, stock, sea, intact));
     }
 

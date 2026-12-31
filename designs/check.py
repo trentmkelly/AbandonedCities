@@ -7,13 +7,13 @@ import os
 import re
 import zipfile
 
-from kit import DEEP_LOOT, HIDDEN_LOOT, HOLDS_WATER, JOBS, LIFE, LOOT, NOT_FULL, ROLES, SIDES, UNSEEN, neighbours, split
+from kit import DEEP_LOOT, END_LOOT, HIDDEN_LOOT, HOLDS_WATER, JOBS, LIFE, LOOT, NOT_FULL, ROLES, SIDES, UNSEEN, neighbours, split
 
-DEEPEST = {"deep": -12, "hidden": -16}
+DEEPEST = {"deep": -12, "hidden": -16, "end": -24}
 # The Nether has a roof
-HIGHEST = {"overworld": 110, "town": 60, "outpost": 24, "nether": 62, "deep": 44, "hidden": 36}
+HIGHEST = {"overworld": 110, "town": 60, "outpost": 24, "nether": 62, "deep": 44, "hidden": 36, "end": 64}
 # Share of the outside that should be made of roles
-ROLE_SHARE = {"overworld": 0.7, "town": 0.6, "outpost": 0.5, "nether": 0.7, "deep": 0.4, "hidden": 0.55}
+ROLE_SHARE = {"overworld": 0.7, "town": 0.6, "outpost": 0.5, "nether": 0.7, "deep": 0.4, "hidden": 0.55, "end": 0.6}
 PASSABLE = re.compile(r"^(air|water|cobweb|bush|fern|large_fern|leaf_litter|redstone_wire|tripwire_hook|lever|sugar_cane|bamboo|moss_carpet|end_rod|pointed_dripstone"
                       r"|dandelion|poppy|cornflower|azure_bluet|oxeye_daisy|allium|lily_of_the_valley|lilac|peony|wildflowers|sea_pickle|scaffolding|tripwire|hanging_roots|glow_lichen|flower_pot|dead_bush)$"
                       r"|_carpet$|_door$|_fence_gate$|_button$|_plate$|_sign$|_banner$|torch$|rail$|^ladder|vine$|_grass$|_bush$|_sapling$|_tulip$|_mushroom$|_coral$|_coral_fan$|_shelf$|_rod$|_petals$|^life:")
@@ -68,7 +68,7 @@ def problem(block):
     """What is wrong with a block's name or state, or None."""
     name, state = split(block)
     if name.startswith("loot:"):
-        return None if name[5:] in LOOT + ["deep/" + table for table in DEEP_LOOT] + ["hidden/" + table for table in HIDDEN_LOOT] and state.get("facing") in SIDES else "is not a chest we know"
+        return None if name[5:] in LOOT + ["deep/" + table for table in DEEP_LOOT] + ["hidden/" + table for table in HIDDEN_LOOT] + ["end/" + table for table in END_LOOT] and state.get("facing") in SIDES else "is not a chest we know"
     if name.startswith("life:"):
         _, kind, job = name.split(":")
         return None if kind in LIFE and job in JOBS else "is nobody we know"
@@ -91,18 +91,25 @@ def problem(block):
     return None
 
 
+def brink(design):
+    """The first row of a plot in the End that has land under it. Houses on a rim and docks reach out over nothing."""
+    return {"rim": design.size // 2, "dock": design.size - 5}.get(design.type, 0) if design.world == "end" else 0
+
+
 class Walker:
     """Moves like a player, on whole and half blocks. Feet are measured in halves."""
 
     def __init__(self, design):
         self.blocks, self.size = design.blocks, design.size
         # Huts on a bridge have nothing but water under them
-        self.ground = "air" if design.type.endswith("_hut") else "grass"
+        self.ground = "air" if design.type.endswith("_hut") or design.world == "end" and design.type == "hanging" else "grass"
+        # North of this line there is no land either
+        self.edge = brink(design)
         self.names = {block: split(block)[0] for block in set(design.blocks.values())}
 
     def at(self, x, y, z):
         block = self.blocks.get((x, y, z))
-        return block if block is not None else self.ground if y <= 0 else "air"
+        return block if block is not None else self.ground if y <= 0 and z >= self.edge else "air"
 
     @functools.lru_cache(None)
     def height(self, block):
@@ -218,7 +225,7 @@ def check(design):
             loose = [(x, y, z) for x, y, z in places if y > 0 and (x, y - 1, z) not in blocks and y > 1]
             if loose:
                 print(f"WARNING: {len(loose)} {name} would fall, such as {loose[0]}")
-        if design.world not in ("nether", "outpost", "deep", "hidden") and GLOWS.search(name) and "lit=false" not in block:
+        if design.world not in ("nether", "outpost", "deep", "hidden", "end") and GLOWS.search(name) and "lit=false" not in block:
             print(f"NOTE: {len(places)} {name} still glow in the dead city; use redstone_lamp for lights that went out")
         if name == "iron_door" and "open=true" not in block:
             print(f"WARNING: closed iron_door at {places[0]} cannot be opened by hand")
@@ -242,7 +249,8 @@ def check(design):
         print(f"{len(where)} different blocks, {top + 1} layers high; layer {top} touches the rock")
         return 0
     walker = Walker(design)
-    front = [(x, feet, size - 1) for x in range(max(0, design.entrance - 2), min(size, design.entrance + 3)) for feet in (2, 3, 1) if walker.stands(x, feet, size - 1)]
+    middle = size // 2
+    front = [(middle, 2, middle + 2)] if design.world == "end" and design.type == "hanging" else [(x, feet, size - 1) for x in range(max(0, design.entrance - 2), min(size, design.entrance + 3)) for feet in (2, 3, 1) if walker.stands(x, feet, size - 1)]
     if not front:
         print(f"ERROR: nobody can step onto the plot at the entrance, x {design.entrance - 2} to {design.entrance + 2} on z {size - 1}")
         return 1

@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESOURCES = os.path.join(ROOT, "planner/src/main/resources/abandonedcities")
 
 # Where the data of each world lies
-WORLDS = {"overworld": "", "town": "town", "outpost": "outpost", "nether": "nether", "deep": "deep", "hidden": "hidden"}
+WORLDS = {"overworld": "", "town": "town", "outpost": "outpost", "nether": "nether", "deep": "deep", "hidden": "hidden", "end": "end"}
 
 
 def output(world):
@@ -29,6 +29,8 @@ def output(world):
 
 SIDES = {"north": (0, -1), "east": (1, 0), "south": (0, 1), "west": (-1, 0)}
 ORDER = ["north", "east", "south", "west"]
+# Once around a pillar three blocks wide, clockwise from the south
+WINDING = [(0, 2), (-1, 2), (-2, 2), (-2, 1), (-2, 0), (-2, -1), (-2, -2), (-1, -2), (0, -2), (1, -2), (2, -2), (2, -1), (2, 0), (2, 1), (2, 2), (1, 2)]
 
 # Every role, with the block that stands in for it when checking
 ROLES = {
@@ -41,6 +43,8 @@ ROLES = {
 }
 WOODEN = ["stairs", "slab", "fence", "fence_gate", "door", "trapdoor", "button", "pressure_plate", "log", "leaves", "sign", "wall_sign",
           "hanging_sign", "wall_hanging_sign", "shelf"]
+# Only in the End: a lamp that is dark until its part of the city is whole again
+ROLES["lamp"] = "pearlescent_froglight"
 ROLES.update({"wood_" + shape: "oak_" + shape for shape in WOODEN})
 
 LOOT = ["home", "shop", "office", "warehouse", "medical", "armory", "tools", "books", "kitchen", "treasure"]
@@ -48,10 +52,12 @@ LOOT = ["home", "shop", "office", "warehouse", "medical", "armory", "tools", "bo
 DEEP_LOOT = ["home", "workshop", "temple", "records", "armory", "vault"]
 # And so does the hidden one
 HIDDEN_LOOT = ["home", "workshop", "pantry", "temple", "records", "vault"]
+# And the one in the End
+END_LOOT = ["home", "workshop", "cargo", "hall", "records", "vault"]
 # Real properties that the block's shape does not depend on, so that the game's own files do not list them
 # Who can live in a design. Villagers also have a job, or none
 LIFE = ["villager", "pillager", "vindicator", "iron_golem", "allay", "cat", "wolf", "chicken", "goat", "sheep", "pig", "cow", "rabbit", "parrot", "bee",
-        "guardian", "elder_guardian", "drowned", "copper_golem"]
+        "guardian", "elder_guardian", "drowned", "copper_golem", "shulker", "endermite"]
 JOBS = ["none", "armorer", "butcher", "cartographer", "cleric", "farmer", "fisherman", "fletcher", "leatherworker", "librarian", "mason", "shepherd",
         "toolsmith", "weaponsmith"]
 
@@ -136,7 +142,8 @@ def mirrored(block, axis):
 class Design:
     """A square plot, `size` blocks wide. Landmarks get their size from landmarks.json; monuments choose one. Whatever
     belongs in the Nether says so with `world="nether"`, what belongs in small towns with `world="town"`, and where people still live
-    with `world="outpost"`, together with a type and a size. In the sunken city, `world="deep"`, whatever is not drawn is water. In the hidden city it says `world="hidden"`."""
+    with `world="outpost"`, together with a type and a size. In the sunken city, `world="deep"`, whatever is not drawn is water. In the hidden city it says `world="hidden"`, and in the End
+    `world="end"`."""
 
     def __init__(self, id, name, type=None, size=None, entrance=None, monument=False, world="overworld"):
         self.id, self.name, self.monument, self.world = id, name, monument, world
@@ -302,11 +309,11 @@ class Design:
 
     def loot(self, x, y, z, table, facing="south"):
         """A chest that opens towards `facing`. Tables: home, shop, office, warehouse, medical, armory, tools, books,
-        kitchen, treasure. In the sunken city: see DEEP_LOOT, in the hidden one: see HIDDEN_LOOT."""
-        tables = {"deep": DEEP_LOOT, "hidden": HIDDEN_LOOT}.get(self.world, LOOT)
+        kitchen, treasure. In the sunken city: see DEEP_LOOT, in the hidden one: see HIDDEN_LOOT, in the End: see END_LOOT."""
+        tables = {"deep": DEEP_LOOT, "hidden": HIDDEN_LOOT, "end": END_LOOT}.get(self.world, LOOT)
         if table not in tables:
             raise ValueError(f"No loot table called {table}; there are {tables}")
-        self.set(x, y, z, f"loot:{self.world + '/' if self.world in ('deep', 'hidden') else ''}{table}[facing={facing}]")
+        self.set(x, y, z, f"loot:{self.world + '/' if self.world in ('deep', 'hidden', 'end') else ''}{table}[facing={facing}]")
 
     def life(self, x, y, z, kind, job="none"):
         """Somebody who lives here and stands on this spot when the place is first found. Keep it clear. For a job, place its block nearby
@@ -318,6 +325,26 @@ class Design:
     def socket(self, x, y, z, number):
         """A holder for one of the crystals that keep the sun of the hidden city alight. Only its temple has them, numbered from 0 to 6."""
         self.set(x, y, z, f"socket:{number}")
+
+    def stairwell(self, top, core="accent", step="trim"):
+        """The winding stairs of a building that hangs below an island: five wide, around the middle of the plot, from layer 0 up to layer `top`,
+        which must be the highest one of the design. The mod goes on with them through the rock up to the street. Once round is eight layers,
+        so floors on layers 0, 8 and 16 are left and entered on the south side. Call it last: it clears its way."""
+        cx = cz = self.size // 2
+        for y in range(0, top + 1):
+            for dx in range(-2, 3):
+                for dz in range(-2, 3):
+                    self.set(cx + dx, y, cz + dz, core if max(abs(dx), abs(dz)) < 2 else "air")
+            if y % 4 == 2:
+                self.set(cx, y, cz + 1, "lamp")
+                self.set(cx, y, cz - 1, "lamp")
+        for j in range(0, top * 2 + 1):
+            dx, dz = WINDING[j % 16]
+            self.set(cx + dx, (j + 1) // 2, cz + dz, step if j % 2 == 0 else slab(step))
+        # Nobody falls out at the bottom
+        for dx, dz in WINDING:
+            if (dx, dz) != WINDING[0]:
+                self.set(cx + dx, 0, cz + dz, step)
 
     def tree(self, x, y, z, height=5, radius=2.3, leaves="wood_leaves", trunk="wood_log"):
         """A small round tree whose trunk starts at x, y, z."""
@@ -449,7 +476,7 @@ class Design:
         empty = "water" if self.world == "deep" else "air"
         self.blocks = {at: block for at, block in self.blocks.items() if block != empty or at[1] <= 0}
         self.connect()
-        if self.world == "hidden":
+        if self.world in ("hidden", "end"):
             self.hold()
         if self.world == "deep":
             self.soak()

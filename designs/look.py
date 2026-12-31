@@ -8,6 +8,7 @@
                        and in the Nether: nether_brick blood_brick blackstone basalt bone warped obsidian
                        and in the sunken city: white black red
                        and in the hidden city: tuff clay rose
+                       and in the End: pale violet straw dark
     --walls 1          another pair of wall blocks from the same city
     --ending fire      ruined, by one of: flood quarantine fire exodus siege sand freeze overgrown; or intact, with the lights on
     --out FILE         where to put the picture (printed at the end)
@@ -17,6 +18,7 @@ import fcntl
 import glob
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -59,8 +61,13 @@ def compile_renderer():
     return folder
 
 
-def views(size, top):
-    """Cameras that see the whole plot from the street, from above and from behind."""
+def end_city(head):
+    """The stone of the age a building of the End belongs to."""
+    return "pale" if "home_first" in head else "dark" if "home_third" in head or '"heart"' in head else "violet"
+
+
+def views(size, top, low=0):
+    """Cameras that see the whole plot from the street, from above and from behind. With `low` they also look from out there where no land is."""
     middle = size / 2
     # Far enough that a ball around the whole building fits into the picture
     distance = 1.3 * math.hypot(size * 0.7, top / 2)
@@ -71,6 +78,12 @@ def views(size, top):
         return f"{name}:{x:.1f},{y:.1f},{z:.1f},{math.degrees(math.atan2(-dx, dz)):.1f},{math.degrees(math.atan2(-dy, math.hypot(dx, dz))):.1f}"
 
     far = size + max(size * 0.3, top * 0.55) + 2
+    if low:
+        half = (top + low) / 2
+        return [towards("Front, from the south-east and above", middle + away * 0.8, up, middle + away * 1.1, half),
+                towards("Back, from the north-west", middle - away, half + distance * 0.2, middle - away, half),
+                towards("From a bridge, north", middle + 4, half - distance * 0.1, middle - distance * 0.95, half),
+                towards("From below, north-east", middle + away * 0.7, low - distance * 0.45, middle - away * 0.9, half)]
     return [towards("From the street", middle, 3, far, 2 + top * 0.36),
             towards("Front, from the south-east", middle + away, up, middle + away, top * 0.45),
             towards("Back, from the north-west", middle - away, up, middle - away, top * 0.45),
@@ -104,7 +117,7 @@ def main():
         shots = [f"Layer {f:g}, north is up:{size / 2},{f + 4 + height:.1f},{size / 2 + 0.01},180,89.9,{int(f) + 4}" for f in options.floors]
         name = "floors"
     else:
-        shots = views(size, top)
+        shots = views(size, top, number("bottom") - 1 if re.search(r'"type":"(rim|dock|hanging)"', head) and world == "end" else 0)
         name = "outside"
     columns = 1 if len(shots) == 1 else 2
     width, tall = (900, 900) if options.floors else (960, 640)
@@ -115,7 +128,7 @@ def main():
     slot = open(os.path.join(PICTURES, f"slot{os.getpid() % 2}.lock"), "w")
     fcntl.flock(slot, fcntl.LOCK_EX)
     subprocess.run([java("java"), "-Xmx500m", "-XX:ActiveProcessorCount=6", "-Djava.awt.headless=true", "-cp", classes + os.pathsep + gson(),
-                    "io.github.trentmkelly.abandonedcities.builder.RenderDesign", client(), file, out, options.city or {"nether": "nether_brick", "deep": "white", "hidden": "tuff"}.get(world, "red_brick"), options.walls, options.ending,
+                    "io.github.trentmkelly.abandonedcities.builder.RenderDesign", client(), file, out, options.city or {"nether": "nether_brick", "deep": "white", "hidden": "tuff", "end": end_city(head)}.get(world, "red_brick"), options.walls, options.ending,
                     str(columns), str(width), str(tall), *shots], check=True)
     print(out)
 

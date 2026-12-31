@@ -1,5 +1,6 @@
 package io.github.trentmkelly.abandonedcities.builder;
 
+import io.github.trentmkelly.abandonedcities.planner.FakeEnd;
 import io.github.trentmkelly.abandonedcities.planner.FakeNether;
 import io.github.trentmkelly.abandonedcities.planner.NetherTerrain;
 import io.github.trentmkelly.abandonedcities.planner.Terrain;
@@ -20,8 +21,6 @@ import java.util.stream.IntStream;
 /** A square of generated blocks, and a walker that moves through it roughly as a player could. */
 final class TestWorld {
 
-    private static final int BOTTOM = -64;
-    private static final int HEIGHT = 372;
     private static final int MARGIN = 3;
     private static final Map<String, Boolean> PASSABLE = new ConcurrentHashMap<>();
     private static final Pattern THIN = Pattern.compile("^(air|light|water|lava|cobweb|soul_fire|crimson_roots|warped_roots|crimson_fungus|warped_fungus|nether_sprouts|weeping_vines|twisting_vines|bush|fern|large_fern|dead_bush|flower_pot|potted_[a-z_]+|leaf_litter|lever|sugar_cane|bamboo|end_rod|pointed_dripstone|tripwire_hook|tripwire|redstone_wire|sea_pickle|hanging_roots|cave_vines|cave_vines_plant|spore_blossom|torchflower|glow_lichen"
@@ -33,6 +32,8 @@ final class TestWorld {
     final int size;
     private final Terrain terrain;
     private final String[] blocks;
+    private final int bottom;
+    private final int height;
     final Set<String> loot = new HashSet<>();
     /** Everybody who lives here. */
     final List<Resident> residents = new ArrayList<>();
@@ -50,7 +51,10 @@ final class TestWorld {
         this.minX = (x >> 4) - radius << 4;
         this.minZ = (z >> 4) - radius << 4;
         this.size = (radius * 2 + 1) * 16;
-        this.blocks = new String[size * size * HEIGHT];
+        // Cities of the End are so wide that only the layers they use fit into memory
+        this.bottom = terrain instanceof FakeEnd ? 0 : -64;
+        this.height = terrain instanceof FakeEnd ? 160 : 372;
+        this.blocks = new String[size * size * height];
         IntStream.range(0, (radius * 2 + 1) * (radius * 2 + 1)).parallel().forEach(i -> {
             Chunk chunk = new Chunk(minX + i % (radius * 2 + 1) * 16, minZ + i / (radius * 2 + 1) * 16);
             builder.build(() -> chunk, chunk.minX, chunk.minZ, mood);
@@ -63,7 +67,9 @@ final class TestWorld {
         this.minX = -MARGIN;
         this.minZ = -MARGIN;
         this.size = design.size + MARGIN * 2;
-        this.blocks = new String[size * size * HEIGHT];
+        this.bottom = -64;
+        this.height = 372;
+        this.blocks = new String[size * size * height];
         for (int x = minX; x < minX + size; x++) {
             for (int z = minZ; z < minZ + size; z++) {
                 for (int y = design.bottom; y < Math.max(design.top, 1); y++) {
@@ -82,6 +88,17 @@ final class TestWorld {
         Chunk(int minX, int minZ) {
             this.minX = minX;
             this.minZ = minZ;
+            if (terrain instanceof FakeEnd end) {
+                boolean[][] rock = end.chunk(minX, minZ);
+                for (int i = 0; i < 256; i++) {
+                    for (int y = 0; y < rock[i].length; y++) {
+                        if (rock[i][y]) {
+                            set(minX + i % 16, y, minZ + i / 16, "end_stone");
+                        }
+                    }
+                }
+                return;
+            }
             FakeNether nether = terrain instanceof NetherTerrain ? new FakeNether(7) : null;
             for (int x = minX; x < minX + 16; x++) {
                 for (int z = minZ; z < minZ + 16; z++) {
@@ -93,7 +110,7 @@ final class TestWorld {
                         continue;
                     }
                     int surface = surface(x, z);
-                    for (int y = BOTTOM; y < Math.max(surface, terrain.seaLevel()); y++) {
+                    for (int y = bottom; y < Math.max(surface, terrain.seaLevel()); y++) {
                         set(x, y, z, y < surface ? "stone" : "water");
                     }
                 }
@@ -127,7 +144,7 @@ final class TestWorld {
 
         @Override
         public void set(int x, int y, int z, String block) {
-            if (x >> 4 == minX >> 4 && z >> 4 == minZ >> 4 && y >= BOTTOM && y < BOTTOM + HEIGHT) {
+            if (x >> 4 == minX >> 4 && z >> 4 == minZ >> 4 && y >= bottom && y < bottom + height) {
                 blocks[index(x, y, z)] = block;
             }
         }
@@ -161,7 +178,7 @@ final class TestWorld {
     }
 
     private int index(int x, int y, int z) {
-        return x - minX + (z - minZ) * size + (y - BOTTOM) * size * size;
+        return x - minX + (z - minZ) * size + (y - bottom) * size * size;
     }
 
     boolean contains(int x, int z) {
@@ -169,7 +186,7 @@ final class TestWorld {
     }
 
     String at(int x, int y, int z) {
-        if (!contains(x, z) || y < BOTTOM || y >= BOTTOM + HEIGHT) {
+        if (!contains(x, z) || y < bottom || y >= bottom + height) {
             return "bedrock";
         }
         String block = blocks[index(x, y, z)];

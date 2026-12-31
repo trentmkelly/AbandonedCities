@@ -328,3 +328,70 @@ it cannot hold. The code is in the package `sun`. No book in the game says any o
 
 **Loot**: `d.loot(x, y, z, table, facing)` with the tables `home`, `workshop`, `pantry`, `temple`, `records` and `vault`. Homes have one to three chests. Everything else has three to six, one of them a `vault` that is well
 hidden, behind the second way out for example, but can always be reached without breaking a block.
+
+## The broken city
+
+`Design("the_meadow", "Meadow hall", type="great", size=29, world="end")`, in `designs/end/landmarks/` or `designs/end/monuments/` (add two `..` to the path of `kit`).
+Far out in the End, spread over six to twelve islands with bridges between them, lies the last of the three. It has come apart: whole pieces of streets, rock and towers hang in the air where they were when
+it happened, and never fell. **Nothing in the game ever says what happened.** Show, never explain: no writing, no story that needs one.
+
+**Who they were**
+
+- When the sunken city went down, some of its people hid below the ground. These are the others: the ones who tried to *leave*. They took a round piece of the sea bed with them, with half a house on it, and landed here.
+- They were magicians, but not gods. **The land made the rules**: islands with ragged rims, a drop without end on every side, no water, no trees, no wind, no day. So they built bridges, buttresses under every house that reaches over the edge,
+  chains to hold the smaller islands, winches, landing stages, nets below the balconies. Draw such things. Nothing here floats as long as it is whole.
+- They stayed a very long time, and **changed**. Slowly they became tall, long-armed, silent and shy. They could no longer bear water, or being looked at. The city shows it from island to island, in three ages. Nobody may ever say so, and the design should not nudge: it is just how the
+  furniture is.
+
+**The three ages**, one for each distance from where they arrived. Great houses, docks and the like belong to the second age unless you have a better idea.
+
+| Age | Look at | Doorways | What it is like |
+| --- | --- | --- | --- |
+| first | `--city pale` | 2 or 3 high | White, smooth and curved like the old city, but patched with end stone and wearing thin. People of our size. Basins with water, windows to look out of, chairs, a mirror (a pane of `light_blue_stained_glass` in a frame, with `white_concrete` behind) |
+| second | `--city violet`, `--city straw` | 3 high | Purpur and end stone, in the spirit of the game's own end cities, but by better architects: towers that get wider as they rise, eaves turned up at the corners, thin stems, round windows. Doors are too tall for us, tables stand higher, shelves begin above our heads. Water is kept in a covered vessel, by the door, or not at all |
+| third | `--city dark` | 4 high | Black, slender, beautiful and strange. Ceilings of 6 to 8. Seats 2 blocks high, tables 3, hooks and handles out of our reach, narrow beds 4 long. Windows start above eye level or are `tinted_glass`. Mirrors hang behind cloth. Seats in one room never face each other. No water anywhere |
+
+**What they built with**
+
+- **Roles** are the stones of an age: at least 60% of the outside. `roof` is prismarine or purpur, with stairs and slabs. `trim` has stairs, slabs and walls. `grass` is bare end stone.
+- **`lamp`** is their light, a full block. It goes dark by itself where the city is broken and comes back when it is mended, so light rooms with it. `end_rod` burns always. Few others: `amethyst_cluster` never, no torches, no lanterns with fire, no `redstone_lamp`. The cold `sea_lantern` belongs to the first age only, one or two at most, brought from home.
+- Purples, magentas, black, cream; `purple_stained_glass`, `magenta_stained_glass`, `tinted_glass`, glazed terracotta in magenta and purple, `crying_obsidian` (rare), `obsidian`, `purpur_pillar[axis=y]`, `chorus_flower[age=5]` and `chorus_plant` in pots of
+  `end_stone` (they need end stone below them; `chorus_plant` joins up only if you name its sides), `chiseled_bookshelf`, `shulker_box`es in every colour as their cupboards and trunks, `ender_chest` (rare), `dragon_egg` never, `end_portal_frame` never.
+- **No beds**: they explode here. Draw one from slabs, wool and carpet. No blocks of diamond, emerald, iron, gold or netherite; up to 6 of `gold_block` in a landmark.
+- Vines and hanging lanterns need something to hang from. Chains are `iron_chain[axis=y]` or `[axis=x]`; for the big ones draw links of stone.
+- `d.life(x, y, z, "shulker")`: at most three in a great house or a dock, two on a rim, one in a hanging house, none in homes. They cling to a floor beside a wall, guarding something. Endermen come by themselves.
+
+**What a careful visitor may recognise**. Use one of these in about one design in two, without any emphasis:
+
+- **Pieces of home.** Behind glass, on a shelf, in a pot, on an altar: *one* block of `grass_block`, `dirt`, `sand`, `clay`, `melon`, `pumpkin`, `cactus`, `red_mushroom`, `podzol`, `gravel`, `mycelium`, a poppy or a dandelion on its bit of earth. Cared for like jewels. They went back for them, one block at a time.
+- `carved_pumpkin` on a hook or shelf beside the front door, in the second and third age, like an umbrella stand. For guests.
+- Hands. In the old city they are open and hold a light. Below the ground they are closed. Here they cover a face.
+- Rings within rings around a needle: whole and polished in the first age; in the second, one ring is missing; in the third only the needle is left.
+- They looked down, not up: seats, telescopes (`lightning_rod`, `end_rod`, `spyglass`-like shapes) and windows in the floor that point into the void below.
+- Marks on a door post, one above the other, at 1, 2 and 3 blocks: somebody measured the children.
+- An `amethyst_block`, cracked open and empty (a ring of them around nothing). They used up the last one to get here.
+
+**Loot**: `d.loot(x, y, z, table, facing)` with the tables `home`, `workshop`, `cargo`, `hall`, `records` and `vault`. Homes have one or two chests. Everything else has three to five, one of them a `vault` that takes some finding but can be reached without breaking a block.
+
+**Types.** Layer 0 is the ground, the front (south) looks at the street, and everything can be reached on foot, except where it says so. Many visitors fly, so all sides count, from below as well.
+
+| Type | Size | Highest layer | Where |
+| --- | --- | --- | --- |
+| `heart` | 45 | 62 | the middle of the largest island, one single design, entered from all four sides |
+| `great` | 25, 27, 29 or 31 | 44 | on the plateaus |
+| `rim` | 17, 19 or 21 | 28, lowest -20 | on the edge of an island. **There is land only below the southern half**; the northern half hangs over nothing. The mod adds plain masonry below it, but draw your own brackets, struts, balconies and bay windows out there: the back is the face of the house |
+| `dock` | 29, 31 or 33 | 36, lowest -20 | land only below the five southern rows. The rest reaches far out into the void: landing stages, cranes, nets, moored ships (they flew: think of the ship of the game's end cities, a slender hull with a carved bow, and do better) |
+| `hanging` | 17, 19 or 21 | 24, lowest -14 | hangs below an island like a chandelier. Nobody comes in from outside: the way in is a winding stair from the street through the rock. End your script with `d.stairwell(top)`, which draws it in the middle 5 by 5 columns; give it a wall around, 7 by 7, with an opening on the south side at layers 0, 8 and 16 where your floors are. Everything within that wall on layer `top` goes on up into the rock, so end in a broad collar of masonry there. The lowest tip should be beautiful: people on bridges see it from the side and below |
+| `home_first`, `home_second`, `home_third` | 11, 13 or 15 | 14, 22, 34 | along the streets, dozens of them, side by side. They make the skyline, so be bold with their outlines |
+| monuments: `plaza` | 9, 11 or 13 | 24 | where streets meet; seen from all sides |
+| monuments: `islet` | 9 or 11 | 16 | alone on a tiny island, reached by one bridge from the south |
+
+**It breaks by itself.** Draw everything whole. Where the disaster was, the mod cuts the city into chunks a dozen blocks wide, and moves them apart. So avoid relying on one long thin thing. In the heart, everything within 9 blocks of the middle always stays where it is.
+
+**What the mod adds by itself.** The same rule holds here: nothing in the game, in the README or in release notes explains any of it.
+
+- The round place on the first island (`SeaBed`) is a real piece of the sunken city: half of one of its houses, cut along a sphere, with dead coral around it. Every damaged sunken city is missing exactly that
+  sphere, with the other half of the same house beside the hole (`SunkenSite.bite`).
+- The three ages follow the way from there to the far side of the city.
+- Warm Crystals, the same as below the ground, fit into three sockets around the needle, and each makes a third of the city whole. The three in the city lie in the chests that take the most finding.
+- Where the city is whole, its endermen can bear to be looked at (`EndermanMixin`).

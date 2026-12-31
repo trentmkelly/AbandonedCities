@@ -45,6 +45,8 @@ final class SunkenSite {
     private final List<SunkenWall> walls;
     private final List<Prop> props = new ArrayList<>();
     private final List<SunkenSpike> spikes;
+    /** The middle of a round piece that is missing, together with half a house, or null. */
+    private final int[] bite;
 
     SunkenSite(SunkenCity city, Stock stock, int sea, boolean intact) {
         this.basin = new Basin(city, intact);
@@ -54,6 +56,7 @@ final class SunkenSite {
                 new SunkenWall(basin, 108, 12, 8, "smooth_stone", "light_gray_concrete"),
                 new SunkenWall(basin, 208, 8, 10, "waxed_exposed_cut_copper", "waxed_exposed_chiseled_copper"));
         settle(Rand.at(city.luck(), "lots", 0, 0));
+        this.bite = bite(Rand.at(city.luck(), "bite", 0, 0));
         furnish(Rand.at(city.luck(), "props", 0, 0));
         this.spikes = SunkenSpike.scatter(basin, Rand.at(city.luck(), "spikes", 0, 0));
     }
@@ -101,6 +104,36 @@ final class SunkenSite {
                 }
             }
         }
+    }
+
+    /** Chooses where the piece is missing: in the outer ring, half way between two avenues, where nothing else has happened. */
+    private int[] bite(Rand rand) {
+        Design house = SeaBed.house(stock);
+        int first = rand.nextInt(4);
+        int reach = (int) SeaBed.RADIUS + 1;
+        for (int tries = 0; tries < 40 && house != null; tries++) {
+            double angle = Math.toRadians((first + tries) * 90 + 45 + rand.between(-9, 9));
+            double distance = rand.between(174, 186);
+            int x = basin.x + (int) Math.round(Math.cos(angle) * distance);
+            int z = basin.z + (int) Math.round(Math.sin(angle) * distance);
+            SunkenLot rest = new SunkenLot(house, SeaBed.skin(stock), x + SeaBed.ASIDE, z, 0, Basin.Zone.OUTER_RING.height, basin, stock.worn);
+            boolean spared = true;
+            for (int dx = -reach; dx <= reach; dx += 2) {
+                for (int dz = -reach; dz <= reach; dz += 2) {
+                    spared &= !SeaBed.contains(dx, 0, dz) || Basin.zone(basin.distance(x + dx, z + dz)) == Basin.Zone.OUTER_RING && (basin.intact || basin.damage(x + dx, z + dz) == 0);
+                }
+            }
+            if (spared && lots.stream().noneMatch(lot -> !lot.design.type.equals("home") && (lot.isWithin(x, z, reach) || lot.overlaps(rest, 1)))) {
+                lots.removeIf(lot -> lot.overlaps(rest, 1) || lot.isWithin(x, z, reach));
+                lots.add(rest);
+                return basin.intact ? null : new int[]{x, rest.ground, z};
+            }
+        }
+        return null;
+    }
+
+    int[] bite() {
+        return bite;
     }
 
     /** Goes through all homes before any of them comes again. */
@@ -186,6 +219,15 @@ final class SunkenSite {
         for (Prop prop : props) {
             if (Math.abs(prop.x - canvas.minX() - 8) < 12 && Math.abs(prop.z - canvas.minZ() - 8) < 12) {
                 build(canvas, prop);
+            }
+        }
+        for (int x = canvas.minX(); x < canvas.minX() + 16 && bite != null; x++) {
+            for (int z = canvas.minZ(); z < canvas.minZ() + 16; z++) {
+                for (int up = -14; up <= 14 && Math.abs(x - bite[0]) <= 14 && Math.abs(z - bite[2]) <= 14; up++) {
+                    if (SeaBed.contains(x - bite[0], up, z - bite[2]) && bite[1] + up < sea) {
+                        canvas.set(x, bite[1] + up, z, Drowned.WATER);
+                    }
+                }
             }
         }
     }

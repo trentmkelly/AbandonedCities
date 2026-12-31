@@ -34,16 +34,20 @@ final class SavedOptions {
     /** The same for the sea, but only a distance, which is 0 for none. */
     private static final String SUNKEN = "sunken_spacing";
     private static final String HIDDEN = "hidden_spacing";
+    /** Like {@link #NETHER}. */
+    private static final String END = "end";
 
     /** What the config file holds. Anything may be missing from a file that an older version wrote. */
     private record Config(String comment, Integer citySpacing, Boolean towns, Boolean villagerOutposts, Boolean pillagerOutposts, Boolean vanillaVillages,
                           Boolean netherCities, Integer netherCitySpacing, Integer netherCitySize, Boolean sunkenCities, Integer sunkenCitySpacing,
-                          Boolean hiddenCities, Integer hiddenCitySpacing, Boolean hiddenCitiesJustLeft, Boolean repairableSun) {
+                          Boolean hiddenCities, Integer hiddenCitySpacing, Boolean hiddenCitiesJustLeft, Boolean repairableSun,
+                          Boolean endCities, Integer endCitySpacing, Boolean mendableEndCities, Boolean vanillaEndCities) {
     }
 
     /** What the game rules of a new world start with. */
     record Defaults(int citySpacing, boolean towns, boolean villagerOutposts, boolean pillagerOutposts, boolean vanillaVillages, boolean netherCities, int netherCitySpacing, int netherCitySize,
-                    boolean sunkenCities, int sunkenCitySpacing, boolean hiddenCities, int hiddenCitySpacing, boolean hiddenCitiesJustLeft, boolean repairableSun) {
+                    boolean sunkenCities, int sunkenCitySpacing, boolean hiddenCities, int hiddenCitySpacing, boolean hiddenCitiesJustLeft, boolean repairableSun,
+                    boolean endCities, int endCitySpacing, boolean mendableEndCities, boolean vanillaEndCities) {
     }
 
     private SavedOptions() {
@@ -52,7 +56,7 @@ final class SavedOptions {
     /** Null if this world was made without cities in that realm. */
     static WorldOptions load(ServerLevel level, Realm realm) {
         Path file = level.getServer().getWorldPath(LevelResource.ROOT).resolve(FILE);
-        // Both dimensions may ask at the same time, and share a file
+        // All dimensions may ask at the same time, and share a file
         synchronized (SavedOptions.class) {
             JsonObject saved = Files.exists(file) ? read(file, JsonObject.class) : null;
             GameRules rules = level.getGameRules();
@@ -86,10 +90,21 @@ final class SavedOptions {
                 }
                 write(file, saved);
             }
+            if (!saved.has(END)) {
+                if (rules.get(CityRules.END_CITIES)) {
+                    WorldOptions options = WorldOptions.forEnd(rules.get(CityRules.END_CITY_SPACING));
+                    saved.add(END, GSON.toJsonTree(options));
+                    AbandonedCities.LOG.info("Cities in the End about {} blocks apart", options.citySpacing());
+                } else {
+                    saved.addProperty(END, false);
+                }
+                write(file, saved);
+            }
             if (realm == Realm.OVERWORLD) {
                 return parse(file, saved, WorldOptions.class);
             }
-            return saved.get(NETHER).isJsonObject() ? parse(file, saved.getAsJsonObject(NETHER), WorldOptions.class) : null;
+            String part = realm == Realm.NETHER ? NETHER : END;
+            return saved.get(part).isJsonObject() ? parse(file, saved.getAsJsonObject(part), WorldOptions.class) : null;
         }
     }
 
@@ -104,7 +119,7 @@ final class SavedOptions {
     /** Reads the config file, and adds whatever is missing from it. */
     static Defaults defaults() {
         Path file = Platform.INSTANCE.configFolder().resolve(FILE);
-        Config old = Files.exists(file) ? read(file, Config.class) : new Config(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        Config old = Files.exists(file) ? read(file, Config.class) : new Config(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         Defaults defaults = new Defaults(
                 old.citySpacing != null ? within(old.citySpacing, CityRules.LEAST_SPACING, CityRules.MOST_SPACING) : WorldOptions.DEFAULT.citySpacing(),
                 old.towns == null || old.towns,
@@ -119,10 +134,15 @@ final class SavedOptions {
                 old.hiddenCities == null || old.hiddenCities,
                 old.hiddenCitySpacing != null ? within(old.hiddenCitySpacing, CityRules.LEAST_SUNKEN_SPACING, CityRules.MOST_SUNKEN_SPACING) : WorldOptions.HIDDEN_SPACING,
                 old.hiddenCitiesJustLeft == null || old.hiddenCitiesJustLeft,
-                old.repairableSun == null || old.repairableSun);
+                old.repairableSun == null || old.repairableSun,
+                old.endCities == null || old.endCities,
+                old.endCitySpacing != null ? within(old.endCitySpacing, CityRules.LEAST_END_SPACING, CityRules.MOST_SUNKEN_SPACING) : WorldOptions.END_SPACING,
+                old.mendableEndCities == null || old.mendableEndCities,
+                old.vanillaEndCities == null || old.vanillaEndCities);
         Config now = new Config(COMMENT, defaults.citySpacing, defaults.towns, defaults.villagerOutposts, defaults.pillagerOutposts,
                 defaults.vanillaVillages, defaults.netherCities, defaults.netherCitySpacing, defaults.netherCitySize, defaults.sunkenCities, defaults.sunkenCitySpacing,
-                defaults.hiddenCities, defaults.hiddenCitySpacing, defaults.hiddenCitiesJustLeft, defaults.repairableSun);
+                defaults.hiddenCities, defaults.hiddenCitySpacing, defaults.hiddenCitiesJustLeft, defaults.repairableSun,
+                defaults.endCities, defaults.endCitySpacing, defaults.mendableEndCities, defaults.vanillaEndCities);
         if (!now.equals(old)) {
             write(file, now);
         }

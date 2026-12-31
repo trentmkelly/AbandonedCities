@@ -23,6 +23,8 @@ public record WorldOptions(int citySpacing, double cityChance, int minCityRadius
     public static final int SUNKEN_SPACING = 16000;
     /** Normal distance between hidden cities. */
     public static final int HIDDEN_SPACING = 12000;
+    /** Normal distance between cities in the End. */
+    public static final int END_SPACING = 6000;
     public static final WorldOptions DEFAULT = withSpacing(4000);
 
     public WorldOptions {
@@ -44,6 +46,11 @@ public record WorldOptions(int citySpacing, double cityChance, int minCityRadius
     public static WorldOptions forNether(int citySpacing, int maxCityRadius) {
         int max = Math.max(64, Math.min(maxCityRadius, (int) (citySpacing * 0.42)));
         return new WorldOptions(citySpacing, 0.9, Math.max(64, (int) (max * 0.5)), max, Math.max(700, citySpacing / 2), 0, false, false, false, 0, 0);
+    }
+
+    /** The End only has cities of its own kind, about this far apart. */
+    public static WorldOptions forEnd(int citySpacing) {
+        return new WorldOptions(citySpacing, 0, 64, 64, 256, 0, false, false, false, 0, 0);
     }
 
     /** The same cities and highways with nothing in between. */

@@ -11,6 +11,9 @@ final class Skin {
     /** Roles that show their age. Shapes such as stairs do not, because they would stop fitting. */
     private static final Set<String> WEARS = Set.of("wall", "accent", "trim", "foundation", "flat_roof", "floor", "paving", "road", "cobbles", "wood");
 
+    /** What lamps in the End are while they shine. */
+    static final String LAMP = "pearlescent_froglight";
+
     private final Map<String, String> roles = new HashMap<>();
     private final String wood;
 
@@ -36,6 +39,7 @@ final class Skin {
         roles.put("cobbles_slab", palette.cobblesSlab());
         roles.put("road", palette.road());
         roles.put("grass", palette.grass());
+        roles.put("lamp", LAMP);
         roles.put("wood", wood + "_planks");
         roles.put("wood_beam", wooden("stripped_" + wood + "_log"));
     }

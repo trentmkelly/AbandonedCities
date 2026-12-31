@@ -47,5 +47,15 @@
   "item.abandonedcities.warm_crystal": "Warm Crystal",
   "block.abandonedcities.crystal_socket": "Socket",
   "biome.abandonedcities.hidden_city": "Hidden City",
-  "biome.abandonedcities.hidden_city_dark": "Hidden City"
+  "biome.abandonedcities.hidden_city_dark": "Hidden City",
+  "gamerule.abandonedcities.end_cities": "Cities in the End",
+  "gamerule.abandonedcities.end_cities.description": "Whether somebody once lived on the outer islands. Decided when the world is first opened; changing it later does nothing.",
+  "gamerule.abandonedcities.end_city_spacing": "Distance between cities in the End",
+  "gamerule.abandonedcities.end_city_spacing.description": "Average distance in blocks, where there are enough islands close together. Decided when the world is first opened; changing it later does nothing.",
+  "gamerule.abandonedcities.mendable_end_cities": "Mendable cities in the End",
+  "gamerule.abandonedcities.mendable_end_cities.description": "Whether players can put the cities of the End together again.",
+  "gamerule.abandonedcities.vanilla_end_cities": "Vanilla end cities",
+  "gamerule.abandonedcities.vanilla_end_cities.description": "Whether the game's own end cities are there too. Only affects chunks that have not been generated yet.",
+  "biome.abandonedcities.broken_city": "Broken City",
+  "biome.abandonedcities.mended_city": "Mended City"
 }

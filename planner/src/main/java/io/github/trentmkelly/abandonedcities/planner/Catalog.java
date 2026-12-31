@@ -39,6 +39,10 @@ public record Catalog(Realm realm, List<Trait> purposes, List<Trait> materials, 
     }
 
     public static Catalog of(Realm realm) {
+        if (realm == Realm.END) {
+            return new Catalog(realm, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), new NameParts(List.of(), List.of(), List.of()),
+                    List.of(), List.of(), List.of());
+        }
         Type traits = new TypeToken<List<Trait>>() { }.getType();
         Type landmarks = new TypeToken<List<LandmarkType>>() { }.getType();
         String in = realm.folder;

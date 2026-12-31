@@ -16,8 +16,8 @@ import java.util.Map;
 
 /**
  * Game rules, because players can set those on the screen that creates a world. Where cities are is settled the first
- * time a world is opened; only {@link #RUINED_CITIES}, {@link #JUST_LEFT}, {@link #REPAIRABLE_SUN} and
- * {@link #VANILLA_VILLAGES} can still be changed later.
+ * time a world is opened; only {@link #RUINED_CITIES}, {@link #JUST_LEFT}, {@link #REPAIRABLE_SUN},
+ * {@link #MENDABLE_END_CITIES}, {@link #VANILLA_VILLAGES} and {@link #VANILLA_END_CITIES} can still be changed later.
  */
 public final class CityRules {
 
@@ -27,6 +27,7 @@ public final class CityRules {
     static final int MOST_SIZE = 600;
     static final int LEAST_SUNKEN_SPACING = 4000;
     static final int MOST_SUNKEN_SPACING = 60000;
+    static final int LEAST_END_SPACING = 2500;
 
     private static final GameRuleCategory CATEGORY = GameRuleCategory.register(Identifier.fromNamespaceAndPath(AbandonedCities.MOD_ID, "cities"));
     private static final SavedOptions.Defaults DEFAULTS = SavedOptions.defaults();
@@ -60,12 +61,22 @@ public final class CityRules {
     /** Whether players can bring light back to a hidden city. */
     public static final GameRule<Boolean> REPAIRABLE_SUN = yesOrNo(DEFAULTS.repairableSun());
 
+    /** Whether there are cities on the outer islands of the End. */
+    static final GameRule<Boolean> END_CITIES = yesOrNo(DEFAULTS.endCities());
+    static final GameRule<Integer> END_CITY_SPACING = number(DEFAULTS.endCitySpacing(), LEAST_END_SPACING, MOST_SUNKEN_SPACING);
+    /** Whether players can put the cities of the End together again. */
+    public static final GameRule<Boolean> MENDABLE_END_CITIES = yesOrNo(DEFAULTS.mendableEndCities());
+    /** Whether the game's own end cities are still there too. */
+    static final GameRule<Boolean> VANILLA_END_CITIES = yesOrNo(DEFAULTS.vanillaEndCities());
+
     /** Every rule under the name it is registered with. */
     public static final Map<String, GameRule<?>> ALL = Map.ofEntries(Map.entry("ruined_cities", RUINED_CITIES), Map.entry("city_spacing", CITY_SPACING), Map.entry("towns", TOWNS),
             Map.entry("villager_outposts", VILLAGER_OUTPOSTS), Map.entry("pillager_outposts", PILLAGER_OUTPOSTS), Map.entry("vanilla_villages", VANILLA_VILLAGES),
             Map.entry("nether_cities", NETHER_CITIES), Map.entry("nether_city_spacing", NETHER_CITY_SPACING), Map.entry("nether_city_size", NETHER_CITY_SIZE),
             Map.entry("sunken_cities", SUNKEN_CITIES), Map.entry("sunken_city_spacing", SUNKEN_CITY_SPACING), Map.entry("hidden_cities", HIDDEN_CITIES),
-            Map.entry("hidden_city_spacing", HIDDEN_CITY_SPACING), Map.entry("hidden_cities_just_left", JUST_LEFT), Map.entry("repairable_sun", REPAIRABLE_SUN));
+            Map.entry("hidden_city_spacing", HIDDEN_CITY_SPACING), Map.entry("hidden_cities_just_left", JUST_LEFT), Map.entry("repairable_sun", REPAIRABLE_SUN),
+            Map.entry("end_cities", END_CITIES), Map.entry("end_city_spacing", END_CITY_SPACING), Map.entry("mendable_end_cities", MENDABLE_END_CITIES),
+            Map.entry("vanilla_end_cities", VANILLA_END_CITIES));
 
     private CityRules() {
     }

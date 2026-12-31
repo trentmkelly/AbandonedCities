@@ -3,8 +3,8 @@
 A Minecraft mod about ruined cities that were built for a reason, fit the land around them, and ended in a way you can
 still read from what is left. For Minecraft 26.4.1 on Fabric and NeoForge.
 
-**Status:** early, but cities generate, in the Overworld and in the Nether: streets, buildings with rooms and stairs, 62 kinds
-of specialty buildings, monuments, subways, highways between cities, small towns beside them, and here and there somebody who still lives there. Far out at sea there is something older. The End has no cities.
+**Status:** early, but cities generate, in the Overworld, the Nether and the End: streets, buildings with rooms and stairs, more than 70 kinds
+of specialty buildings, monuments, subways, highways between cities, small towns beside them, and here and there somebody who still lives there. Far out at sea there is something older.
 
 ## Towns and highways
 
@@ -41,7 +41,7 @@ A **regional map** shows the land for thousands of blocks around: cities with th
 hold it, it names the closest cities and points the way. It turns up in cities and in ordinary chests of the game, such as shipwrecks, and
 in the homes of village cartographers, who also sell both kinds of map.
 
-`/abandonedcities` (for operators) lists the nearest cities, towns, outposts, sunken and hidden cities of the dimension you are in.
+`/abandonedcities` (for operators) lists the nearest cities, towns, outposts, sunken, hidden and broken cities of the dimension you are in.
 
 ## Cities in the Nether
 
@@ -82,6 +82,20 @@ Two game rules change what you find, on top of **Ruined cities**, which counts h
 
 Existing worlds get hidden cities too. If the land above one was explored already, only the parts that were not will be there.
 
+## Cities in the End
+
+Far out among the outer islands somebody settled down, and had to make do with what was there: ragged islands, a drop on every side, and nothing that grows but chorus. So they built from
+island to island. Streets follow the lie of the land, houses lean out over the edge on brackets, some hang below it like chandeliers, and docks reach into the void. Eight kinds of bridges, from
+a bold arch or a hanging bridge to a row of shops, lead across the gaps. No two cities have the same islands, so no two are alike.
+
+Something happened there. Nothing has fallen down yet.
+
+Bring blocks, slow falling or wings, and mind whom you look at. As in other places of this kind, not everything that is broken has to stay broken. The biomes are `abandonedcities:broken_city` and
+`abandonedcities:mended_city`.
+
+The game's own end cities keep their distance, or stay away altogether if you turn off `abandonedcities:vanilla_end_cities`. In a world that already exists, cities appear in chunks of the End that have
+not been generated yet.
+
 ## Settings
 
 These are game rules, on the Create World screen under *More > Game Rules*:
@@ -103,9 +117,13 @@ These are game rules, on the Create World screen under *More > Game Rules*:
 | `abandonedcities:nether_cities` | true | Whether the Nether has cities. |
 | `abandonedcities:nether_city_spacing` | 2400 | Average distance between Nether cities, in Nether blocks. |
 | `abandonedcities:nether_city_size` | 420 | Radius of the largest Nether city, in blocks. |
+| `abandonedcities:end_cities` | true | Whether there are cities on the outer islands of the End. |
+| `abandonedcities:end_city_spacing` | 6000 | Average distance between cities in the End, in blocks. |
+| `abandonedcities:mendable_end_cities` | true | See above. Can be changed later. |
+| `abandonedcities:vanilla_end_cities` | true | Whether the game's own end cities are there too. Can be changed later, for chunks that have not been generated yet. |
 
 Where cities are is decided when a world is first opened, and kept in `abandonedcities.json` in the world's folder, since
-changing it would move every city. Worlds made before a rule existed keep going without what it adds, except for cities in the Nether, in the sea and below the ground, which get in nobody's way. `config/abandonedcities.json` sets what these rules start with in new worlds.
+changing it would move every city. Worlds made before a rule existed keep going without what it adds, except for cities in the Nether, in the End, in the sea and below the ground, which get in nobody's way. `config/abandonedcities.json` sets what these rules start with in new worlds.
 
 ## Cities without damage
 
@@ -134,6 +152,7 @@ specialty building drew into it, such as a survivors' camp, stays.
 - Outposts (`OutpostPlanner`) come after both: they settle on highways and never move them.
 - Sunken cities (`SunkenPlanner`) depend on nothing but the sea: each cell of a wide grid takes its loneliest deep spot, if it is lonely enough.
 - Hidden cities (`HiddenPlanner`) each belong to an ordinary city that wanted a subway, and lie beside it, never below any city, where the land is high enough everywhere.
+- Cities in the End (`BrokenPlanner`) look for the largest island with many others close by. They read the same density the game makes its islands from (`Islands`), without generating a chunk.
 - `CityMap` and `RegionMap` draw the maps players find. They use the same plan as the builder, so a map is right even where nobody has been.
 - No specialty building is guaranteed. Each has a chance, a place it wants to be, and traits that make it more or less
   likely. The tests check that every type can appear and that none always does.
@@ -159,6 +178,11 @@ specialty building drew into it, such as a survivors' camp, stays.
   only the wells are left. `Mood` holds both choices, damaged or not and long ago or just now, and may never change where anything is.
 - The game cannot light a cavern from one place: light fades by one level with each block. So the sun (`Lantern`) is only what people see. The light itself hangs in the air as invisible light blocks, eight apart,
   and in the biome `hidden_city`. Dark districts are `hidden_city_dark`, which is where monsters are. `Suns` in `common` turns one into the other, chunk by chunk, using the same functions that built the city.
+- Cities in the End fit the land, never the other way round. `IslandMap` finds the islands of a city and how far every place is from the edge. `Crossings` picks which of them to join with what kind of
+  bridge (`Span`), `Lanes` lays streets that climb no more than half a block at a time, and `BrokenLayout` settles buildings along them, over the edge and below it. `BrokenSite` draws the whole city, and `Shatter` then
+  cuts parts of it into pieces and moves them. A test walks the whole city and into every house, and another one goes from the ruin to every place that is needed to mend it.
+- Each third of such a city can be whole or not. `Mending` in `common` asks the same functions for both states and changes only what differs, so a mended city is the same, block for block, as one that never broke.
+  It leaves alone whatever players changed.
 - Damage comes from how the city ended and follows from the structure: corners give way, floors sag, panes break whole.
 
 ## Commands
@@ -180,7 +204,7 @@ Each city gets an overview and a `-streets` map at one pixel per block, with str
 It uses a made-up landscape, not real Minecraft terrain.
 
 `renderScene` takes pictures of blocks without starting the game. `-Pcity=?` lists the cities and towns of `-Pseed`. Then give part of a
-name and one or more cameras (and `-Pintact=true` for a city without damage, or `-Pnether=true` for a city of the Nether; `-Pcity=sunken` is the closest sunken city, and `-Pdrained=true` lets the water out of it; `-Pcity=hidden` is the first hidden city, with the heights of the world, and `-Precent=true` shows it as its people left it): `-Pcity=merstead -Pcameras=air:-250,130,250,-135,28`, meaning name:x,height,z,yaw,pitch from
+name and one or more cameras (and `-Pintact=true` for a city without damage, or `-Pnether=true` for a city of the Nether; `-Pcity=sunken` is the closest sunken city, and `-Pdrained=true` lets the water out of it; `-Pcity=hidden` is the first hidden city, with the heights of the world, and `-Precent=true` shows it as its people left it; `-Pend=true` is the first city of a made-up End, also with the heights of the world): `-Pcity=merstead -Pcameras=air:-250,130,250,-135,28`, meaning name:x,height,z,yaw,pitch from
 the centre. It reads textures from your own copy of the client, which Loom keeps in `~/.gradle/caches/fabric-loom`. To
 photograph a real world, use `-Pseed=saved -Pcity=path/to/region/folder` with in-game coordinates.
 

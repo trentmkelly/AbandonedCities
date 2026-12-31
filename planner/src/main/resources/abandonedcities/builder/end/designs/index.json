@@ -1,0 +1,39 @@
+{
+  "landmarks": [
+    "archive_tower",
+    "bridge_works",
+    "cells",
+    "down_glass",
+    "dry_baths",
+    "first_court",
+    "first_lean",
+    "first_shell",
+    "first_twins",
+    "lantern_house",
+    "net_loft",
+    "orchard_below",
+    "quiet_hall",
+    "second_bell",
+    "second_bridgehouse",
+    "second_chandler",
+    "second_stem",
+    "second_terraces",
+    "ship_cradle",
+    "sky_harbour",
+    "tall_school",
+    "the_meadow",
+    "the_needle",
+    "third_horn",
+    "third_reed",
+    "third_veil",
+    "winch_house"
+  ],
+  "monuments": [
+    "chorus_basin",
+    "far_lamp",
+    "hermit",
+    "hidden_face",
+    "lost_ring",
+    "poppy_shrine"
+  ]
+}

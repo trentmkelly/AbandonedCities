@@ -26,21 +26,25 @@ public final class RenderDesign {
 
     private static final String DEEP = "deep/";
     private static final String HIDDEN = "hidden/";
-    private static final int BOTTOM = -14;
+    private static final String END = "end/";
+    private static final int BOTTOM = -26;
     private static final int TOP = 130;
 
     private final Realm realm;
     /** On the bed of the sea, but shown without the water. */
     private final boolean deep;
+    /** On an island in the End. */
+    private final boolean end;
     private final Design design;
     private final Skin skin;
     /** Null shows the building as it was drawn. */
     private final Designed ruin;
     private final Blocks blocks;
 
-    private RenderDesign(Realm realm, boolean deep, Design design, Skin skin, Designed ruin, Blocks blocks) {
+    private RenderDesign(Realm realm, boolean deep, boolean end, Design design, Skin skin, Designed ruin, Blocks blocks) {
         this.realm = realm;
         this.deep = deep;
+        this.end = end;
         this.design = design;
         this.skin = skin;
         this.ruin = ruin;
@@ -61,7 +65,8 @@ public final class RenderDesign {
         Realm realm = Palette.all(Realm.NETHER).containsKey(args[3]) ? Realm.NETHER : Realm.OVERWORLD;
         boolean deep = Palette.in(DEEP).containsKey(args[3]);
         boolean hidden = Palette.in(HIDDEN).containsKey(args[3]);
-        Palette palette = (deep ? Palette.in(DEEP) : hidden ? Palette.in(HIDDEN) : Palette.all(realm)).get(args[3]);
+        boolean end = Palette.in(END).containsKey(args[3]);
+        Palette palette = (end ? Palette.in(END) : deep ? Palette.in(DEEP) : hidden ? Palette.in(HIDDEN) : Palette.all(realm)).get(args[3]);
         Skin skin = new Skin(palette, Skin.walls(palette, Integer.parseInt(args[4])));
         Designed ruin = null;
         if (!args[5].equals("new")) {
@@ -77,7 +82,7 @@ public final class RenderDesign {
         Graphics2D g = sheet.createGraphics();
         g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
         try (ZipFile client = new ZipFile(args[0])) {
-            RenderDesign render = new RenderDesign(realm, deep, design, skin, ruin, new Blocks(client));
+            RenderDesign render = new RenderDesign(realm, deep, end, design, skin, ruin, new Blocks(client));
             for (int i = 0; i < shots.length; i++) {
                 String title = shots[i].substring(0, shots[i].indexOf(':'));
                 double[] v = Arrays.stream(shots[i].substring(title.length() + 1).split(",")).mapToDouble(Double::parseDouble).toArray();
@@ -96,7 +101,7 @@ public final class RenderDesign {
     private BufferedImage photograph(int width, int height, double[] v) {
         int cut = v.length > 5 ? (int) v[5] : TOP;
         ConcurrentHashMap<Long, Tracer.Chunk> chunks = new ConcurrentHashMap<>();
-        Tracer tracer = new Tracer(blocks, BOTTOM, TOP, (cx, cz) -> chunks.computeIfAbsent((long) cx << 32 ^ cz & 0xffffffffL, key -> chunk(cx, cz, cut)));
+        Tracer tracer = new Tracer(blocks, BOTTOM, TOP, (cx, cz) -> chunks.computeIfAbsent((long) cx << 32 ^ cz & 0xffffffffL, key -> chunk(cx, cz, cut)), end ? Tracer.Sky.END : Tracer.Sky.DAY, null);
         return tracer.photograph(width, height, v[0], v[1], v[2], v[3], v[4]);
     }
 
@@ -121,6 +126,9 @@ public final class RenderDesign {
             }
             return block.startsWith(Building.LOOT) ? "chest" : block.startsWith(Design.LIFE) || block.equals("water") && deep ? "air" : block;
         }
+        if (end) {
+            return island(x, y, z);
+        }
         if (design.type.equals("hanging")) {
             // Its bridge leads south, and there is nothing below
             return y >= design.top ? "stone" : y == 0 && z >= design.size && Math.abs(x - design.entrance) < 2 ? "polished_tuff" : "air";
@@ -137,5 +145,20 @@ public final class RenderDesign {
         }
         int street = z - design.size;
         return y < 0 ? realm == Realm.NETHER ? "netherrack" : "dirt" : street >= 0 && street < 3 ? skin.block("paving") : street >= 3 && street < 10 ? skin.block("road") : skin.block("grass");
+    }
+
+    /** The land around a building in the End: a rim, a harbour or the underside of an island. */
+    private String island(int x, int y, int z) {
+        if (design.type.equals("hanging")) {
+            double off = Math.hypot(x - design.size / 2.0, z - design.size / 2.0);
+            return y >= design.top + Math.max(0, off - design.size * 0.45) * 0.4 && y < design.top + 14 && off < design.size * 1.6 ? "end_stone" : "air";
+        }
+        int edge = design.type.equals("rim") ? design.size / 2 : design.type.equals("dock") ? design.size - 5 : -99;
+        int land = z - edge + Math.floorMod(x * 7 + y * 3, 3) - 1;
+        if (y > 0 || edge != -99 && land < -y / 3) {
+            return "air";
+        }
+        int street = z - design.size;
+        return y == 0 && street >= 0 && street < 6 ? street == 0 || street == 5 ? skin.block("paving_2") : skin.block("paving") : "end_stone";
     }
 }

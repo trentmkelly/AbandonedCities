@@ -14,6 +14,18 @@ public final class Tracer {
     private static final double LAMP = 11.7;
     private static final Pattern GLOWS = Pattern.compile("froglight|shroomlight|lit=true|glowstone|lantern|end_rod");
 
+    /** What is above and around everything. */
+    public enum Sky {
+        DAY(0), NETHER(0x4a1712), CAVERN(0x2b221a), END(0x1c1426);
+
+        /** The only colour of it, unless it is the one of a day. */
+        final int colour;
+
+        Sky(int colour) {
+            this.colour = colour;
+        }
+    }
+
     public interface World {
         Chunk chunk(int cx, int cz);
     }
@@ -27,18 +39,17 @@ public final class Tracer {
     private final int bottom;
     private final int top;
     private final World world;
-    /** No sun, no sky, and a red haze instead. */
-    private final boolean nether;
+    private final Sky sky;
     /** Where the light of a cavern hangs, or null under the open sky. */
     private final double[] lamp;
 
     /** Nothing may stand below {@code bottom} or at {@code top} and above. */
     public Tracer(Blocks blocks, int bottom, int top, World world) {
-        this(blocks, bottom, top, world, false, null);
+        this(blocks, bottom, top, world, Sky.DAY, null);
     }
 
-    public Tracer(Blocks blocks, int bottom, int top, World world, boolean nether, double[] lamp) {
-        this.nether = nether;
+    public Tracer(Blocks blocks, int bottom, int top, World world, Sky sky, double[] lamp) {
+        this.sky = sky;
         this.lamp = lamp;
         this.blocks = blocks;
         this.bottom = bottom;
@@ -102,23 +113,25 @@ public final class Tracer {
             double[] sun = {SUN[0] / sunLength, SUN[1] / sunLength, SUN[2] / sunLength};
             if (lamp != null) {
                 light = GLOWS.matcher(model.name()).find() ? 1.1 : light * lampLight(hx, hy, hz);
-            } else if (!nether && cast(hx, hy, hz, sun, 0.02, 160, new Strike(), true) != null) {
+            } else if (sky == Sky.END) {
+                light = GLOWS.matcher(model.name()).find() ? 1.15 : light * 0.9;
+            } else if (sky != Sky.NETHER && cast(hx, hy, hz, sun, 0.02, 160, new Strike(), true) != null) {
                 light *= 0.55;
             }
             double haze = Math.min(1, Math.pow(strike.t / FAR, 1.8));
             double solid = model.opacity() * left;
-            int sky = sky(d);
+            int behind = sky(d);
             for (int i = 0; i < 3; i++) {
                 int shift = 16 - i * 8;
-                colour[i] += solid * ((pixel >> shift & 255) * light * (1 - haze) + (sky >> shift & 255) * haze);
+                colour[i] += solid * ((pixel >> shift & 255) * light * (1 - haze) + (behind >> shift & 255) * haze);
             }
             left -= solid;
             t = strike.t + (model.opacity() < 1 ? 1.0 : 0.001);
         }
-        int sky = sky(d);
+        int behind = sky(d);
         int rgb = 0;
         for (int i = 0; i < 3; i++) {
-            rgb = rgb << 8 | (int) Math.min(255, colour[i] + left * (sky >> 16 - i * 8 & 255));
+            rgb = rgb << 8 | (int) Math.min(255, colour[i] + left * (behind >> 16 - i * 8 & 255));
         }
         return rgb;
     }
@@ -134,11 +147,8 @@ public final class Tracer {
     }
 
     private int sky(double[] d) {
-        if (lamp != null) {
-            return 0x2b221a;
-        }
-        if (nether) {
-            return 0x4a1712;
+        if (sky != Sky.DAY) {
+            return sky.colour;
         }
         double h = Math.max(0, Math.min(1, d[1] * 1.6 + 0.1));
         return (int) (200 - 80 * h) << 16 | (int) (215 - 45 * h) << 8 | (int) (228 + 20 * h);

@@ -1,5 +1,6 @@
 package io.github.trentmkelly.abandonedcities.sun;
 
+import io.github.trentmkelly.abandonedcities.mend.Mending;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -15,7 +16,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 
-/** A holder for a warm crystal. What it does depends on where it stands, see {@link Suns}. */
+/** A holder for a warm crystal. What it does depends on where it stands, see {@link Suns} and {@link Mending}. */
 public final class CrystalSocketBlock extends Block {
 
     public static final BooleanProperty FILLED = BooleanProperty.create("filled");
@@ -36,8 +37,8 @@ public final class CrystalSocketBlock extends Block {
             return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
         if (level instanceof ServerLevel server) {
-            if (!Suns.accept(server, pos)) {
-                // It does not hold: either this is only an old piece of metal, or the sun may not be repaired in this world
+            if (!Suns.accept(server, pos) && !Mending.accept(server, pos)) {
+                // It does not hold: either this is only an old piece of metal, or nothing may be repaired in this world
                 server.playSound(null, pos, SoundEvents.COPPER_BULB_TURN_OFF, SoundSource.BLOCKS, 1, 0.6F);
                 return InteractionResult.SUCCESS_SERVER;
             }

@@ -1,9 +1,11 @@
 package io.github.trentmkelly.abandonedcities.worldgen;
 
 import io.github.trentmkelly.abandonedcities.AbandonedCities;
+import io.github.trentmkelly.abandonedcities.builder.BrokenSite;
 import io.github.trentmkelly.abandonedcities.builder.HiddenSite;
 import io.github.trentmkelly.abandonedcities.builder.Mood;
 import io.github.trentmkelly.abandonedcities.builder.WorldBuilder;
+import io.github.trentmkelly.abandonedcities.planner.BrokenCity;
 import io.github.trentmkelly.abandonedcities.planner.Catalog;
 import io.github.trentmkelly.abandonedcities.planner.Cavern;
 import io.github.trentmkelly.abandonedcities.planner.City;
@@ -56,6 +58,11 @@ public final class CityWorld {
             Identifier.fromNamespaceAndPath(AbandonedCities.MOD_ID, "hidden_city"));
     private static final ResourceKey<Biome> HIDDEN_CITY_DARK = ResourceKey.create(Registries.BIOME,
             Identifier.fromNamespaceAndPath(AbandonedCities.MOD_ID, "hidden_city_dark"));
+    private static final ResourceKey<Biome> BROKEN_CITY = ResourceKey.create(Registries.BIOME,
+            Identifier.fromNamespaceAndPath(AbandonedCities.MOD_ID, "broken_city"));
+    /** Where a city of the End is whole. Endermen are different there. */
+    public static final ResourceKey<Biome> MENDED_CITY = ResourceKey.create(Registries.BIOME,
+            Identifier.fromNamespaceAndPath(AbandonedCities.MOD_ID, "mended_city"));
     /** How open a cavern has to be to belong to the biome of its city, so that its rim is still that of the land around. */
     private static final double SETTLED = 0.35;
     /** Width of the outer slope of a sunken city that still belongs to the sea around it. */
@@ -65,15 +72,20 @@ public final class CityWorld {
     /** The same in the Nether, where fortresses sprawl much further. */
     private static final int NETHER_ELBOW_ROOM = 176;
 
+    /** The same for the game's own end cities, which grow in any direction. */
+    private static final int END_ELBOW_ROOM = 144;
+    /** Distance from the middle to where the biome of a city in the End begins. */
+    private static final int OUTER_ISLANDS = 304;
+
     /** How far a lake must stay away, which includes its own size. */
     private static final int LAKE = 32;
 
     private final long seed;
     private final Planner planner;
     private final WorldBuilder builder;
-    /** What cities of the Nether are in biome maps, or what sunken ones are in the Overworld. The others leave the land's own biomes alone. */
+    /** What cities of the Nether and the End are in biome maps, or what sunken ones are in the Overworld. The others leave the land's own biomes alone. */
     private final Holder<Biome> biome;
-    /** The biomes of hidden cities, with and without their sun. Null in the Nether. */
+    /** The biomes of hidden cities, with and without their sun, or in the End the one of cities that are whole. Null in the Nether. */
     private final Holder<Biome> lit;
     private final Holder<Biome> dark;
     private final Supplier<GameRules> rules;
@@ -119,6 +131,9 @@ public final class CityWorld {
         if (level.dimension() == Level.NETHER) {
             return createNether(level, settings);
         }
+        if (level.dimension() == Level.END) {
+            return createEnd(level, random, settings);
+        }
         if (level.dimension() != Level.OVERWORLD) {
             return NONE;
         }
@@ -148,6 +163,20 @@ public final class CityWorld {
                 level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(INFERNAL_CITY), null, null, level::getGameRules);
     }
 
+    private static CityWorld createEnd(ServerLevel level, RandomState random, NoiseGeneratorSettings settings) {
+        WorldOptions options = SavedOptions.load(level, Realm.END);
+        if (options == null) {
+            return NONE;
+        }
+        if (!VanillaIslands.fits(settings)) {
+            AbandonedCities.LOG.warn("The End has an unusual height in this world, so it will have no cities");
+            return NONE;
+        }
+        Planner planner = new Planner(level.getSeed(), new VanillaIslands(random, settings), options, Catalog.of(Realm.END));
+        return new CityWorld(level.getSeed(), planner, new WorldBuilder(level.getSeed(), planner, 0), level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(BROKEN_CITY),
+                level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(MENDED_CITY), null, level::getGameRules);
+    }
+
     public Realm realm() {
         return planner.realm();
     }
@@ -155,6 +184,11 @@ public final class CityWorld {
     /** Whether the game may still build villages of its own. */
     public boolean allowsVillages() {
         return rules.get().get(CityRules.VANILLA_VILLAGES);
+    }
+
+    /** Whether the game may still build end cities of its own. */
+    public boolean allowsEndCities() {
+        return rules.get().get(CityRules.VANILLA_END_CITIES);
     }
 
     /** Puts the biome of cities where they are, on top of the ones the land would have. */
@@ -170,6 +204,13 @@ public final class CityWorld {
             return sunken.isEmpty() ? biomes : (quartX, quartY, quartZ) -> sunken.stream().anyMatch(city ->
                     Math.hypot(QuartPos.toBlock(quartX) + 2 - city.x(), QuartPos.toBlock(quartZ) + 2 - city.z()) < SunkenCity.REACH - SHORE)
                     ? biome : biomes.getNoiseBiome(quartX, quartY, quartZ);
+        }
+        if (realm() == Realm.END) {
+            List<BrokenCity> broken = planner.brokenTouching(x, z, x + 15, z + 15);
+            Holder<Biome> own = mood().intact() ? lit : biome;
+            return broken.isEmpty() ? biomes : (quartX, quartY, quartZ) -> broken.stream().anyMatch(city ->
+                    Math.hypot(QuartPos.toBlock(quartX) + 2 - city.x(), QuartPos.toBlock(quartZ) + 2 - city.z()) < OUTER_ISLANDS)
+                    ? own : biomes.getNoiseBiome(quartX, quartY, quartZ);
         }
         List<City> near = planner.citiesTouching(x, z, x + 15, z + 15);
         if (near.isEmpty()) {
@@ -212,9 +253,23 @@ public final class CityWorld {
         return builder.hidden(city, mood());
     }
 
+    /** The city of the End around this place, or null. */
+    public BrokenCity brokenAt(int x, int z) {
+        return planner.brokenTouching(x, z, x, z).stream().findFirst().orElse(null);
+    }
+
+    public BrokenSite site(BrokenCity city) {
+        return builder.broken(city);
+    }
+
     /** What the biome of a hidden city becomes where its light returns. */
     public Holder<Biome> litBiome() {
         return lit;
+    }
+
+    /** What this biome becomes where a city of the End is whole again. */
+    public Holder<Biome> mended(Holder<Biome> biome) {
+        return biome.is(BROKEN_CITY) ? lit : biome;
     }
 
     public void build(ServerLevel level, ChunkAccess chunk) {
@@ -235,6 +290,13 @@ public final class CityWorld {
     /** True if a city or town, or the land right around it, covers this chunk. */
     public boolean isBuiltUp(ChunkPos pos) {
         return isCityWithin(pos.getMinBlockX() + 8, pos.getMinBlockZ() + 8, realm() == Realm.NETHER ? NETHER_ELBOW_ROOM : ELBOW_ROOM);
+    }
+
+    /** True if something the size of an end city could reach from here into a city of the End. */
+    public boolean isAmongIslands(ChunkPos pos) {
+        int x = pos.getMinBlockX() + 8;
+        int z = pos.getMinBlockZ() + 8;
+        return !planner.brokenTouching(x - END_ELBOW_ROOM, z - END_ELBOW_ROOM, x + END_ELBOW_ROOM, z + END_ELBOW_ROOM).isEmpty();
     }
 
     /** True if a sunken city, or whatever could reach into it from here, covers this chunk. */

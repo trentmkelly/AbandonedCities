@@ -50,6 +50,7 @@ public final class Planner {
     private final Memo<Cell, Road> townRoads = new Memo<>(2048);
     private final Memo<Cell, SunkenCity> sunken = new Memo<>(256);
     private final Memo<Cell, HiddenCity> hidden = new Memo<>(256);
+    private final Memo<Cell, BrokenCity> broken = new Memo<>(256);
     private final Memo<Cell, CityPlan> plans = new Memo<>(32);
     private final Memo<Cell, Cavern> caverns = new Memo<>(32);
     private final Memo<Cell, CityLayout> layouts = new Memo<>(12);
@@ -130,6 +131,32 @@ public final class Planner {
             }
         }
         return found;
+    }
+
+    /** All cities of the End of which some part could lie in the area. */
+    public List<BrokenCity> brokenTouching(int minX, int minZ, int maxX, int maxZ) {
+        if (!(terrain instanceof Islands land)) {
+            return List.of();
+        }
+        int size = options.citySpacing();
+        int reach = BrokenCity.REACH;
+        List<BrokenCity> found = new ArrayList<>();
+        for (int cx = Math.floorDiv(minX - reach, size); cx <= Math.floorDiv(maxX + reach, size); cx++) {
+            for (int cz = Math.floorDiv(minZ - reach, size); cz <= Math.floorDiv(maxZ + reach, size); cz++) {
+                int cellX = cx;
+                int cellZ = cz;
+                BrokenCity city = broken.get(new Cell(cx, cz), () -> new BrokenPlanner(seed, land, size).find(cellX, cellZ));
+                if (city != null && city.touches(minX, minZ, maxX, maxZ)) {
+                    found.add(city);
+                }
+            }
+        }
+        return found;
+    }
+
+    /** The land of the End, or null anywhere else. */
+    public Islands islands() {
+        return terrain instanceof Islands land ? land : null;
     }
 
     /** All hidden cities of which some part could lie in the area. */
@@ -362,6 +389,9 @@ public final class Planner {
     }
 
     private City cityAt(int cellX, int cellZ) {
+        if (realm() == Realm.END) {
+            return null;
+        }
         return cities.get(new Cell(cellX, cellZ), () -> {
             Rand rand = Rand.at(seed, "city", cellX, cellZ);
             if (!rand.chance(options.cityChance())) {

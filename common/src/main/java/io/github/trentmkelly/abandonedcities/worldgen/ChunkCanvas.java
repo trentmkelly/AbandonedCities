@@ -1,10 +1,8 @@
 package io.github.trentmkelly.abandonedcities.worldgen;
 
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.trentmkelly.abandonedcities.AbandonedCities;
 import io.github.trentmkelly.abandonedcities.builder.Canvas;
 import io.github.trentmkelly.abandonedcities.planner.Rand;
-import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -17,12 +15,9 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.villager.VillagerType;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.CrossCollisionBlock;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -36,25 +31,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.DoubleFunction;
 
 /** Writes straight into a chunk that has terrain but no light, features or heightmaps yet. */
 final class ChunkCanvas implements Canvas {
-
-    /**
-     * A parsed block.
-     *
-     * @param connects  true if it must look at its neighbours before it has its final shape
-     * @param bubbles   true if water above it turns into a column of bubbles
-     * @param sought    true if villagers look for it, such as beds and workplaces
-     */
-    private record Entry(BlockState state, boolean connects, boolean bubbles, boolean sought) {
-
-        Entry(BlockState state, boolean connects) {
-            this(state, connects, state.is(Blocks.MAGMA_BLOCK) || state.is(Blocks.SOUL_SAND), PoiTypes.hasPoi(state));
-        }
-    }
 
     private record Life(BlockPos at, String kind, String job) {
     }
@@ -62,7 +42,6 @@ final class ChunkCanvas implements Canvas {
     private static final double[] MIDDLE = {0.5, 0.5};
     /** Half the width of a golem, in blocks. */
     private static final double GOLEM = 0.7;
-    private static final ConcurrentHashMap<String, Entry> STATES = new ConcurrentHashMap<>();
 
     private final ChunkAccess chunk;
     private final long seed;
@@ -91,9 +70,7 @@ final class ChunkCanvas implements Canvas {
             surface[i] = chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, minX + x, minZ + z) + 1;
             BlockState ground = chunk.getBlockState(pos.set(minX + x, surface[i] - 1, minZ + z));
             top[i] = BuiltInRegistries.BLOCK.getKey(ground.getBlock()).getPath();
-            if (!STATES.containsKey(top[i])) {
-                STATES.put(top[i], new Entry(ground, false));
-            }
+            BlockName.learn(top[i], ground);
         }
     }
 
@@ -125,25 +102,22 @@ final class ChunkCanvas implements Canvas {
     @Override
     public void set(int x, int y, int z, String block) {
         if (isInside(x, y, z)) {
-            Entry entry = STATES.get(block);
-            if (entry == null) {
-                entry = STATES.computeIfAbsent(block, ChunkCanvas::parse);
-            }
-            chunk.getSection(chunk.getSectionIndex(y)).setBlockState(x & 15, y & 15, z & 15, entry.state, false);
-            if (entry.connects) {
+            BlockName entry = BlockName.of(block);
+            chunk.getSection(chunk.getSectionIndex(y)).setBlockState(x & 15, y & 15, z & 15, entry.state(), false);
+            if (entry.connects()) {
                 chunk.markPosForPostProcessing(pos.set(x, y, z));
             }
-            if (entry.bubbles) {
+            if (entry.bubbles()) {
                 bubbling.add(new BlockPos(x, y + 1, z));
             }
             if (!special.isEmpty() && special.remove(pos.set(x, y, z))) {
                 chunk.removeBlockEntity(pos);
             }
-            if (entry.state.hasBlockEntity()) {
+            if (entry.state().hasBlockEntity()) {
                 register(new BlockPos(x, y, z));
             }
-            if (entry.sought) {
-                sought.put(new BlockPos(x, y, z), entry.state);
+            if (entry.sought()) {
+                sought.put(new BlockPos(x, y, z), entry.state());
             } else if (!sought.isEmpty()) {
                 sought.remove(pos.set(x, y, z));
             }
@@ -217,7 +191,7 @@ final class ChunkCanvas implements Canvas {
             return;
         }
         set(x, y, z, block);
-        BlockState state = STATES.get(block).state;
+        BlockState state = BlockName.of(block).state();
         if (state.getBlock() instanceof EntityBlock entityBlock
                 && entityBlock.newBlockEntity(new BlockPos(x, y, z), state) instanceof RandomizableContainerBlockEntity container) {
             container.setLootTable(ResourceKey.create(Registries.LOOT_TABLE, Identifier.fromNamespaceAndPath(AbandonedCities.MOD_ID, loot)),
@@ -263,17 +237,5 @@ final class ChunkCanvas implements Canvas {
 
     private boolean isInside(int x, int y, int z) {
         return x >> 4 == minX >> 4 && z >> 4 == minZ >> 4 && y >= chunk.getMinY() && y <= chunk.getMaxY();
-    }
-
-    /** A block the game does not know is left out: an error here would leave the whole world waiting for this chunk. */
-    private static Entry parse(String block) {
-        try {
-            BlockState state = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, block.indexOf(':') < 0 ? "minecraft:" + block : block, false).blockState();
-            boolean shaped = state.getBlock() instanceof CrossCollisionBlock || state.getBlock() instanceof WallBlock;
-            return new Entry(state, shaped && (!block.contains("[") || block.endsWith("[waterlogged=true]")));
-        } catch (CommandSyntaxException e) {
-            AbandonedCities.LOG.error("Not a block: {}", block, e);
-            return new Entry(Blocks.AIR.defaultBlockState(), false);
-        }
     }
 }

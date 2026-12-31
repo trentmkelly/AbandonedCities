@@ -14,7 +14,7 @@ final class SunkenLot {
     final int minZ;
     private final Skin skin;
     private final int turns;
-    private final int ground;
+    final int ground;
     private final Basin basin;
     private final Map<String, List<String>> worn;
     private final boolean flooded;
@@ -43,7 +43,19 @@ final class SunkenLot {
     }
 
     boolean contains(int x, int z) {
-        return x >= minX && z >= minZ && x < minX + design.size && z < minZ + design.size;
+        return isWithin(x, z, 0);
+    }
+
+    boolean isWithin(int x, int z, int gap) {
+        return x >= minX - gap && z >= minZ - gap && x < minX + design.size + gap && z < minZ + design.size + gap;
+    }
+
+    int middleX() {
+        return minX + design.size / 2;
+    }
+
+    int middleZ() {
+        return minZ + design.size / 2;
     }
 
     int bottom() {

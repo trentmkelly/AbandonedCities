@@ -1,0 +1,50 @@
+{
+  "end_stone_bricks": [
+    "end_stone",
+    "end_stone"
+  ],
+  "smooth_quartz": [
+    "calcite",
+    "diorite"
+  ],
+  "quartz_bricks": [
+    "calcite",
+    "smooth_quartz"
+  ],
+  "calcite": [
+    "diorite",
+    "end_stone"
+  ],
+  "polished_diorite": [
+    "diorite",
+    "end_stone_bricks"
+  ],
+  "purpur_block": [
+    "purpur_pillar",
+    "end_stone_bricks"
+  ],
+  "polished_blackstone_bricks": [
+    "cracked_polished_blackstone_bricks",
+    "blackstone"
+  ],
+  "deepslate_tiles": [
+    "cracked_deepslate_tiles",
+    "cobbled_deepslate"
+  ],
+  "deepslate_bricks": [
+    "cracked_deepslate_bricks",
+    "end_stone"
+  ],
+  "polished_deepslate": [
+    "cobbled_deepslate",
+    "deepslate_bricks"
+  ],
+  "prismarine_bricks": [
+    "prismarine",
+    "dark_prismarine"
+  ],
+  "dark_prismarine": [
+    "prismarine_bricks",
+    "prismarine"
+  ]
+}
