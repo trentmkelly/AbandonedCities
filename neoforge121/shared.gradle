@@ -6,7 +6,8 @@ def api = pkg + '.legacy.Legacy'
 def mappings = [
     'CityCommand': [
         'import net.minecraft.commands.CommandPermissionLevels;': '',
-        'Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)': 'source -> source.hasPermission(2)'
+        'Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)': 'source -> source.hasPermission(2)',
+        'return describe(cities,': 'return ' + pkg + '.legacy.Locate.start(source, cities,'
     ],
     'VanillaTerrain': [
         'net.minecraft.world.level.levelgen.densityfunction.DensitySampler': 'net.minecraft.world.level.levelgen.DensityFunction',
@@ -36,7 +37,9 @@ def mappings = [
     ],
     'Residents': [
         'mob.put("equipment", equipment)': api + '.equip(mob, stack)',
-        'mob.putString("id", "minecraft:" + kind)': api + '.resident(mob, kind)'
+        'mob.putString("id", "minecraft:" + kind)': api + '.resident(mob, kind)',
+        'mob.put("home_pos", new IntArrayTag(new int[]{pos.getX(), pos.getY(), pos.getZ()}));': '',
+        'mob.putInt("home_radius", radius);': api + '.guard(mob, pos, radius);'
     ],
     'SunItems': [
         'block.sounds.BlockSoundSets': 'block.SoundType', 'BlockSoundSets.COPPER': 'SoundType.COPPER',

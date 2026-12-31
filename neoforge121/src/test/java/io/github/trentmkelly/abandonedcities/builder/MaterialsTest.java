@@ -1,6 +1,6 @@
 package io.github.trentmkelly.abandonedcities.builder;
 
-import io.github.trentmkelly.abandonedcities.legacy.Materials;
+import io.github.trentmkelly.abandonedcities.platform.Platform;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.registries.BuiltInRegistries;
 import org.junit.jupiter.api.Test;
@@ -40,7 +40,7 @@ class MaterialsTest {
         }
         var errors = new TreeSet<String>();
         for (String state : states) {
-            String mapped = Materials.block(state);
+            String mapped = Platform.INSTANCE.block(state);
             try {
                 BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), mapped, false);
             } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
