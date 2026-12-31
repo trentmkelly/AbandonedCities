@@ -214,3 +214,7 @@ photograph a real world, use `-Pseed=saved -Pcity=path/to/region/folder` with in
 
 The first loader build decompiles Minecraft, which can take 5 GB of memory. Set `CI=true` to skip that if you do not need
 Minecraft's source in your editor, and avoid `--parallel` for that first build.
+
+## License
+
+The original code and assets in Abandoned Cities are dedicated to the public domain under [CC0 1.0 Universal](LICENSE). Third-party materials, including Minecraft assets visible in screenshots, retain their respective rights.
