@@ -21,6 +21,8 @@ public record Town(City place, City near, Access access) {
     public record Access(int dirX, int dirZ, int gate, Highway highway, int point) {
     }
 
+    static final String INHABITED = "inhabited";
+
     /** Furthest that fields reach from the middle, as a multiple of the radius. */
     static final double REACH = 1.9;
 
@@ -46,6 +48,11 @@ public record Town(City place, City near, Access access) {
 
     public int gateZ() {
         return z() + access.dirZ * access.gate;
+    }
+
+    /** True for the few that made it. */
+    public boolean isInhabited() {
+        return place.identity().has(INHABITED);
     }
 
     /** How far from the middle anything of the town can be, in blocks. */

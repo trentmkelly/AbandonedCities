@@ -74,13 +74,13 @@ final class PrintedMaps extends SavedData {
     }
 
     /** The game's number for a sheet, or null if it is still being drawn. */
-    MapId print(ServerLevel level, OpenSheet open, CityMap map) {
+    MapId print(ServerLevel level, OpenSheet open, Supplier<Ink[]> picture) {
         MapId id = printed.get(open);
         if (id != null && level.getMapData(id) != null) {
             return id;
         }
-        byte[] picture = finished(drawing, open, () -> colour(map.draw(open.sheet())));
-        if (picture == null) {
+        byte[] colours = finished(drawing, open, () -> colour(picture.get()));
+        if (colours == null) {
             return null;
         }
         drawing.remove(open);
@@ -89,14 +89,14 @@ final class PrintedMaps extends SavedData {
             printed.put(open, id);
             setDirty();
         }
-        level.setMapData(id, data(level, open.sheet(), picture));
+        level.setMapData(id, data(level, open.sheet(), colours));
         return id;
     }
 
     private static <K, V> V finished(Map<K, CompletableFuture<V>> jobs, K key, Supplier<V> work) {
         CompletableFuture<V> job = jobs.computeIfAbsent(key, k -> CompletableFuture.supplyAsync(work, Util.backgroundExecutor()));
         if (job.isCompletedExceptionally()) {
-            AbandonedCities.LOG.error("Could not draw a city map", job.exceptionNow());
+            AbandonedCities.LOG.error("Could not draw a map", job.exceptionNow());
             // Stays in the list as something that never finishes, so that this is not tried 20 times a second
             jobs.put(key, new CompletableFuture<>());
             return null;
@@ -165,7 +165,8 @@ final class PrintedMaps extends SavedData {
         return null;
     }
 
-    private static double beyond(City city, double x, double z) {
+    /** How far it is to the outskirts. */
+    static double beyond(City city, double x, double z) {
         return Math.hypot(city.x() - x, city.z() - z) - city.radius();
     }
 }

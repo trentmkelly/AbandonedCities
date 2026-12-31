@@ -41,6 +41,9 @@ final class StreetBuilder {
         for (int x = canvas.minX(); x < canvas.minX() + 16; x++) {
             for (int z = canvas.minZ(); z < canvas.minZ() + 16; z++) {
                 column(x, z);
+                if (site.survivors() != null && canvas.isOpen(x, z)) {
+                    site.survivors().wall(canvas, x, z);
+                }
             }
         }
     }
@@ -258,6 +261,12 @@ final class StreetBuilder {
         int top = Math.max(building.top(), surface);
         for (int y = building.floor - 1; y < top; y++) {
             String block = y < building.top() ? building.blockAt(x, y, z) : AIR;
+            String own = site.survivors() == null || y > building.floor + 1 ? null : site.survivors().at(x, y, z);
+            if (own != null) {
+                Designed.put(canvas, x, y, z, own);
+                below = null;
+                continue;
+            }
             if (block == null || block.equals(AIR)) {
                 String filling = indoors(x, y, z, below);
                 canvas.set(x, y, z, filling);
@@ -287,9 +296,8 @@ final class StreetBuilder {
                 }
                 continue;
             }
-            if (block.startsWith(Building.LOOT)) {
-                String table = Skin.nameOf(block);
-                canvas.container(x, y, z, "chest" + block.substring(table.length()), table.substring(Building.LOOT.length()));
+            if (block.startsWith(Building.LOOT) || block.startsWith(Design.LIFE)) {
+                Designed.put(canvas, x, y, z, block);
                 below = null;
                 continue;
             }

@@ -26,11 +26,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.maps.MapId;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * A street map of the city it was found in. It is one of the game's own maps underneath, so holding it, item frames
@@ -38,11 +36,7 @@ import java.util.Set;
  */
 final class CityMapItem extends MapItem {
 
-    private static final String[] ARROWS = {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"};
-    private static final int NEARBY = 3;
-    private static final int TICKS_PER_LOOK = 10;
-    /** How far down somebody looks, in degrees, before the map is held up in full. */
-    private static final int RAISED = 25;
+    static final int TICKS_PER_LOOK = 10;
 
     CityMapItem(Properties properties) {
         super(properties);
@@ -72,9 +66,7 @@ final class CityMapItem extends MapItem {
         }
         show(stack, level, open, map);
         if (held && look) {
-            // Looking down lifts the map to where this text appears, so it is written in ink instead of light
-            boolean raised = player.getXRot() > RAISED && player.getItemInHand(InteractionHand.OFF_HAND).isEmpty();
-            player.sendOverlayMessage(new Guide(raised).whereabouts(map, open.sheet(), player.getX(), player.getZ()));
+            player.sendOverlayMessage(Guide.of(player).whereabouts(map, open.sheet(), player.getX(), player.getZ()));
         }
     }
 
@@ -100,7 +92,7 @@ final class CityMapItem extends MapItem {
         Style next = switch (open.sheet().style()) {
             case CITY -> Style.DISTRICT;
             case DISTRICT -> map.hasSubway() ? Style.SUBWAY : Style.CITY;
-            case SUBWAY -> Style.CITY;
+            case SUBWAY, REGION -> Style.CITY;
         };
         show(stack, server, open.turnedTo(map.sheet(next, player.getX(), player.getZ(), null)), map);
         return InteractionResult.SUCCESS;
@@ -121,7 +113,7 @@ final class CityMapItem extends MapItem {
             stack.set(CityItems.OPEN_SHEET, open);
         }
         // Until the new sheet is ready, the old one stays in view
-        MapId id = PrintedMaps.of(level).print(level, open, map);
+        MapId id = PrintedMaps.of(level).print(level, open, () -> map.draw(open.sheet()));
         if (id != null && !id.equals(stack.get(DataComponents.MAP_ID))) {
             stack.set(DataComponents.MAP_ID, id);
             stack.set(DataComponents.MAP_DECORATIONS, icons(map, open.sheet()));
@@ -153,48 +145,7 @@ final class CityMapItem extends MapItem {
         stack.set(DataComponents.LORE, new ItemLore(lines));
     }
 
-    private static Component line(MutableComponent text, ChatFormatting colour) {
+    static Component line(MutableComponent text, ChatFormatting colour) {
         return text.withStyle(style -> style.withItalic(false).withColor(colour));
-    }
-
-    /** Tells readers what is close by. */
-    private record Guide(boolean inInk) {
-
-        private static final int INK = 0x2B1A12;
-        private static final int RED_INK = 0x9A1E10;
-
-        Component whereabouts(CityMap map, Sheet sheet, double x, double z) {
-            City city = map.city();
-            double far = Math.hypot(city.x() - x, city.z() - z);
-            if (far > city.radius() * 1.5) {
-                return away(city.name(), far, new Place("", "", city.x(), city.z(), 0, 0, 0, 0).directionFrom(x, z));
-            }
-            boolean subway = sheet.style() == Style.SUBWAY;
-            MutableComponent text = Component.empty();
-            // One of each kind says more than three police stations
-            Set<String> seen = new HashSet<>();
-            for (Place place : CityMap.nearest(subway ? map.stations() : map.landmarks(), x, z, Integer.MAX_VALUE)) {
-                if (seen.size() == NEARBY || !seen.add(subway ? place.name() : place.id())) {
-                    continue;
-                }
-                if (seen.size() > 1) {
-                    text.append(paint(Component.literal("  ·  "), ChatFormatting.DARK_GRAY, INK));
-                }
-                double distance = place.distanceTo(x, z);
-                text.append(distance < 1 ? paint(Component.translatable("abandonedcities.map.here", place.name()), ChatFormatting.GOLD, RED_INK)
-                        : away(place.name(), distance, place.directionFrom(x, z)));
-            }
-            return text;
-        }
-
-        private Component away(String name, double distance, int direction) {
-            return paint(Component.translatable("abandonedcities.map.away", name,
-                    paint(Component.literal(ARROWS[direction]), ChatFormatting.GOLD, RED_INK),
-                    paint(Component.literal(Integer.toString((int) distance)), ChatFormatting.GRAY, INK)), ChatFormatting.WHITE, INK);
-        }
-
-        private Component paint(MutableComponent text, ChatFormatting light, int ink) {
-            return text.withStyle(style -> inInk ? style.withColor(ink).withoutShadow() : style.withColor(light));
-        }
     }
 }

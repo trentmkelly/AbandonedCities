@@ -19,10 +19,11 @@ import java.util.List;
  *
  * @param trades         what towns live on, in place of a purpose; empty where there are no towns
  * @param townLandmarks  specialty buildings of towns
+ * @param townEndings    what became of a few towns instead of what happened to the city nearby
  */
 public record Catalog(Realm realm, List<Trait> purposes, List<Trait> materials, List<Trait> traditions, List<Trait> fortunes,
                       List<Trait> endings, List<Trait> quirks, List<LandmarkType> landmarks, NameParts nameParts,
-                      List<Trait> trades, List<LandmarkType> townLandmarks) {
+                      List<Trait> trades, List<LandmarkType> townLandmarks, List<Trait> townEndings) {
 
     public record NameParts(List<String> starts, List<String> ends, List<String> townPatterns) {
     }
@@ -44,7 +45,8 @@ public record Catalog(Realm realm, List<Trait> purposes, List<Trait> materials, 
         return new Catalog(realm, read(in + "purposes", traits), read(in + "materials", traits), read(in + "traditions", traits),
                 read(in + "fortunes", traits), read(in + "endings", traits), read(in + "quirks", traits),
                 read(in + "landmarks", landmarks), read(in + "names", NameParts.class),
-                realm.hasTowns ? read(TOWN + "trades", traits) : List.of(), realm.hasTowns ? read(TOWN + "landmarks", landmarks) : List.of());
+                realm.hasTowns ? read(TOWN + "trades", traits) : List.of(), realm.hasTowns ? read(TOWN + "landmarks", landmarks) : List.of(),
+                realm.hasTowns ? read(TOWN + "endings", traits) : List.of());
     }
 
     private static <T> T read(String name, Type type) {

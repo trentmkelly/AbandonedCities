@@ -41,6 +41,10 @@ public interface Canvas {
     default void text(double x, double y, double z, int side, double scale, int colour, String text) {
     }
 
+    /** Lets somebody live here, such as a {@code villager} with the job {@code farmer}, or {@code none}. */
+    default void life(int x, int y, int z, String kind, String job) {
+    }
+
     /** Places a container filled from a loot table of this mod. */
     void container(int x, int y, int z, String block, String loot);
 }

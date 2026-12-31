@@ -155,6 +155,34 @@ between the cities, off the highway: one main street, a few houses, then fields.
 - **Hints of a story.** Somebody stayed longer than the rest, or passed through later. One corner may show it.
 - Keep files small: a plot of 24 to 56 with a clear idea beats one with everything in it. Two or three rounds are enough.
 
+## Outposts
+
+`Design("weaver", "Weaver's loft", type="villager_hut", size=9, world="outpost")`, in `designs/outpost/landmarks/` (add two `..` to the path of
+`kit`). Here people still live. They stay out of the cities, but build with what they carry home from them. Everything above holds, except for this:
+
+- **Show, never explain.** Nothing says what happened, when, or who is to blame. No writing, no story that needs one. Only how these people get by.
+  Nothing military-modern, nothing from science fiction: it must sit well beside any other mod.
+- **Lived in.** Nothing here gets ruined afterwards. Lights are on: `lantern`, `campfire`, candles with `lit=true`. Beds are made, the pot is on, washing
+  is out. Patched, improvised and cared for: no two walls match, but the flowers are watered.
+- **Salvage.** At least half of the outside is roles, which here are the materials of the closest city. The rest is what was found: car doors and panels
+  (coloured concrete, `iron_trapdoor`, `iron_bars`), tarpaulins and sails (wool, carpet), road signs (`blue_concrete`), pipes and gutters
+  (`lightning_rod`, copper), corrugated sheets, windows from ten different houses.
+- **Who lives there**: `d.life(x, y, z, "villager", "farmer")`, at most two villagers to a hut, each with a bed (`d.bed`) and the block of their
+  job. Animals are welcome, at most two. The game moves them about, so nothing they could fall off without a railing.
+
+Three types:
+
+- **`villager_hut`**, size 7, 9 or 11: hangs on the side of a highway bridge, over water, 5 to 13 blocks up. **The front (south) edge joins a boardwalk that
+  runs along the road**, level with layer 0, so the way in is on layer 1 at `d.entrance`. There is no ground: draw every floor, and give each edge a wall
+  or railing. Below, down to layer -5, belong its brackets, struts, stilts, nets, ropes, buckets on chains, hanging plants. Everything must be held up by
+  something believable that leads back to the south edge or down on stilts. Its neighbours stand beside it at any distance and angle, so all four sides are seen, mostly from
+  the road and from boats. Highest layer 16; most are one or two rooms and a roof that is used for something.
+- **`pillager_hut`**: the same, held by pillagers. From afar it should pass for the friendly kind. Up close it is not: dark oak, crossbow
+  slits, spikes of fence, targets, stolen things in heaps, grey and black cloth. `d.life(..., "pillager")`, at most two.
+- **`roadblock`**, size 17: stands in the middle of a highway, which is 13 wide and may run at any angle, so draw it in a circle: nothing beyond 8 blocks from the
+  middle. Traffic comes from the south and the north. Leave layer 0 undrawn, which is the road, apart from oil stains and the like. A player must be able to squeeze through on foot
+  from south to north. Highest layer 9.
+
 ## The Nether
 
 `Design("tribunal", "Hall of Judgement", world="nether")`, in `designs/nether/landmarks/` or `designs/nether/monuments/`

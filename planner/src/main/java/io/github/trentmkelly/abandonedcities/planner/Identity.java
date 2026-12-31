@@ -42,6 +42,11 @@ public record Identity(String name, Trait purpose, Trait material, Trait traditi
         return new Identity(name, trade, material, tradition, fortune, ending, ORDINARY);
     }
 
+    /** The same place, if it had ended in another way. */
+    Identity endedBy(Trait other) {
+        return new Identity(name, purpose, material, tradition, fortune, other, quirk);
+    }
+
     /** True if any part of the identity has this id. */
     public boolean has(String id) {
         return ids().contains(id);

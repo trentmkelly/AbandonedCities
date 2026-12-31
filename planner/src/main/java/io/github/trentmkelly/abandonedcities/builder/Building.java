@@ -7,7 +7,11 @@ import io.github.trentmkelly.abandonedcities.planner.Lot.Use;
 import io.github.trentmkelly.abandonedcities.planner.LotMap;
 import io.github.trentmkelly.abandonedcities.planner.Rand;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static io.github.trentmkelly.abandonedcities.builder.Decay.AIR;
 
@@ -263,6 +267,36 @@ final class Building implements Structure {
         int cx = x - minX;
         int cz = z - minZ;
         return cx < 0 || cz < 0 || cx >= width || cz >= length ? 0 : depth[cx + cz * width];
+    }
+
+    /** True where somebody can stand on the ground floor, apart from furniture. */
+    boolean isOpen(int x, int z) {
+        String low = depthAt(x, z) < 2 ? null : blockAt(x, floor, z);
+        return low != null && !low.endsWith("_terracotta") && !low.equals("light_gray_concrete") && !low.contains("_stairs") && !low.contains("_log")
+                && !low.contains("ladder") && !low.contains("_door") && !inCore(x, z, 0);
+    }
+
+    /** Every open column, as x and z, that can be walked to from the front door without going upstairs. */
+    Set<List<Integer>> hallways() {
+        Set<List<Integer>> seen = new HashSet<>();
+        Deque<List<Integer>> open = new ArrayDeque<>(List.of(List.of(doorX - SIDES[doorSide][0], doorZ - SIDES[doorSide][1])));
+        while (!open.isEmpty()) {
+            List<Integer> at = open.poll();
+            int x = at.getFirst();
+            int z = at.getLast();
+            if (depthAt(x, z) > 0 && AIR.equals(blockAt(x, floor, z)) && AIR.equals(blockAt(x, floor + 1, z)) && seen.add(at)) {
+                for (int[] side : SIDES) {
+                    open.add(List.of(x + side[0], z + side[1]));
+                }
+            }
+        }
+        return seen;
+    }
+
+    /** Like {@link #isOpen}, but not where something would block the way in or the stairs. */
+    boolean isRoomFor(int x, int z) {
+        return isOpen(x, z) && !inCore(x, z, 1) && Math.abs(x - doorX) + Math.abs(z - doorZ) > 3
+                && Math.floorMod(x + roomShift, roomSize) != 3 && Math.floorMod(z + roomShift * 2, roomSize) != 3;
     }
 
     private int count() {

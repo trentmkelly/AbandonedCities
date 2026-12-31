@@ -17,6 +17,9 @@ public final class CityMap {
     /** Width of a map in pixels, which is also the size of the game's own maps. */
     public static final int SIZE = 128;
 
+    /** The largest scale of any sheet. The game itself stops at 4. */
+    public static final int WIDEST = 9;
+
     /** How far apart icons are kept, in pixels. They are 8 wide themselves. */
     private static final double ICON_GAP = 7;
     private static final int SEA_MARGIN = 2;
@@ -25,7 +28,8 @@ public final class CityMap {
     /** Room for the icon of a station at the edge, in pixels. */
     private static final int STATION_MARGIN = 6;
 
-    public enum Style { CITY, DISTRICT, SUBWAY }
+    /** The first three are sheets of a city's map; for the last see {@link RegionMap}. */
+    public enum Style { CITY, DISTRICT, SUBWAY, REGION }
 
     /** What a pixel shows. The colours are all ones the game's maps have. */
     public enum Ink {
@@ -33,7 +37,8 @@ public final class CityMap {
         GROUND(0xd1b1a1), PARK(0x6d9930), SQUARE(0xd8af93), HOUSE(0xb4998b), BUILDING(0x937c71),
         TOWER(0x745c55), LANDMARK(0x7a3427), LANE(0xd9d9d3), STREET(0xfffcf5), AVENUE(0xf7e9a3), HIGHWAY(0xd87f33),
         FAINT(0xb4b2ad), RED(0xdc0000), BLUE(0x334cb2), GREEN(0x007c00), AMBER(0xba6e2c),
-        LAVA(0xbd3031), LAVA_SHORE(0x852122);
+        LAVA(0xbd3031), LAVA_SHORE(0x852122),
+        HILL(0xaea473), MOUNTAIN(0x837b56);
 
         public final int rgb;
 
@@ -253,6 +258,7 @@ public final class CityMap {
         private final int minX;
         private final int minZ;
         private final Ink[] pixels = new Ink[SIZE * SIZE];
+        private final Plate plate = new Plate(pixels);
 
         Drawing(Sheet sheet) {
             this.sheet = sheet;
@@ -267,7 +273,7 @@ public final class CityMap {
                 Ink land = land(minX + i % SIZE * block, minZ + i / SIZE * block);
                 pixels[i] = subway && land != Ink.PAPER && land != Ink.WATER ? Ink.GROUND : land;
             }
-            shores();
+            plate.shores();
             highways(subway ? Ink.FAINT : Ink.HIGHWAY);
             for (Kind kind : Kind.values()) {
                 Ink ink = ink(kind);
@@ -288,7 +294,7 @@ public final class CityMap {
                 decorate(subway);
             }
             if (planner.realm() == Realm.NETHER) {
-                Arrays.setAll(pixels, i -> pixels[i] == Ink.WATER ? Ink.LAVA : pixels[i] == Ink.SHORE ? Ink.LAVA_SHORE : pixels[i]);
+                plate.turnToLava();
             }
             return pixels;
         }
@@ -341,20 +347,6 @@ public final class CityMap {
                 case AVENUE, GRAND_AVENUE -> Ink.AVENUE;
                 case HIGHWAY -> Ink.HIGHWAY;
             };
-        }
-
-        private void shores() {
-            for (int i = 0; i < pixels.length; i++) {
-                int x = i % SIZE;
-                int z = i / SIZE;
-                if (pixels[i] == Ink.WATER && (isLand(x - 1, z) || isLand(x + 1, z) || isLand(x, z - 1) || isLand(x, z + 1))) {
-                    pixels[i] = Ink.SHORE;
-                }
-            }
-        }
-
-        private boolean isLand(int x, int z) {
-            return x >= 0 && z >= 0 && x < SIZE && z < SIZE && pixels[x + z * SIZE] != Ink.WATER && pixels[x + z * SIZE] != Ink.SHORE;
         }
 
         private void highways(Ink ink) {
@@ -427,12 +419,6 @@ public final class CityMap {
             }
         }
 
-        private void set(int x, int z, Ink ink) {
-            if (x >= 0 && z >= 0 && x < SIZE && z < SIZE) {
-                pixels[x + z * SIZE] = ink;
-            }
-        }
-
         /** A border, and the city's name and a compass wherever they hide least. */
         private void decorate(boolean subway) {
             String name = city.name().toUpperCase(Locale.ROOT);
@@ -440,26 +426,13 @@ public final class CityMap {
             int height = subway ? 17 : 11;
             int[] title = emptiest(width, height, null);
             int[] compass = emptiest(9, 13, new int[]{title[0], title[1], width, height});
-            for (int i = 0; i < SIZE; i++) {
-                set(i, 0, Ink.TOWER);
-                set(i, SIZE - 1, Ink.TOWER);
-                set(0, i, Ink.TOWER);
-                set(SIZE - 1, i, Ink.TOWER);
-            }
+            plate.border();
             box(title[0], title[1], width, height);
-            write(name, title[0] + (width - Lettering.width(name)) / 2, title[1] + 3);
+            plate.write(name, title[0] + (width - Lettering.width(name)) / 2, title[1] + 3);
             if (subway) {
-                write("SUBWAY", title[0] + (width - Lettering.width("SUBWAY")) / 2, title[1] + 9);
+                plate.write("SUBWAY", title[0] + (width - Lettering.width("SUBWAY")) / 2, title[1] + 9);
             }
-            String[] arrow = {"....#....", "...###...", "..#####..", ".#######.", "....#....", "....#...."};
-            for (int row = 0; row < arrow.length; row++) {
-                for (int column = 0; column < arrow[row].length(); column++) {
-                    if (arrow[row].charAt(column) == '#') {
-                        set(compass[0] + column, compass[1] + 6 + row, Ink.FRAME);
-                    }
-                }
-            }
-            write("N", compass[0] + 2, compass[1]);
+            plate.compass(compass[0], compass[1]);
         }
 
         private int[] emptiest(int width, int height, int[] taken) {
@@ -498,23 +471,8 @@ public final class CityMap {
             for (int dx = 0; dx < width; dx++) {
                 for (int dz = 0; dz < height; dz++) {
                     boolean edge = dx == 0 || dz == 0 || dx == width - 1 || dz == height - 1;
-                    set(x + dx, z + dz, edge ? Ink.FRAME : Ink.LABEL);
+                    plate.set(x + dx, z + dz, edge ? Ink.FRAME : Ink.LABEL);
                 }
-            }
-        }
-
-        private void write(String text, int x, int z) {
-            int at = x;
-            for (char letter : text.toCharArray()) {
-                String[] rows = Lettering.rows(letter);
-                for (int row = 0; row < rows.length; row++) {
-                    for (int column = 0; column < rows[row].length(); column++) {
-                        if (rows[row].charAt(column) == '#') {
-                            set(at + column, z + row, Ink.FRAME);
-                        }
-                    }
-                }
-                at += rows[0].length() + 1;
             }
         }
     }

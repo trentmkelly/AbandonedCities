@@ -16,7 +16,7 @@ import java.util.Map;
 
 /**
  * Game rules, because players can set those on the screen that creates a world. Where cities are is settled the first
- * time a world is opened; only {@link #RUINED_CITIES} can still be changed later.
+ * time a world is opened; only {@link #RUINED_CITIES} and {@link #VANILLA_VILLAGES} can still be changed later.
  */
 public final class CityRules {
 
@@ -34,6 +34,12 @@ public final class CityRules {
     static final GameRule<Integer> CITY_SPACING = number(DEFAULTS.citySpacing(), LEAST_SPACING, MOST_SPACING);
     /** Whether there are small towns along the highways of the Overworld. */
     static final GameRule<Boolean> TOWNS = yesOrNo(DEFAULTS.towns());
+    /** Whether villagers live on bridges and in a few of the towns. */
+    static final GameRule<Boolean> VILLAGER_OUTPOSTS = yesOrNo(DEFAULTS.villagerOutposts());
+    /** Whether pillagers hold bridges and block highways. */
+    static final GameRule<Boolean> PILLAGER_OUTPOSTS = yesOrNo(DEFAULTS.pillagerOutposts());
+    /** Whether the game's own villages are still there too. */
+    static final GameRule<Boolean> VANILLA_VILLAGES = yesOrNo(DEFAULTS.vanillaVillages());
     static final GameRule<Boolean> NETHER_CITIES = yesOrNo(DEFAULTS.netherCities());
     static final GameRule<Integer> NETHER_CITY_SPACING = number(DEFAULTS.netherCitySpacing(), LEAST_SPACING, MOST_SPACING);
     /** Radius of the largest city in the Nether, in blocks. */
@@ -41,6 +47,7 @@ public final class CityRules {
 
     /** Every rule under the name it is registered with. */
     public static final Map<String, GameRule<?>> ALL = Map.of("ruined_cities", RUINED_CITIES, "city_spacing", CITY_SPACING, "towns", TOWNS,
+            "villager_outposts", VILLAGER_OUTPOSTS, "pillager_outposts", PILLAGER_OUTPOSTS, "vanilla_villages", VANILLA_VILLAGES,
             "nether_cities", NETHER_CITIES, "nether_city_spacing", NETHER_CITY_SPACING, "nether_city_size", NETHER_CITY_SIZE);
 
     private CityRules() {

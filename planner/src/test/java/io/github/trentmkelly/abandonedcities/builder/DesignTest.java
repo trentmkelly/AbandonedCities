@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DesignTest {
 
     private static final int SMALLEST_ROOM = 8;
+    private static final Set<String> HUTS = Set.of("villager_hut", "pillager_hut");
     private static final Set<String> MONUMENTS = Set.of("park", "plaza", "ceiling");
 
     @Test
@@ -39,6 +40,10 @@ class DesignTest {
                     assertTrue(design.size <= 88 && design.top <= 50, design.id + " is too big to hang from a roof");
                 } else if (MONUMENTS.contains(type)) {
                     assertTrue(design.size <= 15, design.id + " is too big for a monument");
+                } else if (HUTS.contains(type)) {
+                    assertTrue(Set.of(7, 9, 11).contains(design.size) && design.names(0).stream().anyMatch(block -> block.startsWith(Design.LIFE)), design.id);
+                } else if (type.equals("roadblock")) {
+                    assertEquals(17, design.size, design.id);
                 } else {
                     assertEquals(sizes.get(type), design.size, design.id);
                 }

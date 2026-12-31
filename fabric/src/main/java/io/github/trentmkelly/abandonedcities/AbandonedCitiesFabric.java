@@ -1,9 +1,11 @@
 package io.github.trentmkelly.abandonedcities;
 
 import io.github.trentmkelly.abandonedcities.map.CityItems;
+import io.github.trentmkelly.abandonedcities.map.MapLoot;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
+import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -19,7 +21,16 @@ public final class AbandonedCitiesFabric implements ModInitializer {
         AbandonedCities.init();
         CommandRegistrationCallback.EVENT.register((dispatcher, context, environment) -> CityCommand.register(dispatcher));
         CityItems.register(AbandonedCitiesFabric::add);
-        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(tab -> tab.accept(CityItems.cityMap()));
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(tab -> {
+            tab.accept(CityItems.cityMap());
+            tab.accept(CityItems.regionMap());
+        });
+        LootTableEvents.MODIFY.register((table, builder, source, registries) -> {
+            // Data packs that replace a chest know what they want in it
+            if (source.isBuiltin()) {
+                MapLoot.extra(table.identifier()).ifPresent(builder::withPool);
+            }
+        });
     }
 
     @SuppressWarnings("unchecked")

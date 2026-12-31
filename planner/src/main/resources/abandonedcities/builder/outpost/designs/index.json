@@ -1,0 +1,26 @@
+{
+  "landmarks": [
+    "held_bunks",
+    "held_cage",
+    "held_fire",
+    "held_stores",
+    "held_toll",
+    "held_tower",
+    "hut_bell",
+    "hut_bus",
+    "hut_family",
+    "hut_fisher",
+    "hut_garden",
+    "hut_goats",
+    "hut_kitchen",
+    "hut_maps",
+    "hut_sails",
+    "hut_salvage",
+    "roadblock_1",
+    "roadblock_2",
+    "roadblock_3",
+    "roadblock_4",
+    "roadblock_5"
+  ],
+  "monuments": []
+}

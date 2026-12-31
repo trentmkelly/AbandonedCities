@@ -66,7 +66,7 @@ class WorldBuilderTest {
 
         Site site(Town town, boolean intact) {
             return new Site(7, planner.layout(town), Palette.all(planner.realm()).get(town.place().identity().material().id()),
-                    Palette.worn(planner.realm()), Design.all(planner.realm()), intact);
+                    Palette.worn(planner.realm()), Design.all(planner.realm()), intact || town.isInhabited());
         }
     }
 
@@ -430,7 +430,7 @@ class WorldBuilderTest {
             Place place = Place.of(seed);
             for (City city : place.cities) {
                 for (Highway highway : place.planner.highwaysOf(city)) {
-                    RoadBuilder builder = RoadBuilder.highway(7, place.terrain.seaLevel(), place.planner, highway, false);
+                    RoadBuilder builder = RoadBuilder.highway(7, place.terrain.seaLevel(), place.planner, highway, false, null);
                     double[] y = builder.heights();
                     List<Road.Point> points = highway.road().points();
                     for (int i = builder.firstPoint() + 1; i <= builder.lastPoint(); i++) {

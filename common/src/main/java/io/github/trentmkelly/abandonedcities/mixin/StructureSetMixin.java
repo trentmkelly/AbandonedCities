@@ -3,6 +3,7 @@ package io.github.trentmkelly.abandonedcities.mixin;
 import com.llamalad7.mixinextras.sugar.Local;
 import io.github.trentmkelly.abandonedcities.planner.Realm;
 import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
+import net.minecraft.tags.StructureTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.GenerationStep;
@@ -15,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Keeps villages, temples and the like from landing on top of a city. Whatever is underground may stay, except in the
- * Nether, where everything is.
+ * Nether, where everything is. Also leaves out villages altogether for players who do not want them.
  */
 @Mixin(StructureSet.class)
 abstract class StructureSetMixin {
@@ -26,7 +27,9 @@ abstract class StructureSetMixin {
         CityWorld cities = CityWorld.known(state.randomState());
         boolean surface = cities != null && (cities.realm() == Realm.NETHER || ((StructureSet) (Object) this).structures().stream()
                 .anyMatch(entry -> entry.structure().value().step() == GenerationStep.Decoration.SURFACE_STRUCTURES));
-        if (surface && cities.isBuiltUp(pos)) {
+        boolean unwanted = surface && !cities.allowsVillages() && ((StructureSet) (Object) this).structures().stream()
+                .anyMatch(entry -> entry.structure().is(StructureTags.VILLAGE));
+        if (unwanted || surface && cities.isBuiltUp(pos)) {
             info.setReturnValue(null);
         }
     }

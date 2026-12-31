@@ -19,6 +19,8 @@ public final class Planner {
     private static final int LONGEST_ROAD = 900;
     /** Roads shorter than this just bend towards the highway. Longer ones look for a good way through the land. */
     private static final int SHORT_ROAD = 260;
+    /** Share of the towns in which people still live. */
+    private static final double INHABITED = 0.2;
 
     private record Cell(int x, int z) {
     }
@@ -44,6 +46,7 @@ public final class Planner {
     private final Memo<Cell, Town> towns = new Memo<>(4096);
     private final Memo<Link, Highway> highways = new Memo<>(4096);
     private final Memo<Cell, List<Highway>> networks = new Memo<>(4096);
+    private final Memo<Link, List<Outpost>> outposts = new Memo<>(2048);
     private final Memo<Cell, Road> townRoads = new Memo<>(2048);
     private final Memo<Cell, CityPlan> plans = new Memo<>(32);
     private final Memo<Cell, Cavern> caverns = new Memo<>(32);
@@ -66,6 +69,14 @@ public final class Planner {
     /** Rough height of the land, before anything was built on it. */
     public double heightAt(int x, int z) {
         return terrain.height(x, z);
+    }
+
+    public int citySpacing() {
+        return options.citySpacing();
+    }
+
+    public int seaLevel() {
+        return terrain.seaLevel();
     }
 
     /** All cities whose centre lies in the area. */
@@ -194,19 +205,32 @@ public final class Planner {
         return false;
     }
 
+    /** What people built on this highway after the cities fell. */
+    public List<Outpost> outpostsOn(Highway highway) {
+        if (!realm().hasTowns || !options.villagerOutposts() && !options.pillagerOutposts()) {
+            return List.of();
+        }
+        return outposts.get(new Link(new Cell(highway.from().cellX(), highway.from().cellZ()), new Cell(highway.to().cellX(), highway.to().cellZ())),
+                () -> new OutpostPlanner(seed, terrain, options, highway, townsAround(highway)).plan());
+    }
+
     /** The towns whose road joins this highway. */
     public List<Town> townsOn(Highway highway) {
-        List<Road.Point> points = highway.road().points();
-        int minX = points.stream().mapToInt(Road.Point::x).min().orElseThrow();
-        int maxX = points.stream().mapToInt(Road.Point::x).max().orElseThrow();
-        int minZ = points.stream().mapToInt(Road.Point::z).min().orElseThrow();
-        int maxZ = points.stream().mapToInt(Road.Point::z).max().orElseThrow();
-        List<Town> found = new ArrayList<>(townsIn(minX - LONGEST_ROAD, minZ - LONGEST_ROAD, maxX + LONGEST_ROAD, maxZ + LONGEST_ROAD));
+        List<Town> found = new ArrayList<>(townsAround(highway));
         found.removeIf(town -> {
             Highway joined = town.access().highway();
             return joined == null || City.compare(joined.from(), highway.from()) != 0 || City.compare(joined.to(), highway.to()) != 0;
         });
         return found;
+    }
+
+    private List<Town> townsAround(Highway highway) {
+        List<Road.Point> points = highway.road().points();
+        int minX = points.stream().mapToInt(Road.Point::x).min().orElseThrow();
+        int maxX = points.stream().mapToInt(Road.Point::x).max().orElseThrow();
+        int minZ = points.stream().mapToInt(Road.Point::z).min().orElseThrow();
+        int maxZ = points.stream().mapToInt(Road.Point::z).max().orElseThrow();
+        return townsIn(minX - LONGEST_ROAD, minZ - LONGEST_ROAD, maxX + LONGEST_ROAD, maxZ + LONGEST_ROAD);
     }
 
     /** The minor road from the end of a town's main street to the highway, or null if none was ever built. */
@@ -341,6 +365,10 @@ public final class Planner {
             }
             SiteSurvey site = SiteSurvey.of(terrain, spot[0], spot[1]);
             Identity identity = Identity.forTown(rand, catalog, site, near == null ? null : near.identity(), roadside);
+            // Too small a town has nothing to defend, and one that no road leads to is never found
+            if (options.villagerOutposts() && radius > 70 && join != null && Rand.at(seed, "inhabited", cellX, cellZ).chance(INHABITED)) {
+                identity = identity.endedBy(catalog.townEndings().getFirst());
+            }
             return new Town(new City(cellX, cellZ, spot[0], spot[1], radius, site, identity, true), near, access);
         });
     }

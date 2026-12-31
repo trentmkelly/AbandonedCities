@@ -3,6 +3,7 @@ package io.github.trentmkelly.abandonedcities;
 import com.mojang.brigadier.CommandDispatcher;
 import io.github.trentmkelly.abandonedcities.planner.City;
 import io.github.trentmkelly.abandonedcities.planner.Identity;
+import io.github.trentmkelly.abandonedcities.planner.Outpost;
 import io.github.trentmkelly.abandonedcities.planner.Road;
 import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
 import net.minecraft.commands.CommandPermissionLevels;
@@ -13,7 +14,7 @@ import net.minecraft.network.chat.Component;
 import java.util.Comparator;
 import java.util.List;
 
-/** {@code /abandonedcities} lists the nearest cities and towns, and what became of them. */
+/** {@code /abandonedcities} lists the nearest cities, towns and outposts, and what became of them. */
 public final class CityCommand {
 
     private static final int SHOWN = 5;
@@ -53,7 +54,20 @@ public final class CityCommand {
                             town.x(), town.z(), (int) distance(town.place(), x, z), identity.purpose().name(), identity.ending().name(),
                             join == null ? "" : " Its road leaves the highway at %d, %d.".formatted(join.x(), join.z()))), false);
                 });
+        cities.planner().highwaysNear(x - 3000, z - 3000, x + 3000, z + 3000).stream().flatMap(highway -> cities.planner().outpostsOn(highway).stream())
+                .sorted(Comparator.comparingDouble(outpost -> distance(outpost, x, z))).limit(SHOWN)
+                .forEach(outpost -> source.sendSuccess(() -> Component.literal("%s at %d, %d (%d blocks away): %s.".formatted(
+                        outpost.kind() == Outpost.Kind.BRIDGE ? "Bridge" : "Roadblock", outpost.x(), outpost.z(), (int) distance(outpost, x, z),
+                        switch (outpost.holder()) {
+                            case VILLAGERS -> "Villagers";
+                            case PILLAGERS -> "Pillagers";
+                            case NOBODY -> "Nobody";
+                        })), false));
         return near.size();
+    }
+
+    private static double distance(Outpost outpost, int x, int z) {
+        return Math.hypot((double) outpost.x() - x, (double) outpost.z() - z);
     }
 
     private static double distance(City city, int x, int z) {

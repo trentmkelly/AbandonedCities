@@ -38,7 +38,7 @@ public final class RenderCityMaps {
             // From the largest city to the smallest
             City city = cities.get(i * (cities.size() - 1) / Math.max(1, count - 1));
             CityMap map = CityMap.of(planner, city);
-            for (CityMap.Style style : CityMap.Style.values()) {
+            for (CityMap.Style style : List.of(CityMap.Style.CITY, CityMap.Style.DISTRICT, CityMap.Style.SUBWAY)) {
                 if (style == CityMap.Style.SUBWAY && !map.hasSubway()) {
                     continue;
                 }

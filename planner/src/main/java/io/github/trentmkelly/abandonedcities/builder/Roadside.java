@@ -27,6 +27,9 @@ final class Roadside {
 
         /** @param forward  false for whoever travels towards the start */
         Spot at(double along, boolean forward);
+
+        /** True where somebody has cleared the road for their own ends. */
+        boolean isHeld(double along, boolean forward);
     }
 
     private interface Prop {
@@ -119,7 +122,7 @@ final class Roadside {
             int variant = rand.nextInt(1000);
             int facing = side(spot.dirX, spot.dirZ);
             boolean kept = !intact || variant % 4 == 0;
-            if (kept) {
+            if (kept && !way.isHeld(at, true) && !way.isHeld(at, false)) {
                 add(x, z, (canvas, cities) -> StreetProps.wreck(canvas, x, z, facing, variant, (int) Math.ceil(spot.y), PAINT,
                         intact, variant % 6 == 0, this::roll));
             }

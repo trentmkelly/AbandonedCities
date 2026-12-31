@@ -6,6 +6,7 @@ import io.github.trentmkelly.abandonedcities.builder.Canvas;
 import io.github.trentmkelly.abandonedcities.planner.Rand;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -15,6 +16,9 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.npc.villager.VillagerType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CrossCollisionBlock;
 import net.minecraft.world.level.block.EntityBlock;
@@ -25,8 +29,12 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.DoubleFunction;
@@ -34,10 +42,25 @@ import java.util.function.DoubleFunction;
 /** Writes straight into a chunk that has terrain but no light, features or heightmaps yet. */
 final class ChunkCanvas implements Canvas {
 
-    /** A parsed block, and whether it must look at its neighbours before it has its final shape. */
-    private record Entry(BlockState state, boolean connects) {
+    /**
+     * A parsed block.
+     *
+     * @param connects  true if it must look at its neighbours before it has its final shape
+     * @param sought    true if villagers look for it, such as beds and workplaces
+     */
+    private record Entry(BlockState state, boolean connects, boolean sought) {
+
+        Entry(BlockState state, boolean connects) {
+            this(state, connects, PoiTypes.hasPoi(state));
+        }
     }
 
+    private record Life(BlockPos at, String kind, String job) {
+    }
+
+    private static final double[] MIDDLE = {0.5, 0.5};
+    /** Half the width of a golem, in blocks. */
+    private static final double GOLEM = 0.7;
     private static final ConcurrentHashMap<String, Entry> STATES = new ConcurrentHashMap<>();
 
     private final ChunkAccess chunk;
@@ -48,6 +71,9 @@ final class ChunkCanvas implements Canvas {
     private final String[] top = new String[256];
     /** Where blocks stand that hold more than their state. */
     private final Set<BlockPos> special = new HashSet<>();
+    /** Whatever villagers will want to know about. */
+    private final Map<BlockPos, BlockState> sought = new HashMap<>();
+    private final List<Life> lives = new ArrayList<>();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
     ChunkCanvas(ChunkAccess chunk, long seed) {
@@ -110,6 +136,56 @@ final class ChunkCanvas implements Canvas {
             if (entry.state.hasBlockEntity()) {
                 register(new BlockPos(x, y, z));
             }
+            if (entry.sought) {
+                sought.put(new BlockPos(x, y, z), entry.state);
+            } else if (!sought.isEmpty()) {
+                sought.remove(pos.set(x, y, z));
+            }
+        }
+    }
+
+    /**
+     * Once everything is built, lets people move in, and tells the game where their beds and workplaces are. It only
+     * notices those by itself when a world is loaded again.
+     */
+    void settle(ServerLevel level) {
+        sought.forEach((at, state) -> level.updatePOIOnBlockStateChange(at, Blocks.AIR.defaultBlockState(), state));
+        if (chunk instanceof ProtoChunk proto) {
+            for (Life one : lives) {
+                BlockPos at = one.at;
+                String people = VillagerType.byBiome(chunk.getBiome(QuartPos.fromBlock(at.getX()), QuartPos.fromBlock(at.getY()), QuartPos.fromBlock(at.getZ())))
+                        .identifier().toString();
+                double[] spot = one.kind.equals("iron_golem") ? roomFor(at) : MIDDLE;
+                proto.addEntity(Residents.describe(at, spot[0], spot[1], one.kind, one.job, people, Rand.at(seed, "life" + at.getY(), at.getX(), at.getZ())));
+            }
+        }
+    }
+
+    /** Golems are wider than a block, so in the middle of one they may be stuck in the wall beside it. */
+    private double[] roomFor(BlockPos at) {
+        for (double[] spot : new double[][]{MIDDLE, {0, 0}, {1, 0}, {0, 1}, {1, 1}}) {
+            boolean free = true;
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    boolean touches = dx + 1 > spot[0] - GOLEM && dx < spot[0] + GOLEM && dz + 1 > spot[1] - GOLEM && dz < spot[1] + GOLEM;
+                    for (int up = 0; up < 3 && touches; up++) {
+                        int x = at.getX() + dx;
+                        int z = at.getZ() + dz;
+                        free &= !isSolid(x, at.getY() + up, z);
+                    }
+                }
+            }
+            if (free) {
+                return spot;
+            }
+        }
+        return MIDDLE;
+    }
+
+    @Override
+    public void life(int x, int y, int z, String kind, String job) {
+        if (isInside(x, y, z)) {
+            lives.add(new Life(new BlockPos(x, y, z), kind, job));
         }
     }
 

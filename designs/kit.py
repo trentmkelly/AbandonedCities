@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESOURCES = os.path.join(ROOT, "planner/src/main/resources/abandonedcities")
 
 # Where the data of each world lies
-WORLDS = {"overworld": "", "town": "town", "nether": "nether"}
+WORLDS = {"overworld": "", "town": "town", "outpost": "outpost", "nether": "nether"}
 
 
 def output(world):
@@ -45,6 +45,11 @@ ROLES.update({"wood_" + shape: "oak_" + shape for shape in WOODEN})
 
 LOOT = ["home", "shop", "office", "warehouse", "medical", "armory", "tools", "books", "kitchen", "treasure"]
 # Real properties that the block's shape does not depend on, so that the game's own files do not list them
+# Who can live in a design. Villagers also have a job, or none
+LIFE = ["villager", "pillager", "vindicator", "iron_golem", "allay", "cat", "wolf", "chicken", "goat", "sheep", "pig", "cow", "rabbit", "parrot", "bee"]
+JOBS = ["none", "armorer", "butcher", "cartographer", "cleric", "farmer", "fisherman", "fletcher", "leatherworker", "librarian", "mason", "shepherd",
+        "toolsmith", "weaponsmith"]
+
 UNSEEN = {"waterlogged", "persistent", "distance", "powered", "occupied", "note", "instrument", "triggered", "enabled", "signal_fire", "rotation", "has_book", "power", "moisture", "age", "stage", "lit"}
 
 
@@ -125,7 +130,8 @@ def mirrored(block, axis):
 
 class Design:
     """A square plot, `size` blocks wide. Landmarks get their size from landmarks.json; monuments choose one. Whatever
-    belongs in the Nether says so with `world="nether"`, and what belongs in small towns with `world="town"`."""
+    belongs in the Nether says so with `world="nether"`, what belongs in small towns with `world="town"`, and where people still live
+    with `world="outpost"`, together with a type and a size."""
 
     def __init__(self, id, name, type=None, size=None, entrance=None, monument=False, world="overworld"):
         self.id, self.name, self.monument, self.world = id, name, monument, world
@@ -291,6 +297,13 @@ class Design:
             raise ValueError(f"No loot table called {table}; there are {LOOT}")
         self.set(x, y, z, f"loot:{table}[facing={facing}]")
 
+    def life(self, x, y, z, kind, job="none"):
+        """Somebody who lives here and stands on this spot when the place is first found. Keep it clear. For a job, place its block nearby
+        (a composter for a farmer, a loom for a shepherd...), and give every villager a bed. Kinds: see LIFE, jobs: see JOBS."""
+        if kind not in LIFE or job not in JOBS:
+            raise ValueError(f"No {kind} with job {job}; there are {LIFE} and {JOBS}")
+        self.set(x, y, z, f"life:{kind}:{job}")
+
     def tree(self, x, y, z, height=5, radius=2.3, leaves="wood_leaves", trunk="wood_log"):
         """A small round tree whose trunk starts at x, y, z."""
         for lx in range(-3, 4):
@@ -428,7 +441,7 @@ def write_index(world):
 THIN = re.compile(r"_pane$|^iron_bars$|_bars$")
 NOT_FULL = re.compile(r"^(air|water|lava|snow|hopper|cauldron|composter|lectern|stonecutter|grindstone|brewing_stand|enchanting_table|dirt_path|fern|bush|cobweb"
                       r"|decorated_pot|bell|scaffolding|conduit|cake|lever|tripwire_hook|end_rod|heavy_core|moss_carpet|pointed_dripstone|bamboo|cactus|sugar_cane|large_fern)$"
-                      r"|anvil$|chest$|^loot:|_slab$|_stairs$|_carpet$|_door$|_trapdoor$|_bed$|_plate$|_button$|_grass$|_sign$|_head$|_skull$|_rod$|_shelf$|_banner$"
+                      r"|anvil$|chest$|^loot:|^life:|_slab$|_stairs$|_carpet$|_door$|_trapdoor$|_bed$|_plate$|_button$|_grass$|_sign$|_head$|_skull$|_rod$|_shelf$|_banner$"
                       r"|candle$|(?<!sea_)lantern$|^flower_pot$|^potted_|ladder$|torch$|rail$|vine$|campfire$|leaf_litter|_bush$|_sapling$|_tulip$|_mushroom$|_chain$|leaves$"
                       r"|_amethyst_bud$|_cluster$|_coral$|_coral_fan$|^(dandelion|poppy|cornflower|azure_bluet|oxeye_daisy|allium|lily_of_the_valley|lilac|peony|wildflowers|repeater|comparator|redstone_wire|sea_pickle|turtle_egg)$")
 

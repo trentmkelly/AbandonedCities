@@ -34,7 +34,7 @@ class CityMapTest {
     @Test
     void picturesShowTheCity() {
         for (CityMap map : MAPS) {
-            for (Style style : Style.values()) {
+            for (Style style : List.of(Style.CITY, Style.DISTRICT, Style.SUBWAY)) {
                 Ink[] pixels = map.draw(map.sheet(style, map.city().x(), map.city().z(), null));
                 assertEquals(CityMap.SIZE * CityMap.SIZE, pixels.length);
                 long land = Arrays.stream(pixels).filter(ink -> ink != Ink.PAPER && ink != Ink.WATER).count();

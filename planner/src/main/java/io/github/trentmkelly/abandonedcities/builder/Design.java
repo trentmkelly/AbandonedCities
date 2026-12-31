@@ -33,6 +33,9 @@ final class Design {
     private record Index(List<String> landmarks, List<String> monuments) {
     }
 
+    /** Marks where somebody lives; what follows is the kind of creature and its job, as in {@code life:villager:farmer}. */
+    static final String LIFE = "life:";
+
     private static final String[] NAMES = {"north", "east", "south", "west"};
 
     final String id;
@@ -85,7 +88,7 @@ final class Design {
     /** Every design that ships with the mod: buildings by the kind of landmark, monuments by the place they are meant for. */
     static Map<String, List<Design>> all(Realm realm) {
         Map<String, List<Design>> result = new HashMap<>();
-        for (String folder : realm.hasTowns ? List.of(realm.folder, "town/") : List.of(realm.folder)) {
+        for (String folder : realm.hasTowns ? List.of(realm.folder, "town/", "outpost/") : List.of(realm.folder)) {
             Index index = load(folder, "index", reader -> new Gson().fromJson(reader, Index.class));
             for (List<String> ids : List.of(index.landmarks, index.monuments)) {
                 for (String id : ids) {
@@ -100,6 +103,11 @@ final class Design {
     /** Every kind of block in it, after some clockwise quarter turns. */
     List<String> names(int turns) {
         return Arrays.asList(blocks[turns]).subList(1, blocks[turns].length);
+    }
+
+    /** True if this kind of creature lives there. */
+    boolean houses(String creature) {
+        return names(0).stream().anyMatch(block -> block.startsWith(LIFE + creature + ":"));
     }
 
     /** The loot tables of its chests. */

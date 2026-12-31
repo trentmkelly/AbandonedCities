@@ -10,9 +10,12 @@ package io.github.trentmkelly.abandonedcities.planner;
  * @param townSpacing    average distance between towns, in blocks
  * @param townChance     chance that a suitable spot actually got a town
  * @param extraHighways  false links cities sparsely, true adds alternative routes
+ * @param villagerOutposts  whether villagers live on some bridges and in some towns
+ * @param pillagerOutposts  whether pillagers hold some bridges and lie in wait on highways
  */
 public record WorldOptions(int citySpacing, double cityChance, int minCityRadius, int maxCityRadius,
-                           int townSpacing, double townChance, boolean extraHighways) {
+                           int townSpacing, double townChance, boolean extraHighways,
+                           boolean villagerOutposts, boolean pillagerOutposts) {
 
     public static final WorldOptions DEFAULT = withSpacing(4000);
 
@@ -28,18 +31,23 @@ public record WorldOptions(int citySpacing, double cityChance, int minCityRadius
     /** Cities of the Nether are closer together, because distances there count eight times, and never too big for its caves. */
     public static WorldOptions forNether(int citySpacing, int maxCityRadius) {
         int max = Math.max(64, Math.min(maxCityRadius, (int) (citySpacing * 0.42)));
-        return new WorldOptions(citySpacing, 0.9, Math.max(64, (int) (max * 0.5)), max, Math.max(700, citySpacing / 2), 0, false);
+        return new WorldOptions(citySpacing, 0.9, Math.max(64, (int) (max * 0.5)), max, Math.max(700, citySpacing / 2), 0, false, false, false);
     }
 
     /** The same cities and highways with nothing in between. */
     public WorldOptions withoutTowns() {
-        return new WorldOptions(citySpacing, cityChance, minCityRadius, maxCityRadius, townSpacing, 0, extraHighways);
+        return new WorldOptions(citySpacing, cityChance, minCityRadius, maxCityRadius, townSpacing, 0, extraHighways, villagerOutposts, pillagerOutposts);
+    }
+
+    /** The same world, held by nobody or only by some. */
+    public WorldOptions withOutposts(boolean villagers, boolean pillagers) {
+        return new WorldOptions(citySpacing, cityChance, minCityRadius, maxCityRadius, townSpacing, townChance, extraHighways, villagers, pillagers);
     }
 
     /** Scales sensibly from very rare cities to a nearly endless one. */
     public static WorldOptions withSpacing(int citySpacing) {
         int max = Math.min(720, (int) (citySpacing * 0.42));
         return new WorldOptions(citySpacing, 0.9, Math.max(64, (int) (max * 0.45)), Math.max(64, max),
-                Math.max(700, Math.min(1500, citySpacing / 2)), 0.55, false);
+                Math.max(700, Math.min(1500, citySpacing / 2)), 0.55, false, true, true);
     }
 }

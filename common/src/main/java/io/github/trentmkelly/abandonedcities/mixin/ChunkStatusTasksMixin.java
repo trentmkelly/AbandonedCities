@@ -29,7 +29,7 @@ abstract class ChunkStatusTasksMixin {
                                                                        @Local(argsOnly = true) WorldGenContext context) {
         CityWorld cities = CityWorld.of(context.level());
         return cities == null ? terrain : terrain.thenApply(chunk -> {
-            cities.build(chunk, context.level().getGameRules().get(CityRules.RUINED_CITIES));
+            cities.build(context.level(), chunk, context.level().getGameRules().get(CityRules.RUINED_CITIES));
             return chunk;
         });
     }

@@ -65,6 +65,16 @@ tasks.register('renderCityMaps', JavaExec) {
             rootProject.file('common/src/main/resources/assets/abandonedcities/textures/map/decorations').absolutePath, findProperty('cities') ?: '4')
 }
 
+tasks.register('renderRegionMaps', JavaExec) {
+    group = 'planner'
+    description = 'Draws the regional maps players find; the last one is of the Nether. Options: -Pseed=N -Pcount=N'
+    classpath = sourceSets.preview.runtimeClasspath
+    mainClass = 'io.github.trentmkelly.abandonedcities.preview.RenderRegionMaps'
+    systemProperty('java.awt.headless', 'true')
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    args(rootProject.file('maps/region-maps.png').absolutePath, findProperty('seed') ?: '1', findProperty('count') ?: '3')
+}
+
 tasks.register('renderScene', JavaExec) {
     group = 'planner'
     description = 'Takes pictures of a generated city. Options: -Pclient=JAR -Pseed=N -Pcity=NAME -Pintact=true -Pnether=true -Pcameras="name:x,height,z,yaw,pitch ..."'

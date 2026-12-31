@@ -16,5 +16,6 @@
   {"id": "gas_station", "name": "Petrol station", "tier": "CIVIC", "chance": 0.4, "size": 32, "siting": "GATE", "favours": {"truck_stop_town": 0, "motel_strip": 2, "remote": 0.4}},
   {"id": "diner", "name": "Diner", "tier": "CIVIC", "chance": 0.4, "size": 24, "siting": "CENTRE", "favours": {"truck_stop_town": 0.4, "motel_strip": 2}},
   {"id": "trailer_park", "name": "Trailer park", "tier": "CIVIC", "chance": 0.2, "size": 44, "siting": "EDGE", "favours": {"mining_camp": 2.5, "motel_strip": 2, "company_town": 1.5}},
-  {"id": "farmstead", "name": "Farm", "tier": "CIVIC", "chance": 0.1, "per_radius": 40, "size": 36, "siting": "EDGE", "favours": {"farm_town": 9, "cattle_town": 7, "company_town": 0.5, "mining_camp": 0}}
+  {"id": "farmstead", "name": "Farm", "tier": "CIVIC", "chance": 0.1, "per_radius": 40, "size": 36, "siting": "EDGE", "favours": {"farm_town": 9, "cattle_town": 7, "company_town": 0.5, "mining_camp": 0}},
+  {"id": "commons", "name": "Commons", "tier": "TRADE", "chance": 0.0001, "size": 28, "siting": "CENTRE", "favours": {"inhabited": 10000000}}
 ]

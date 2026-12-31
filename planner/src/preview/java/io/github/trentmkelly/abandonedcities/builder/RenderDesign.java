@@ -109,7 +109,7 @@ public final class RenderDesign {
         String drawn = !plot ? null : ruin != null ? ruin.blockAt(x, y, z) : design.at(x, y, z, 0);
         if (drawn != null) {
             String block = ruin != null ? drawn : skin.block(drawn);
-            return block.startsWith(Building.LOOT) ? "chest" : block;
+            return block.startsWith(Building.LOOT) ? "chest" : block.startsWith(Design.LIFE) ? "air" : block;
         }
         if (design.type.equals("ceiling")) {
             // Hangs from the rock

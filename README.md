@@ -4,7 +4,7 @@ A Minecraft mod about ruined cities that were built for a reason, fit the land a
 still read from what is left. For Minecraft 26.4.1 on Fabric and NeoForge.
 
 **Status:** early, but cities generate, in the Overworld and in the Nether: streets, buildings with rooms and stairs, 62 kinds
-of specialty buildings, monuments, subways, highways between cities, and small towns beside them. The End has no cities.
+of specialty buildings, monuments, subways, highways between cities, small towns beside them, and here and there somebody who still lives there. The End has no cities.
 
 ## Towns and highways
 
@@ -15,6 +15,19 @@ closest city, and usually ended like it. A country road joins it to the highway 
 Signs along the highway say how far it is to the next town and city, and billboards advertise what is really there.
 Survivors have written on some of them.
 
+## People
+
+Nobody lives in the cities. But a few people get by elsewhere, along the highways of the Overworld:
+
+- **Bridge villages.** A long highway bridge has become a street of huts over the water, with a market, beds, animals and a bell. Six to
+  twelve villagers live and work there.
+- **Toll bridges.** From afar they look much the same. The people do not.
+- **Roadblocks.** Some are held by pillagers, some are a friendly market stall, some have been empty for a long time.
+- **Towns that are still lived in.** About one in ten. A scrap wall around the middle, lights on, fields tended.
+
+They are ordinary villagers and pillagers, so they trade, work, sleep and breed like any others, also with other mods. Pillagers who are
+defeated do not come back. Game rules turn either off, and another one turns off the game's own villages.
+
 ## City maps
 
 Chests in a city may hold a **city map**, most often in libraries and shops. Unfold it to see the streets, the landmarks
@@ -24,7 +37,11 @@ table copies it.
 
 A city map found in a town shows the closest city.
 
-`/abandonedcities` (for operators) lists the nearest cities and towns of the dimension you are in.
+A **regional map** shows the land for thousands of blocks around: cities with their names, towns, highways, coasts and mountains. While you
+hold it, it names the closest cities and points the way. It turns up in cities and in ordinary chests of the game, such as shipwrecks, and
+in the homes of village cartographers, who also sell both kinds of map.
+
+`/abandonedcities` (for operators) lists the nearest cities, towns and outposts of the dimension you are in.
 
 ## Cities in the Nether
 
@@ -44,12 +61,15 @@ These are game rules, on the Create World screen under *More > Game Rules*:
 | `abandonedcities:ruined_cities` | true | See below. The only one that can be changed later. |
 | `abandonedcities:city_spacing` | 4000 | Average distance between cities, in blocks. 2000 is common, 10000 is very rare. |
 | `abandonedcities:towns` | true | Whether there are small towns in the Overworld. |
+| `abandonedcities:villager_outposts` | true | Whether villagers live on some bridges, at some roadblocks and in some towns. |
+| `abandonedcities:pillager_outposts` | true | Whether pillagers hold some bridges and roads. |
+| `abandonedcities:vanilla_villages` | true | Whether the game's own villages are there too. |
 | `abandonedcities:nether_cities` | true | Whether the Nether has cities. |
 | `abandonedcities:nether_city_spacing` | 2400 | Average distance between Nether cities, in Nether blocks. |
 | `abandonedcities:nether_city_size` | 420 | Radius of the largest Nether city, in blocks. |
 
 Where cities are is decided when a world is first opened, and kept in `abandonedcities.json` in the world's folder, since
-changing it would move every city. `config/abandonedcities.json` sets what these rules start with in new worlds.
+changing it would move every city. Worlds made before a rule existed keep going without what it adds. `config/abandonedcities.json` sets what these rules start with in new worlds.
 
 ## Cities without damage
 
@@ -75,7 +95,8 @@ specialty building drew into it, such as a survivors' camp, stays.
 - Content is data. Traits and specialty buildings live in `planner/src/main/resources/abandonedcities/planner`.
 - A town is planned as a very small city (`Town` holds one), with a planner of its own for streets and landmarks. Highways never depend on
   towns: they are drawn first, and towns settle beside them.
-- `CityMap` draws the maps players find. It uses the same plan as the builder, so a map is right even where nobody has been.
+- Outposts (`OutpostPlanner`) come after both: they settle on highways and never move them.
+- `CityMap` and `RegionMap` draw the maps players find. They use the same plan as the builder, so a map is right even where nobody has been.
 - No specialty building is guaranteed. Each has a chance, a place it wants to be, and traits that make it more or less
   likely. The tests check that every type can appear and that none always does.
 
@@ -102,6 +123,7 @@ specialty building drew into it, such as a survivors' camp, stays.
 ./gradlew :planner:test
 ./gradlew :planner:renderMaps -Pseed=1        # writes to maps/
 ./gradlew :planner:renderCityMaps -Pseed=1    # the maps players find, also in maps/
+./gradlew :planner:renderRegionMaps -Pseed=1  # and the regional ones
 ./gradlew :planner:renderScene -Pcity=? -Pclient=path/to/minecraft-client.jar
 ./gradlew :fabric:build :neoforge:build
 CI=true ./gradlew :fabric:runClient           # play it; CI=true is explained below

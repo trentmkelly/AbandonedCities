@@ -20,6 +20,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
@@ -28,6 +29,7 @@ import net.minecraft.world.level.levelgen.RandomState;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /** The cities of one dimension. */
 public final class CityWorld {
@@ -41,7 +43,7 @@ public final class CityWorld {
     }
 
     /** Stands for "looked at this dimension, and it cannot have cities". */
-    private static final CityWorld NONE = new CityWorld(0, null, null, null);
+    private static final CityWorld NONE = new CityWorld(0, null, null, null, null);
     private static final ResourceKey<Biome> INFERNAL_CITY = ResourceKey.create(Registries.BIOME,
             Identifier.fromNamespaceAndPath(AbandonedCities.MOD_ID, "infernal_city"));
     /** How open a cavern has to be to belong to the biome of its city, so that its rim is still that of the land around. */
@@ -59,12 +61,14 @@ public final class CityWorld {
     private final WorldBuilder builder;
     /** What cities are in biome maps, or null if they leave the land's own biomes alone. */
     private final Holder<Biome> biome;
+    private final Supplier<GameRules> rules;
 
-    private CityWorld(long seed, Planner planner, WorldBuilder builder, Holder<Biome> biome) {
+    private CityWorld(long seed, Planner planner, WorldBuilder builder, Holder<Biome> biome, Supplier<GameRules> rules) {
         this.seed = seed;
         this.planner = planner;
         this.builder = builder;
         this.biome = biome;
+        this.rules = rules;
     }
 
     /** Null if this dimension has no cities. */
@@ -108,7 +112,7 @@ public final class CityWorld {
         }
         WorldOptions options = SavedOptions.load(level, Realm.OVERWORLD);
         Planner planner = new Planner(level.getSeed(), terrain, options, Catalog.builtIn());
-        return new CityWorld(level.getSeed(), planner, new WorldBuilder(level.getSeed(), planner, terrain.seaLevel()), null);
+        return new CityWorld(level.getSeed(), planner, new WorldBuilder(level.getSeed(), planner, terrain.seaLevel()), null, level::getGameRules);
     }
 
     private static CityWorld createNether(ServerLevel level, NoiseGeneratorSettings settings) {
@@ -122,11 +126,16 @@ public final class CityWorld {
         }
         Planner planner = new Planner(level.getSeed(), new NetherTerrain(level.getSeed()), options, Catalog.of(Realm.NETHER));
         return new CityWorld(level.getSeed(), planner, new WorldBuilder(level.getSeed(), planner, NetherTerrain.SEA),
-                level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(INFERNAL_CITY));
+                level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(INFERNAL_CITY), level::getGameRules);
     }
 
     public Realm realm() {
         return planner.realm();
+    }
+
+    /** Whether the game may still build villages of its own. */
+    public boolean allowsVillages() {
+        return rules.get().get(CityRules.VANILLA_VILLAGES);
     }
 
     /** Puts the biome of cities where they are, on top of the ones the land would have. */
@@ -150,10 +159,14 @@ public final class CityWorld {
     }
 
     /** @param ruined  false for cities as they were before their end */
-    public void build(ChunkAccess chunk, boolean ruined) {
+    public void build(ServerLevel level, ChunkAccess chunk, boolean ruined) {
         ChunkPos pos = chunk.getPos();
         try {
-            builder.build(() -> new ChunkCanvas(chunk, seed), pos.getMinBlockX(), pos.getMinBlockZ(), !ruined);
+            ChunkCanvas[] canvas = new ChunkCanvas[1];
+            builder.build(() -> canvas[0] = new ChunkCanvas(chunk, seed), pos.getMinBlockX(), pos.getMinBlockZ(), !ruined);
+            if (canvas[0] != null) {
+                canvas[0].settle(level);
+            }
         } catch (RuntimeException e) {
             // The game may wait for this chunk for ever before it reports anything, so say it now
             AbandonedCities.LOG.error("Could not build the city at chunk {}", pos, e);

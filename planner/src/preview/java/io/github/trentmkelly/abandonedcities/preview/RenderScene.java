@@ -51,7 +51,7 @@ public final class RenderScene {
     }
 
     /**
-     * Arguments: output folder, client jar, seed, city name (or a part of it), then any number of cameras as
+     * Arguments: output folder, client jar, seed, city name (or a part of it, or a place as {@code @x,z}), then any number of cameras as
      * {@code name:x,height,z,yaw,pitch}, with x and z relative to the city centre and height above its ground.
      * Yaw 0 looks south and 90 looks west, as in the game.
      *
@@ -73,6 +73,11 @@ public final class RenderScene {
         Terrain terrain = NETHER ? new NetherTerrain(seed) : new FakeTerrain(seed);
         Planner planner = new Planner(seed, terrain, NETHER ? WorldOptions.forNether(2400, 420) : WorldOptions.DEFAULT,
                 Catalog.of(NETHER ? Realm.NETHER : Realm.OVERWORLD));
+        if (args[3].startsWith("@")) {
+            String[] place = args[3].substring(1).split(",");
+            shoot(args, terrain, new WorldBuilder(seed, planner, terrain.seaLevel()), Integer.parseInt(place[0]), Integer.parseInt(place[1]));
+            return;
+        }
         List<City> cities = new ArrayList<>(planner.citiesIn(-8000, -8000, 8000, 8000));
         planner.townsIn(-6000, -6000, 6000, 6000).forEach(town -> cities.add(town.place()));
         City city = cities.stream().filter(c -> c.identity().name().toLowerCase(Locale.ROOT).contains(args[3].toLowerCase(Locale.ROOT)))
@@ -82,13 +87,17 @@ public final class RenderScene {
             return;
         }
         System.out.println(city.identity().name() + ": " + describe(city));
+        shoot(args, terrain, new WorldBuilder(seed, planner, terrain.seaLevel()), city.x(), city.z());
+    }
+
+    private static void shoot(String[] args, Terrain terrain, WorldBuilder builder, int middleX, int middleZ) throws IOException {
         try (ZipFile client = new ZipFile(args[1])) {
-            RenderScene scene = new RenderScene(terrain, new Blocks(client), new WorldBuilder(seed, planner, terrain.seaLevel()), null);
+            RenderScene scene = new RenderScene(terrain, new Blocks(client), builder, null);
             for (int i = 4; i < args.length; i++) {
                 String[] at = args[i].substring(args[i].indexOf(':') + 1).split(",");
-                int x = city.x() + (int) Double.parseDouble(at[0]);
-                int z = city.z() + (int) Double.parseDouble(at[2]);
-                scene.shoot(args[0], args[i], city.x() + 0.5, Math.max(terrain.height(x, z), terrain.seaLevel()), city.z() + 0.5);
+                int x = middleX + (int) Double.parseDouble(at[0]);
+                int z = middleZ + (int) Double.parseDouble(at[2]);
+                scene.shoot(args[0], args[i], middleX + 0.5, Math.max(terrain.height(x, z), terrain.seaLevel()), middleZ + 0.5);
             }
             System.out.printf("%d chunks, %.2f ms of building each%n", scene.chunks.size(), scene.buildTime.get() / 1e6 / scene.chunks.size());
             System.out.println("No texture for: " + scene.blocks.missing);

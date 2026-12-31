@@ -182,6 +182,11 @@
           "type": "minecraft:item",
           "name": "abandonedcities:city_map",
           "weight": 8
+        },
+        {
+          "type": "minecraft:item",
+          "name": "abandonedcities:region_map",
+          "weight": 3
         }
       ]
     }

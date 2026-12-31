@@ -28,6 +28,8 @@ final class RoadBuilder {
     private static final double COUNTRY = 3.5;
     /** How far the land beside the road is shaped to meet it. */
     private static final double SHOULDER = 2.5;
+    /** How far from the middle of a highway anything of a camp can be. */
+    private static final int CAMP = 48;
     private static final int PIER_SPACING = 26;
     /** Over this many blocks, a street's sideways tilt levels out into the flat road. */
     private static final double UNTILT = 32;
@@ -57,6 +59,11 @@ final class RoadBuilder {
     private record Profile(double[] y, double[] along, Kind[] kinds, Gate from, Gate to) {
     }
 
+    /** Finds out what was built on a highway later. */
+    interface Settling {
+        List<Camp> camps(RoadBuilder road);
+    }
+
     private interface Dressing {
         Roadside make(Roadside.Way way);
     }
@@ -75,8 +82,14 @@ final class RoadBuilder {
     private final Dressing dressing;
     private volatile Profile profile;
     private volatile Roadside roadside;
+    /** Null where nobody ever comes back. */
+    private final Settling settling;
+    /** Finds the road from further away, since huts hang far out from it. */
+    private final Lines<Road> wide = new Lines<>(CAMP);
+    private volatile List<Camp> camps;
 
-    private RoadBuilder(long seed, int sea, Planner planner, Road road, double half, RoadBuilder joined, boolean intact, Gates gates, Dressing dressing) {
+    private RoadBuilder(long seed, int sea, Planner planner, Road road, double half, RoadBuilder joined, boolean intact, Gates gates, Dressing dressing,
+                        Settling settling) {
         this.seed = seed;
         this.sea = sea;
         this.planner = planner;
@@ -86,6 +99,7 @@ final class RoadBuilder {
         this.intact = intact;
         this.gates = gates;
         this.dressing = dressing;
+        this.settling = settling;
         this.lines = new Lines<>((int) Math.ceil(half + Roadside.WIDTH));
         List<Road.Point> points = road.points();
         double along = 0;
@@ -93,11 +107,14 @@ final class RoadBuilder {
             Lines.Segment<Road> segment = new Lines.Segment<>(road, i, points.get(i - 1).x(), points.get(i - 1).z(),
                     points.get(i).x(), points.get(i).z(), along);
             lines.add(segment);
+            if (settling != null) {
+                wide.add(segment);
+            }
             along += segment.length();
         }
     }
 
-    static RoadBuilder highway(long seed, int sea, Planner planner, Highway highway, boolean intact) {
+    static RoadBuilder highway(long seed, int sea, Planner planner, Highway highway, boolean intact, Settling settling) {
         List<Road.Point> points = highway.road().points();
         Realm realm = planner.realm();
         return new RoadBuilder(seed, sea, planner, highway.road(), HIGHWAY, null, intact, along -> {
@@ -109,7 +126,7 @@ final class RoadBuilder {
             Map<Town, Double> exits = new LinkedHashMap<>();
             planner.townsOn(highway).forEach(town -> exits.put(town, along(points, town.access().point()) - along(points, lastStreet(planner, highway.from(), points))));
             return Roadside.highway(seed, planner, sea, highway, way, HIGHWAY, exits, intact);
-        });
+        }, settling);
     }
 
     /** The road from a town's main street to the highway. */
@@ -117,7 +134,7 @@ final class RoadBuilder {
         int last = road.points().size() - 1;
         return new RoadBuilder(seed, sea, planner, road, COUNTRY, highway, intact, along -> new Gate[]{
                 new Gate(0, 0, streets(planner.plan(town), intact)), new Gate(last, along[last], highway::levelAt)},
-                way -> Roadside.country(seed, planner, sea, town, way, COUNTRY, intact));
+                way -> Roadside.country(seed, planner, sea, town, way, COUNTRY, intact), null);
     }
 
     private static double along(List<Road.Point> points, int point) {
@@ -135,6 +152,12 @@ final class RoadBuilder {
         double start = profile.from.along;
         double length = profile.to.along - start;
         return new Roadside.Way() {
+            @Override
+            public boolean isHeld(double along, boolean forward) {
+                double at = start + (forward ? along : length - along);
+                return isCamp(at) || isCamp(at - 5) || isCamp(at + 5);
+            }
+
             @Override
             public double length() {
                 return length;
@@ -156,6 +179,54 @@ final class RoadBuilder {
                         (b.x() - a.x()) / whole * sign, (b.z() - a.z()) / whole * sign, profile.kinds[i - 1] == Kind.GROUND && profile.kinds[i] == Kind.GROUND);
             }
         };
+    }
+
+    /** Whatever people built here later. Comes last of all. */
+    void settle(Canvas canvas) {
+        if (settling != null && !wide.near(canvas.minX() + 8, canvas.minZ() + 8).isEmpty()) {
+            camps().forEach(camp -> camp.build(canvas));
+        }
+    }
+
+    List<Camp> camps() {
+        List<Camp> known = camps;
+        if (known == null) {
+            known = settling == null ? List.of() : settling.camps(this);
+            camps = known;
+        }
+        return known;
+    }
+
+    private boolean isCamp(double along) {
+        for (Camp camp : camps()) {
+            if (camp.covers(along)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Height of the surface at this distance from the start of the road, measured along it. */
+    double heightAt(double along) {
+        Profile profile = profile();
+        int i = 1;
+        while (i < profile.along.length - 1 && profile.along[i] < along) {
+            i++;
+        }
+        double t = Math.clamp((along - profile.along[i - 1]) / Math.max(1e-6, profile.along[i] - profile.along[i - 1]), 0.0, 1.0);
+        return profile.y[i - 1] + (profile.y[i] - profile.y[i - 1]) * t;
+    }
+
+    /** True if the road runs east and west there, more than north and south. */
+    boolean isEastWest(double along) {
+        Profile profile = profile();
+        int i = 1;
+        while (i < profile.along.length - 1 && profile.along[i] < along) {
+            i++;
+        }
+        Road.Point a = road.points().get(i - 1);
+        Road.Point b = road.points().get(i);
+        return Math.abs(b.x() - a.x()) > Math.abs(b.z() - a.z());
     }
 
     /** Signs, poles and wrecks. They come after every road is built, since some stand on the shoulder. */
@@ -346,6 +417,9 @@ final class RoadBuilder {
             if (slab) {
                 canvas.set(x, top, z, surfaceBlock.equals("grass_block") || surfaceBlock.equals("gravel") || surfaceBlock.equals("coarse_dirt") ? AIR
                         : (surfaceBlock.endsWith("_concrete") ? surfaceBlock : "gray_concrete") + "_slab");
+            }
+            if ((across > half - 1 || across < 0.6) && isCamp(hit.along())) {
+                return;
             }
             if (across > half - 1 && (kind != Kind.GROUND || overStreet || surface < top - 5)) {
                 canvas.set(x, top + 1, z, "stone_brick_wall");

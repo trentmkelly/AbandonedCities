@@ -7,14 +7,16 @@ import os
 import re
 import zipfile
 
-from kit import NOT_FULL, ROLES, SIDES, UNSEEN, LOOT, split
+from kit import JOBS, LIFE, LOOT, NOT_FULL, ROLES, SIDES, UNSEEN, split
 
 DEEPEST = -6
 # The Nether has a roof
-HIGHEST = {"overworld": 110, "town": 60, "nether": 62}
+HIGHEST = {"overworld": 110, "town": 60, "outpost": 24, "nether": 62}
+# Share of the outside that should be made of roles
+ROLE_SHARE = {"overworld": 0.7, "town": 0.6, "outpost": 0.5, "nether": 0.7}
 PASSABLE = re.compile(r"^(air|water|cobweb|bush|fern|large_fern|leaf_litter|redstone_wire|tripwire_hook|lever|sugar_cane|bamboo|moss_carpet|end_rod|pointed_dripstone"
                       r"|dandelion|poppy|cornflower|azure_bluet|oxeye_daisy|allium|lily_of_the_valley|lilac|peony|wildflowers|sea_pickle|scaffolding|tripwire|hanging_roots|glow_lichen|flower_pot|dead_bush)$"
-                      r"|_carpet$|_door$|_fence_gate$|_button$|_plate$|_sign$|_banner$|torch$|rail$|^ladder|vine$|_grass$|_bush$|_sapling$|_tulip$|_mushroom$|_coral$|_coral_fan$|_shelf$|_rod$|_petals$")
+                      r"|_carpet$|_door$|_fence_gate$|_button$|_plate$|_sign$|_banner$|torch$|rail$|^ladder|vine$|_grass$|_bush$|_sapling$|_tulip$|_mushroom$|_coral$|_coral_fan$|_shelf$|_rod$|_petals$|^life:")
 CLIMBABLE = re.compile(r"^(ladder|vine|scaffolding)$")
 FALLS = re.compile(r"^(sand|red_sand|gravel|suspicious_sand|suspicious_gravel|.*_concrete_powder|.*anvil)$")
 GLOWS = re.compile(r"^(torch|wall_torch|soul_torch|soul_wall_torch|lantern|soul_lantern|glowstone|sea_lantern|shroomlight|jack_o_lantern|campfire|end_rod|beacon|.*froglight|copper_torch|copper_wall_torch|copper_lantern|lava|fire|magma_block)$")
@@ -63,6 +65,9 @@ def problem(block):
     name, state = split(block)
     if name.startswith("loot:"):
         return None if name[5:] in LOOT and state.get("facing") in SIDES else "is not a chest we know"
+    if name.startswith("life:"):
+        _, kind, job = name.split(":")
+        return None if kind in LIFE and job in JOBS else "is nobody we know"
     if name == "air":
         return None
     known = shapes(ROLES.get(name, name))
@@ -85,11 +90,13 @@ class Walker:
 
     def __init__(self, design):
         self.blocks, self.size = design.blocks, design.size
+        # Huts on a bridge have nothing but water under them
+        self.ground = "air" if design.type.endswith("_hut") else "grass"
         self.names = {block: split(block)[0] for block in set(design.blocks.values())}
 
     def at(self, x, y, z):
         block = self.blocks.get((x, y, z))
-        return block if block is not None else "grass" if y <= 0 else "air"
+        return block if block is not None else self.ground if y <= 0 else "air"
 
     @functools.lru_cache(None)
     def height(self, block):
@@ -205,7 +212,7 @@ def check(design):
             loose = [(x, y, z) for x, y, z in places if y > 0 and (x, y - 1, z) not in blocks and y > 1]
             if loose:
                 print(f"WARNING: {len(loose)} {name} would fall, such as {loose[0]}")
-        if design.world != "nether" and GLOWS.search(name) and "lit=false" not in block:
+        if design.world not in ("nether", "outpost") and GLOWS.search(name) and "lit=false" not in block:
             print(f"NOTE: {len(places)} {name} still glow in the dead city; use redstone_lamp for lights that went out")
         if name == "iron_door" and "open=true" not in block:
             print(f"WARNING: closed iron_door at {places[0]} cannot be opened by hand")
@@ -261,7 +268,11 @@ def check(design):
                 seen["fixed"] += 1
                 fixed[name] += 1
     share = seen["fixed"] / max(1, seen["fixed"] + seen["role"])
-    print(f"{1 - share:.0%} of the outside is made of roles" + (f"  <-- mostly fixed blocks ({', '.join(f'{n} {c}' for n, c in fixed.most_common(4))}), so it will not match its city" if share > 0.3 else ""))
+    print(f"{1 - share:.0%} of the outside is made of roles" + (f"  <-- mostly fixed blocks ({', '.join(f'{n} {c}' for n, c in fixed.most_common(4))}), so it will not match its city" if 1 - share < ROLE_SHARE[design.world] else ""))
     chests = sum(1 for block in blocks.values() if block.startswith("loot:"))
+    alive = collections.Counter(block[5:].removesuffix(":none") for block in blocks.values() if block.startswith("life:"))
+    if alive:
+        beds = sum(1 for block in blocks.values() if "_bed[" in block and "part=head" in block)
+        print(f"Lives here: {dict(alive)}, with {beds} beds")
     print(f"{chests} chests, {len(where)} different blocks, highest layer {top}")
     return 0

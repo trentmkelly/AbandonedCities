@@ -194,6 +194,20 @@ final class Designed implements Structure {
         return Skin.wears(drawn) ? decay.wear(block, x, y, z) : block;
     }
 
+    /** Puts one of the blocks from {@link #blockAt}, some of which stand for more than a block. */
+    static void put(Canvas canvas, int x, int y, int z, String block) {
+        if (block.startsWith(Building.LOOT)) {
+            String table = Skin.nameOf(block);
+            canvas.container(x, y, z, "chest" + block.substring(table.length()), table.substring(Building.LOOT.length()));
+        } else if (block.startsWith(Design.LIFE)) {
+            String[] who = block.substring(Design.LIFE.length()).split(":");
+            canvas.set(x, y, z, AIR);
+            canvas.life(x, y, z, who[0], who[1]);
+        } else {
+            canvas.place(x, y, z, block);
+        }
+    }
+
     private boolean isGone(String drawn, int x, int y, int z, int layer) {
         if (drawn.contains("glass")) {
             // Whole windows survive or break together

@@ -38,30 +38,40 @@ public final class CityItems {
             .persistent(OpenSheet.CODEC).networkSynchronized(OpenSheet.STREAM_CODEC).ignoreSwapAnimation().build();
 
     private static final Identifier CITY_MAP = id("city_map");
+    private static final Identifier REGION_MAP = id("region_map");
     private static final List<String> OTHER_ICONS = List.of("square", "station", "interchange");
 
     private CityItems() {
     }
 
     public static void register(Registrar registrar) {
-        for (String rule : List.of("ruined_cities", "city_spacing", "towns", "nether_cities", "nether_city_spacing", "nether_city_size")) {
+        for (String rule : List.of("ruined_cities", "city_spacing", "towns", "villager_outposts", "pillager_outposts", "vanilla_villages", "nether_cities", "nether_city_spacing", "nether_city_size")) {
             registrar.add(Registries.GAME_RULE, id(rule), () -> CityRules.ALL.get(rule));
         }
         registrar.add(Registries.DATA_COMPONENT_TYPE, id("open_sheet"), () -> OPEN_SHEET);
-        registrar.add(Registries.ITEM, CITY_MAP,
-                () -> new CityMapItem(new Item.Properties().setId(ResourceKey.create(Registries.ITEM, CITY_MAP))
-                        // The number of the map changes whenever it is turned over, and means nothing to players
-                        .component(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT.withHidden(DataComponents.MAP_ID, true))));
+        registrar.add(Registries.ITEM, CITY_MAP, () -> new CityMapItem(map(CITY_MAP)));
+        registrar.add(Registries.ITEM, REGION_MAP, () -> new RegionMapItem(map(REGION_MAP)));
         Stream.concat(Arrays.stream(Realm.values()).flatMap(realm -> Catalog.of(realm).landmarks().stream()).map(LandmarkType::id), OTHER_ICONS.stream())
                 .forEach(icon -> registrar.add(Registries.MAP_DECORATION_TYPE, id(icon), () -> new MapDecorationType(id(icon), true, false)));
+    }
+
+    private static Item.Properties map(Identifier id) {
+        return new Item.Properties().setId(ResourceKey.create(Registries.ITEM, id))
+                // The number of a city map changes whenever it is turned over, and means nothing to players
+                .component(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT.withHidden(DataComponents.MAP_ID, true));
     }
 
     public static Item cityMap() {
         return BuiltInRegistries.ITEM.getValue(CITY_MAP);
     }
 
-    public static boolean isCityMap(ItemStack stack) {
-        return stack.getItem() instanceof CityMapItem;
+    public static Item regionMap() {
+        return BuiltInRegistries.ITEM.getValue(REGION_MAP);
+    }
+
+    /** Whether this is one of our own maps instead of the game's. */
+    public static boolean isPrinted(ItemStack stack) {
+        return stack.getItem() instanceof CityMapItem || stack.getItem() instanceof RegionMapItem;
     }
 
     static Holder<MapDecorationType> icon(String place) {

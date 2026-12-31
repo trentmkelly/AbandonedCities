@@ -34,6 +34,11 @@ final class TestWorld {
     private final Terrain terrain;
     private final String[] blocks;
     final Set<String> loot = new HashSet<>();
+    /** Everybody who lives here. */
+    final List<Resident> residents = new ArrayList<>();
+
+    record Resident(String kind, String job, int x, int y, int z) {
+    }
 
     /** @param radius  in chunks */
     TestWorld(Terrain terrain, WorldBuilder builder, int x, int z, int radius, boolean intact) {
@@ -59,7 +64,7 @@ final class TestWorld {
             for (int z = minZ; z < minZ + size; z++) {
                 for (int y = design.bottom; y < Math.max(design.top, 1); y++) {
                     String drawn = design.at(x, y, z, turns);
-                    blocks[index(x, y, z)] = drawn == null ? y <= 0 ? "dirt" : null : drawn.startsWith(Building.LOOT) ? "chest" : skin.block(drawn);
+                    blocks[index(x, y, z)] = drawn == null ? y <= 0 ? "dirt" : null : drawn.startsWith(Building.LOOT) ? "chest" : drawn.startsWith(Design.LIFE) ? null : skin.block(drawn);
                 }
             }
         }
@@ -120,6 +125,15 @@ final class TestWorld {
         public void set(int x, int y, int z, String block) {
             if (x >> 4 == minX >> 4 && z >> 4 == minZ >> 4 && y >= BOTTOM && y < BOTTOM + HEIGHT) {
                 blocks[index(x, y, z)] = block;
+            }
+        }
+
+        @Override
+        public void life(int x, int y, int z, String kind, String job) {
+            if (x >> 4 == minX >> 4 && z >> 4 == minZ >> 4) {
+                synchronized (residents) {
+                    residents.add(new Resident(kind, job, x, y, z));
+                }
             }
         }
 

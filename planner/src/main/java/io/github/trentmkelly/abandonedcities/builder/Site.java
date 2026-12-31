@@ -30,6 +30,8 @@ final class Site {
     /** Both are null for cities under the open sky. */
     final Dress dress;
     final Ceiling ceiling;
+    /** Null unless people still live here. */
+    private Survivors survivors;
 
     private final Map<String, List<Design>> designs;
     /** In the order in which this city's parks use them, so that none appears twice before all have. */
@@ -74,6 +76,16 @@ final class Site {
         this.ceiling = underground ? new Ceiling(this, designs.getOrDefault("ceiling", List.of())) : null;
     }
 
+    /** Called once, before anything is built. */
+    Site settledBy(Survivors people) {
+        survivors = people;
+        return this;
+    }
+
+    Survivors survivors() {
+        return survivors;
+    }
+
     /** The building on this lot, or null if nothing stood there. */
     Structure structure(Lot lot) {
         if (lot == null || lot.storeys() <= 0) {
@@ -97,7 +109,8 @@ final class Site {
     private Structure make(Lot lot) {
         if (lot.landmark() >= 0) {
             CityPlan.Landmark landmark = layout.plan().landmarks().get(lot.landmark());
-            List<Design> choices = designs.getOrDefault(landmark.type().id(), List.of());
+            // Without survivors, something ordinary stands where they would have had their commons
+            List<Design> choices = survivors == null && landmark.type().id().equals("commons") ? List.of() : designs.getOrDefault(landmark.type().id(), List.of());
             int minX = landmark.x() - landmark.type().size() / 2;
             int minZ = landmark.z() - landmark.type().size() / 2;
             if (!choices.isEmpty() && isWhole(lot, minX, minZ, landmark.type().size())) {

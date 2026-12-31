@@ -3,7 +3,9 @@ package io.github.trentmkelly.abandonedcities.builder;
 import io.github.trentmkelly.abandonedcities.planner.City;
 import io.github.trentmkelly.abandonedcities.planner.Highway;
 import io.github.trentmkelly.abandonedcities.planner.Memo;
+import io.github.trentmkelly.abandonedcities.planner.Outpost;
 import io.github.trentmkelly.abandonedcities.planner.Planner;
+import io.github.trentmkelly.abandonedcities.planner.Rand;
 import io.github.trentmkelly.abandonedcities.planner.Realm;
 import io.github.trentmkelly.abandonedcities.planner.Road;
 import io.github.trentmkelly.abandonedcities.planner.Town;
@@ -94,7 +96,7 @@ public final class WorldBuilder {
             Road road = planner.roadTo(town);
             if (road != null) {
                 built.add(countryRoads.get(Place.of(town.place(), intact), () -> RoadBuilder.country(seed, sea, planner, town, road,
-                        highway(town.access().highway(), intact), intact)));
+                        highway(town.access().highway(), intact), intact || town.isInhabited())));
             }
         }
         for (RoadBuilder road : built) {
@@ -102,6 +104,9 @@ public final class WorldBuilder {
         }
         for (RoadBuilder road : built) {
             road.dress(canvas, cities);
+        }
+        for (RoadBuilder road : built) {
+            road.settle(canvas);
         }
         for (Site city : cities) {
             if (under != null) {
@@ -113,14 +118,47 @@ public final class WorldBuilder {
         }
     }
 
-    private RoadBuilder highway(Highway road, boolean intact) {
+    RoadBuilder highway(Highway road, boolean intact) {
         return highways.get(new Link(Place.of(road.from(), intact), Place.of(road.to(), intact)),
-                () -> RoadBuilder.highway(seed, sea, planner, road, intact));
+                () -> RoadBuilder.highway(seed, sea, planner, road, intact, intact || !planner.realm().hasTowns ? null : built -> camps(road, built)));
+    }
+
+    /** Outposts are built from what the closest city was made of. */
+    private List<Camp> camps(Highway highway, RoadBuilder road) {
+        List<Camp> camps = new ArrayList<>();
+        for (Outpost outpost : planner.outpostsOn(highway)) {
+            boolean first = Math.hypot(highway.from().x() - outpost.x(), highway.from().z() - outpost.z())
+                    < Math.hypot(highway.to().x() - outpost.x(), highway.to().z() - outpost.z());
+            City near = first ? highway.from() : highway.to();
+            Palette palette = stock.palettes.get(near.identity().material().id());
+            Rand rand = Rand.at(outpost.luck(), "camp", 0, 0);
+            Skin skin = new Skin(palette, Skin.walls(palette, rand.nextInt(1 << 20)));
+            Decay kept = new Decay(outpost.luck(), near.identity().ending(), stock.worn, true);
+            if (outpost.kind() == Outpost.Kind.BRIDGE) {
+                List<Design> huts = stock.designs.getOrDefault(outpost.holder() == Outpost.Holder.PILLAGERS ? "pillager_hut" : "villager_hut", List.of());
+                camps.add(new BridgeVillage(outpost, road, planner, huts, skin, kept));
+            } else {
+                List<Design> wrecks = stock.designs.getOrDefault("roadblock", List.of()).stream().filter(design -> holder(design) == outpost.holder()).toList();
+                if (!wrecks.isEmpty()) {
+                    double middle = (outpost.from() + outpost.to()) / 2;
+                    camps.add(new Roadblock(outpost, wrecks.get(rand.nextInt(wrecks.size())), skin, kept, road.heightAt(middle), road.isEastWest(middle)));
+                }
+            }
+        }
+        return List.copyOf(camps);
+    }
+
+    private static Outpost.Holder holder(Design design) {
+        return design.houses("pillager") ? Outpost.Holder.PILLAGERS : design.houses("villager") ? Outpost.Holder.VILLAGERS : Outpost.Holder.NOBODY;
     }
 
     private Site site(Town town, boolean intact) {
-        return towns.get(Place.of(town.place(), intact), () -> new Site(seed, planner.layout(town),
-                stock.palettes.get(town.place().identity().material().id()), stock.worn, stock.designs, intact));
+        // Where people stayed, everything was looked after
+        return towns.get(Place.of(town.place(), intact), () -> {
+            Site site = new Site(seed, planner.layout(town), stock.palettes.get(town.place().identity().material().id()), stock.worn, stock.designs,
+                    intact || town.isInhabited());
+            return !intact && town.isInhabited() ? site.settledBy(new Survivors(site, planner.roadTo(town))) : site;
+        });
     }
 
     private Site site(City city, boolean intact) {

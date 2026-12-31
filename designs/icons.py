@@ -81,6 +81,27 @@ ITEM = '''
 '''.split()
 
 
+# A road map of the whole region, folded the other way
+REGION_ITEM = '''
+................
+.kkkkkkkkkkkkkk.
+.kttttttttuuuuk.
+.ktrtttttuuuuuk.
+.krwrttttttuuuk.
+.kmrrmmmmmmmmmk.
+.ktterrtttttttk.
+.kttterrrttrttk.
+.ktttttterrwrtk.
+.kmmmmmmmmmrmmk.
+.kggtttttttertk.
+.kgggttttterttk.
+.kggttttterrttk.
+.kttttttttetttk.
+.kkkkkkkkkkkkkk.
+................
+'''.split()
+
+
 def png(path, rows):
     raw = b''
     for row in rows:
@@ -121,5 +142,6 @@ if __name__ == '__main__':
         rows = drawing.split()
         assert len(rows) == 6 and all(len(row) == 6 for row in rows), name
         png(textures / 'map/decorations' / f'{name}.png', outlined(rows))
-    assert len(ITEM) == 16 and all(len(row) == 16 for row in ITEM)
-    png(textures / 'item/city_map.png', ITEM)
+    for name, item in {'city_map': ITEM, 'region_map': REGION_ITEM}.items():
+        assert len(item) == 16 and all(len(row) == 16 for row in item), name
+        png(textures / 'item' / f'{name}.png', item)
