@@ -1,0 +1,93 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+// Reuse the authored spawn weights, colors, trading offers and loot rolls. In 1.21.1
+// biome visuals are flat fields and loot entries use a list of functions.
+def data = tasks.register('legacyResources') {
+    def source = rootProject.file('common/src/main/resources')
+    def output = layout.buildDirectory.dir('generated/resources/legacy')
+    inputs.dir source
+    outputs.dir output
+    doLast {
+        def destination = output.get().asFile
+        destination.deleteDir()
+        def substitutions = [
+            copper_pickaxe: 'stone_pickaxe', diamond_nautilus_armor: 'diamond_horse_armor',
+            diamond_spear: 'diamond_sword', iron_chain: 'chain'
+        ]
+        def tradeOffers = []
+        source.eachFileRecurse { file ->
+            if (!file.name.endsWith('.json')) return
+            def path = source.toPath().relativize(file.toPath()).toString().replace('\\', '/')
+            if (!path.startsWith('data/') && !path.contains('/lang/')) return
+            def json = new JsonSlurper().parse(file)
+            if (path.contains('/lang/')) {
+                json = json.collectEntries { k, v -> [(k.replace('gamerule.abandonedcities.', 'gamerule.abandonedcities:')):v] }
+            } else if (path.contains('/tags/villager_trade/')) {
+                def profession = file.parentFile.name
+                int level = (file.name - 'level_' - '.json') as int
+                json.values.each { id ->
+                    def trade = new File(source, "data/abandonedcities/villager_trade/${id.split(':')[1]}.json")
+                    tradeOffers << [profession: profession, level: level] + new JsonSlurper().parse(trade)
+                }
+                return
+            } else if (path.contains('/villager_trade/')) {
+                return
+            } else if (path.contains('/loot_table/')) {
+                json.pools.each { pool ->
+                    pool.entries.each { entry ->
+                        if (entry.name?.startsWith('minecraft:')) {
+                            def replacement = substitutions[entry.name.substring(10)]
+                            if (replacement) entry.name = 'minecraft:' + replacement
+                        }
+                        def modifier = entry.remove('modifier')
+                        if (modifier) {
+                            entry.functions = (modifier instanceof List ? modifier : [modifier]).collect { op ->
+                                op.function = op.remove('type')
+                                op
+                            }
+                        }
+                    }
+                }
+            } else if (path.contains('/worldgen/biome/') && !path.contains('/tags/')) {
+                def attrs = json.remove('attributes')
+                def mobs = attrs['minecraft:gameplay/natural_mob_spawns'].argument
+                json.spawn_costs = mobs.spawn_costs
+                json.spawners = mobs.spawns_by_category.collectEntries { category, list ->
+                    [(category): list.findAll { it.type != 'minecraft:nautilus' }.collect { mob ->
+                        def n = mob.remove('count')
+                        mob.minCount = n instanceof Map ? n.min_inclusive : n
+                        mob.maxCount = n instanceof Map ? n.max_inclusive : n
+                        mob
+                    }]
+                }
+                json.carvers = [:]
+                def effects = json.effects
+                [sky_color: '#78a7ff', fog_color: '#c0d8ff', water_fog_color: '#050533'].each { name, fallback ->
+                    effects[name] = attrs['minecraft:visual/' + name] ?: fallback
+                }
+                effects.keySet().toList().each { key -> effects[key] = Integer.parseInt(effects[key].substring(1), 16) }
+                def sounds = attrs['minecraft:audio/ambient_sounds']
+                if (sounds?.additions) effects.additions_sound = sounds.additions
+                if (sounds?.mood) effects.mood_sound = sounds.mood
+                if (sounds?.loop) effects.ambient_sound = sounds.loop
+                def music = attrs['minecraft:audio/background_music']?.default
+                if (music) effects.music = music + [replace_current_music: false]
+                def particles = attrs['minecraft:visual/ambient_particles']?.argument
+                if (particles) effects.particle = [options: particles.first().particle, probability: particles.first().probability]
+            }
+            def dest = new File(destination, path)
+            dest.parentFile.mkdirs()
+            dest.setText(JsonOutput.toJson(json), 'UTF-8')
+        }
+        new File(destination, 'abandonedcities-trades.json').setText(JsonOutput.toJson(tradeOffers), 'UTF-8')
+    }
+}
+
+processResources {
+    from(data)
+    from('../common/src/main/resources') {
+        include 'assets/**'
+        exclude 'assets/*/items/**', 'assets/*/lang/**'
+    }
+}

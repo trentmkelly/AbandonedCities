@@ -1,0 +1,59 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+def neoVersion = '21.1.269'
+
+neoForge {
+    version = neoVersion
+    runs {
+        client { client() }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+    mods {
+        abandonedcities { sourceSet sourceSets.main }
+    }
+    unitTest {
+        enable()
+        testedMod = mods.abandonedcities
+    }
+}
+
+sourceSets.main.java.srcDir '../planner/src/main/java'
+sourceSets.main.resources.srcDir '../planner/src/main/resources'
+
+jar {
+    archiveBaseName = 'abandonedcities-neoforge-1.21.1'
+    from rootProject.file('LICENSE')
+}
+
+repositories { mavenCentral() }
+
+dependencies {
+    testImplementation(platform("org.junit:junit-bom:${junit_version}"))
+    testImplementation('org.junit.jupiter:junit-jupiter')
+    testRuntimeOnly('org.junit.platform:junit-platform-launcher')
+}
+
+test {
+    useJUnitPlatform()
+    maxHeapSize = '1200m'
+    testLogging.showStandardStreams = true
+}
+
+apply from: 'shared.gradle'
+
+processResources {
+    from('../neoforge/src/main/resources')
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(mod_id: mod_id, mod_name: mod_name, mod_author: mod_author, license: license, version: project.version,
+               description: project.description ?: rootProject.description, minecraft_version_range: '[1.21.1,1.21.2)',
+               neoforge_version: neoVersion, neoforge_loader_version_range: '[4,)')
+    }
+}
+apply from: 'resources.gradle'

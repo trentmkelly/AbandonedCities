@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "io.github.trentmkelly.abandonedcities.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["BurrowMixin", "ChunkGeneratorMixin", "ChunkStatusTasksMixin", "EndermanMixin", "LakeFeatureMixin", "MapItemSavedDataMixin", "RandomStateMixin", "ServerLevelMixin", "StructureSetMixin"],
+  "injectors": {"defaultRequire": 1}
+}

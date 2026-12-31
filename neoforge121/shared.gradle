@@ -1,0 +1,146 @@
+// Bind the common sources to Mojang's 1.21.1 names and method signatures at compile time.
+// Keep the actual generation, survey, drawing, repair and animation logic in common.
+// Each change is scoped to a source file and fails the build if the expected call disappears.
+def pkg = 'io.github.trentmkelly.abandonedcities'
+def api = pkg + '.legacy.Legacy'
+def mappings = [
+    'CityCommand': [
+        'import net.minecraft.commands.CommandPermissionLevels;': '',
+        'Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)': 'source -> source.hasPermission(2)'
+    ],
+    'VanillaTerrain': [
+        'net.minecraft.world.level.levelgen.densityfunction.DensitySampler': 'net.minecraft.world.level.levelgen.DensityFunction',
+        'import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;': '',
+        'DensitySampler': 'DensityFunction',
+        'random.getSampler(settings.noiseRouter().depth())': 'random.router().depth()',
+        'random.getSampler(settings.noiseRouter().temperature())': 'random.router().temperature()',
+        'random.getSampler(settings.noiseRouter().vegetation())': 'random.router().vegetation()',
+        'sampler.sampleValue(SamplerContext.EMPTY_UNCACHED, x, y, z)': '(float) sampler.compute(new DensityFunction.SinglePointContext(x, y, z))'
+    ],
+    'CityWorld': [
+        'NoiseBiomeResolver': 'BiomeResolver',
+        '(quartX, quartY, quartZ)': '(quartX, quartY, quartZ, sampler)'
+    ],
+    'SavedOptions': ['rules.get(CityRules.': 'CityRules.read(rules, CityRules.'],
+    'Platform': ['return name;': 'return ' + pkg + '.legacy.Materials.block(name);'],
+    'BlockName': ['parseForBlock(BuiltInRegistries.BLOCK,': 'parseForBlock(BuiltInRegistries.BLOCK.asLookup(),'],
+    'ChunkCanvas': [
+        'entity.npc.villager.VillagerType': 'entity.npc.VillagerType',
+        'chunk.markPosForPostProcessing': 'chunk.markPosForPostprocessing',
+        'level.updatePOIOnBlockStateChange': 'level.onBlockStateChange',
+        'VillagerType.byBiome(chunk.getBiome(': 'BuiltInRegistries.VILLAGER_TYPE.getKey(VillagerType.byBiome(chunk.getNoiseBiome(',
+        '.identifier().toString()': ').toString()',
+        'display.put("text", content)': api + '.text(display, content)',
+        'chunk.getMinY()': 'chunk.getMinBuildHeight()',
+        'y <= chunk.getMaxY()': 'y < chunk.getMaxBuildHeight()'
+    ],
+    'Residents': [
+        'mob.put("equipment", equipment)': api + '.equip(mob, stack)',
+        'mob.putString("id", "minecraft:" + kind)': api + '.resident(mob, kind)'
+    ],
+    'SunItems': [
+        'block.sounds.BlockSoundSets': 'block.SoundType', 'BlockSoundSets.COPPER': 'SoundType.COPPER',
+        '.setId(ResourceKey.create(Registries.BLOCK, SOCKET))': '',
+        '.setId(ResourceKey.create(Registries.ITEM, CRYSTAL))': '',
+        '.getValue(CRYSTAL)': '.get(CRYSTAL)'
+    ],
+    'CrystalSocketBlock': [
+        'InteractionResult': 'ItemInteractionResult',
+        'TRY_WITH_EMPTY_HAND': 'PASS_TO_DEFAULT_BLOCK_INTERACTION',
+        'SUCCESS_SERVER': 'CONSUME'
+    ],
+    'Surges': [
+        'import net.minecraft.world.entity.EntitySpawnReason;': '',
+        'ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFFC870)': 'ParticleTypes.FLASH',
+        'MobEffects.STRENGTH': 'MobEffects.DAMAGE_BOOST',
+        'MobEffects.SPEED': 'MobEffects.MOVEMENT_SPEED',
+        'MobEffects.HASTE': 'MobEffects.DIG_SPEED',
+        'entity.syncVelocity': 'entity.hurtMarked',
+        'Blocks.CUT_COPPER.waxed().oxidized()': 'Blocks.WAXED_OXIDIZED_CUT_COPPER',
+        'create(level, EntitySpawnReason.EVENT)': 'create(level)',
+        'bolt.snapTo(': 'bolt.moveTo(',
+        'victim.hurtServer(level, ': 'victim.hurt('
+    ],
+    'Works': [
+        'ChunkPos.containing(': 'new ChunkPos(',
+        'pos.x()': 'pos.x', 'pos.z()': 'pos.z', 'there.x()': 'there.x', 'there.z()': 'there.z',
+        'level.getMinY()': 'level.getMinBuildHeight()', 'level.getMaxY()': 'level.getMaxBuildHeight() - 1'
+    ],
+    'Swarm': [
+        'ClientboundEntityPositionSyncPacket.of(display)': 'new ClientboundTeleportEntityPacket(display)',
+        'ClientboundEntityPositionSyncPacket': 'ClientboundTeleportEntityPacket',
+        'import net.minecraft.world.level.storage.TagValueInput;': '',
+        'TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag)': 'tag'
+    ],
+    'PrintedMaps': [
+        'tag.putByteArray("colors", picture);': 'tag.putByteArray("colors", picture);\n        tag.put("banners", new net.minecraft.nbt.ListTag());',
+        'MapItemSavedData.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow()': 'MapItemSavedData.load(tag, level.registryAccess())',
+        'colour.calculateARGBColor(brightness)': 'net.minecraft.util.FastColor.ABGR32.fromArgb32(colour.calculateRGBColor(brightness))'
+    ],
+    'Guide': ['.withoutShadow()': ''],
+    'CityMapItem': [
+        'InteractionResult use(Level': 'net.minecraft.world.InteractionResultHolder<ItemStack> use(Level',
+        'return turn(level, player, hand);': 'return new net.minecraft.world.InteractionResultHolder<>(turn(level, player, hand), player.getItemInHand(hand));'
+    ],
+    'EndermanMixin': ['isBeingStaredBy': 'isLookingAtMe']
+]
+for (def name in ['RegionMapItem', 'CityMapItem']) {
+    mappings[name] = (mappings[name] ?: [:]) + [
+        'inventoryTick(ItemStack stack, ServerLevel level, Entity owner, EquipmentSlot slot)': 'inventoryTick(ItemStack stack, net.minecraft.world.level.Level world, Entity owner, int index, boolean selected)',
+        'super.inventoryTick(stack, level, owner, slot);': 'super.inventoryTick(stack, world, owner, index, selected);',
+        'read(stack, level, owner, slot);': 'if (world instanceof ServerLevel level) read(stack, level, owner, ' + api + '.hand(owner, stack, selected));'
+    ]
+}
+for (def name in ['Suns', 'Works']) {
+    mappings[name] = (mappings[name] ?: [:]) + [
+        'chunk.fillBiomes(': api + '.fill(level, chunk, ',
+        'chunk.getBiome(x, y, z)': api + '.biome(chunk, x, y, z)',
+        'chunk.markUnsaved()': 'chunk.setUnsaved(true)'
+    ]
+}
+for (def name in ['PrintedMaps', 'MendState', 'SunState']) {
+    mappings[name] = (mappings[name] ?: [:]) + [
+        'net.minecraft.world.level.saveddata.SavedDataType': pkg + '.legacy.SavedDataType',
+        'extends SavedData {': 'extends SavedData {\n    @Override public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) { return TYPE.save(this); }'
+    ]
+}
+
+def shared = tasks.register('sharedSources') {
+    def src = rootProject.file('common/src/main/java')
+    def out = layout.buildDirectory.dir('generated/sources/shared')
+    inputs.dir src
+    inputs.property('bindings', mappings)
+    outputs.dir out
+    doLast {
+        def target = out.get().asFile
+        target.deleteDir()
+        def seen = [] as Set
+        src.eachFileRecurse { file ->
+            if (!file.name.endsWith('.java')) return
+            def name = file.name - '.java'
+            if (name in ['CityRules', 'CityItems', 'VanillaIslands']) return
+            if (file.parentFile.name == 'mixin' && !(name in ['RandomStateMixin', 'ServerLevelMixin', 'EndermanMixin'])) return
+            def dest = new File(target, src.toPath().relativize(file.toPath()).toString())
+            dest.parentFile.mkdirs()
+            String code = file.getText('UTF-8')
+            seen.add(name)
+            mappings[name]?.each { before, after ->
+                if (!code.contains(before)) throw new GradleException("Update 1.21.1 bindings for $name ($before)")
+                code = code.replace(before, after)
+            }
+            code = code.replace('Identifier', 'ResourceLocation')
+                    .replace('net.minecraft.world.level.gamerules.GameRules', 'net.minecraft.world.level.GameRules')
+                    .replace('.identifier()', '.location()')
+                    .replace('net.minecraft.util.Util;', 'net.minecraft.Util;')
+                    .replace('EntityTypes', 'EntityType')
+                    .replace('Enderman', 'EnderMan').replace('EnderManMixin', 'EndermanMixin')
+                    .replaceAll(/(player|reader)\.sendOverlayMessage\((.*)\);/, '$1.displayClientMessage($2, true);')
+                    .replaceAll(/level\.sendParticles\(([^,]+), true, true, /, 'level.sendParticles($1, ')
+                    .replaceAll(/level\.getDataStorage\(\)\.(computeIfAbsent|get)\(([\w.]*TYPE)\)/, '$2.$1(level)')
+            dest.setText(code, 'UTF-8')
+        }
+        if (!seen.containsAll(mappings.keySet())) throw new GradleException("Missing shared classes: ${mappings.keySet() - seen}")
+    }
+}
+sourceSets.main.java.srcDir shared
+sourceSets.main.java.srcDir '../neoforge/src/main/java'
