@@ -2,6 +2,7 @@ package io.github.trentmkelly.abandonedcities;
 
 import io.github.trentmkelly.abandonedcities.map.CityItems;
 import io.github.trentmkelly.abandonedcities.map.MapLoot;
+import io.github.trentmkelly.abandonedcities.sun.SunItems;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -25,6 +26,8 @@ public final class AbandonedCitiesNeoForge {
             if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
                 event.accept(CityItems.cityMap());
                 event.accept(CityItems.regionMap());
+            } else if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
+                event.accept(SunItems.crystal());
             }
         });
     }

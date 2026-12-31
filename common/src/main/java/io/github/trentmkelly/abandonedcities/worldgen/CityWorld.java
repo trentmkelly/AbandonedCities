@@ -1,11 +1,14 @@
 package io.github.trentmkelly.abandonedcities.worldgen;
 
 import io.github.trentmkelly.abandonedcities.AbandonedCities;
+import io.github.trentmkelly.abandonedcities.builder.HiddenSite;
+import io.github.trentmkelly.abandonedcities.builder.Mood;
 import io.github.trentmkelly.abandonedcities.builder.WorldBuilder;
 import io.github.trentmkelly.abandonedcities.planner.Catalog;
 import io.github.trentmkelly.abandonedcities.planner.Cavern;
 import io.github.trentmkelly.abandonedcities.planner.City;
 import io.github.trentmkelly.abandonedcities.planner.CityPlan;
+import io.github.trentmkelly.abandonedcities.planner.HiddenCity;
 import io.github.trentmkelly.abandonedcities.planner.NetherTerrain;
 import io.github.trentmkelly.abandonedcities.planner.Planner;
 import io.github.trentmkelly.abandonedcities.planner.Realm;
@@ -44,11 +47,15 @@ public final class CityWorld {
     }
 
     /** Stands for "looked at this dimension, and it cannot have cities". */
-    private static final CityWorld NONE = new CityWorld(0, null, null, null, null);
+    private static final CityWorld NONE = new CityWorld(0, null, null, null, null, null, null);
     private static final ResourceKey<Biome> INFERNAL_CITY = ResourceKey.create(Registries.BIOME,
             Identifier.fromNamespaceAndPath(AbandonedCities.MOD_ID, "infernal_city"));
     private static final ResourceKey<Biome> SUNKEN_CITY = ResourceKey.create(Registries.BIOME,
             Identifier.fromNamespaceAndPath(AbandonedCities.MOD_ID, "sunken_city"));
+    private static final ResourceKey<Biome> HIDDEN_CITY = ResourceKey.create(Registries.BIOME,
+            Identifier.fromNamespaceAndPath(AbandonedCities.MOD_ID, "hidden_city"));
+    private static final ResourceKey<Biome> HIDDEN_CITY_DARK = ResourceKey.create(Registries.BIOME,
+            Identifier.fromNamespaceAndPath(AbandonedCities.MOD_ID, "hidden_city_dark"));
     /** How open a cavern has to be to belong to the biome of its city, so that its rim is still that of the land around. */
     private static final double SETTLED = 0.35;
     /** Width of the outer slope of a sunken city that still belongs to the sea around it. */
@@ -66,13 +73,18 @@ public final class CityWorld {
     private final WorldBuilder builder;
     /** What cities of the Nether are in biome maps, or what sunken ones are in the Overworld. The others leave the land's own biomes alone. */
     private final Holder<Biome> biome;
+    /** The biomes of hidden cities, with and without their sun. Null in the Nether. */
+    private final Holder<Biome> lit;
+    private final Holder<Biome> dark;
     private final Supplier<GameRules> rules;
 
-    private CityWorld(long seed, Planner planner, WorldBuilder builder, Holder<Biome> biome, Supplier<GameRules> rules) {
+    private CityWorld(long seed, Planner planner, WorldBuilder builder, Holder<Biome> biome, Holder<Biome> lit, Holder<Biome> dark, Supplier<GameRules> rules) {
         this.seed = seed;
         this.planner = planner;
         this.builder = builder;
         this.biome = biome;
+        this.lit = lit;
+        this.dark = dark;
         this.rules = rules;
     }
 
@@ -118,7 +130,8 @@ public final class CityWorld {
         WorldOptions options = SavedOptions.load(level, Realm.OVERWORLD);
         Planner planner = new Planner(level.getSeed(), terrain, options, Catalog.builtIn());
         return new CityWorld(level.getSeed(), planner, new WorldBuilder(level.getSeed(), planner, terrain.seaLevel()),
-                level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(SUNKEN_CITY), level::getGameRules);
+                level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(SUNKEN_CITY), level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(HIDDEN_CITY),
+                level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(HIDDEN_CITY_DARK), level::getGameRules);
     }
 
     private static CityWorld createNether(ServerLevel level, NoiseGeneratorSettings settings) {
@@ -132,7 +145,7 @@ public final class CityWorld {
         }
         Planner planner = new Planner(level.getSeed(), new NetherTerrain(level.getSeed()), options, Catalog.of(Realm.NETHER));
         return new CityWorld(level.getSeed(), planner, new WorldBuilder(level.getSeed(), planner, NetherTerrain.SEA),
-                level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(INFERNAL_CITY), level::getGameRules);
+                level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(INFERNAL_CITY), null, null, level::getGameRules);
     }
 
     public Realm realm() {
@@ -150,6 +163,10 @@ public final class CityWorld {
         int z = pos.getMinBlockZ();
         if (realm() == Realm.OVERWORLD) {
             List<SunkenCity> sunken = planner.sunkenTouching(x, z, x + 15, z + 15);
+            List<HiddenCity> hidden = planner.hiddenTouching(x, z, x + 15, z + 15);
+            if (!hidden.isEmpty()) {
+                return settle(biomes, hidden.getFirst());
+            }
             return sunken.isEmpty() ? biomes : (quartX, quartY, quartZ) -> sunken.stream().anyMatch(city ->
                     Math.hypot(QuartPos.toBlock(quartX) + 2 - city.x(), QuartPos.toBlock(quartZ) + 2 - city.z()) < SunkenCity.REACH - SHORE)
                     ? biome : biomes.getNoiseBiome(quartX, quartY, quartZ);
@@ -166,16 +183,45 @@ public final class CityWorld {
         };
     }
 
+    /** Only the cavern itself is a biome of its own. Above it, the land goes on as if nothing were there. */
+    private NoiseBiomeResolver settle(NoiseBiomeResolver biomes, HiddenCity city) {
+        HiddenSite site = site(city);
+        return (quartX, quartY, quartZ) -> {
+            int x = QuartPos.toBlock(quartX) + 2;
+            int y = QuartPos.toBlock(quartY) + 2;
+            int z = QuartPos.toBlock(quartZ) + 2;
+            return y < HiddenCity.ROOF && y > HiddenSite.BOTTOM && site.contains(x, Math.max(y, HiddenSite.LAKE), z) ? site.isLit(site.districtAt(x, z)) ? lit : dark
+                    : biomes.getNoiseBiome(quartX, quartY, quartZ);
+        };
+    }
+
     public Planner planner() {
         return planner;
     }
 
-    /** @param ruined  false for cities as they were before their end */
-    public void build(ServerLevel level, ChunkAccess chunk, boolean ruined) {
+    private Mood mood() {
+        return new Mood(!rules.get().get(CityRules.RUINED_CITIES), rules.get().get(CityRules.JUST_LEFT));
+    }
+
+    /** The hidden city whose cavern is at or below this place, or null. */
+    public HiddenCity hiddenAt(BlockPos pos) {
+        return planner.hiddenTouching(pos.getX(), pos.getZ(), pos.getX(), pos.getZ()).stream().findFirst().orElse(null);
+    }
+
+    public HiddenSite site(HiddenCity city) {
+        return builder.hidden(city, mood());
+    }
+
+    /** What the biome of a hidden city becomes where its light returns. */
+    public Holder<Biome> litBiome() {
+        return lit;
+    }
+
+    public void build(ServerLevel level, ChunkAccess chunk) {
         ChunkPos pos = chunk.getPos();
         try {
             ChunkCanvas[] canvas = new ChunkCanvas[1];
-            builder.build(() -> canvas[0] = new ChunkCanvas(chunk, seed), pos.getMinBlockX(), pos.getMinBlockZ(), !ruined);
+            builder.build(() -> canvas[0] = new ChunkCanvas(chunk, seed), pos.getMinBlockX(), pos.getMinBlockZ(), mood());
             if (canvas[0] != null) {
                 canvas[0].settle(level);
             }
@@ -198,9 +244,22 @@ public final class CityWorld {
         return !planner.sunkenTouching(x - ELBOW_ROOM, z - ELBOW_ROOM, x + ELBOW_ROOM, z + ELBOW_ROOM).isEmpty();
     }
 
+    /** True if something that sprawls underground could reach from here into a hidden city. */
+    public boolean isAboveHidden(ChunkPos pos) {
+        int x = pos.getMinBlockX() + 8;
+        int z = pos.getMinBlockZ() + 8;
+        return !planner.hiddenTouching(x - NETHER_ELBOW_ROOM / 2, z - NETHER_ELBOW_ROOM / 2, x + NETHER_ELBOW_ROOM / 2, z + NETHER_ELBOW_ROOM / 2).isEmpty();
+    }
+
     /** True if something the size of a lake would cut into a city, a town or a road here. */
     public boolean isInTheWay(BlockPos pos) {
-        return isCityWithin(pos.getX(), pos.getZ(), LAKE) || planner.isRoadWithin(pos.getX(), pos.getZ(), LAKE);
+        return isBesideHidden(pos) || isCityWithin(pos.getX(), pos.getZ(), LAKE) || planner.isRoadWithin(pos.getX(), pos.getZ(), LAKE);
+    }
+
+    /** True if something the size of a lake would cut into a hidden city here, or into the way to one. */
+    public boolean isBesideHidden(BlockPos pos) {
+        return pos.getY() < HiddenCity.ROOF + LAKE / 2 && !planner.hiddenTouching(pos.getX() - LAKE, pos.getZ() - LAKE, pos.getX() + LAKE, pos.getZ() + LAKE).isEmpty()
+                || builder.isBesideHiddenLine(pos.getX(), pos.getY(), pos.getZ(), LAKE, mood());
     }
 
     private boolean isCityWithin(int x, int z, int room) {

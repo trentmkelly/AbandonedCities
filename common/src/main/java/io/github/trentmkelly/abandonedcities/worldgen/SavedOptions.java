@@ -33,15 +33,17 @@ final class SavedOptions {
     private static final String NETHER = "nether";
     /** The same for the sea, but only a distance, which is 0 for none. */
     private static final String SUNKEN = "sunken_spacing";
+    private static final String HIDDEN = "hidden_spacing";
 
     /** What the config file holds. Anything may be missing from a file that an older version wrote. */
     private record Config(String comment, Integer citySpacing, Boolean towns, Boolean villagerOutposts, Boolean pillagerOutposts, Boolean vanillaVillages,
-                          Boolean netherCities, Integer netherCitySpacing, Integer netherCitySize, Boolean sunkenCities, Integer sunkenCitySpacing) {
+                          Boolean netherCities, Integer netherCitySpacing, Integer netherCitySize, Boolean sunkenCities, Integer sunkenCitySpacing,
+                          Boolean hiddenCities, Integer hiddenCitySpacing, Boolean hiddenCitiesJustLeft, Boolean repairableSun) {
     }
 
     /** What the game rules of a new world start with. */
     record Defaults(int citySpacing, boolean towns, boolean villagerOutposts, boolean pillagerOutposts, boolean vanillaVillages, boolean netherCities, int netherCitySpacing, int netherCitySize,
-                    boolean sunkenCities, int sunkenCitySpacing) {
+                    boolean sunkenCities, int sunkenCitySpacing, boolean hiddenCities, int hiddenCitySpacing, boolean hiddenCitiesJustLeft, boolean repairableSun) {
     }
 
     private SavedOptions() {
@@ -60,7 +62,7 @@ final class SavedOptions {
                     options = options.withoutTowns();
                 }
                 // Worlds from before there were outposts have neither in their file, and stay without them
-                options = options.withOutposts(rules.get(CityRules.VILLAGER_OUTPOSTS), rules.get(CityRules.PILLAGER_OUTPOSTS)).withSunken(sunkenSpacing(rules));
+                options = options.withOutposts(rules.get(CityRules.VILLAGER_OUTPOSTS), rules.get(CityRules.PILLAGER_OUTPOSTS)).withSunken(sunkenSpacing(rules)).withHidden(hiddenSpacing(rules));
                 saved = GSON.toJsonTree(options).getAsJsonObject();
                 write(file, saved);
                 AbandonedCities.LOG.info("New world: cities about {} blocks apart, {} towns", options.citySpacing(), options.townChance() > 0 ? "with" : "without");
@@ -68,6 +70,10 @@ final class SavedOptions {
             if (!saved.has(SUNKEN)) {
                 // Made before there were any. They are too far out to be in anybody's way
                 saved.addProperty(SUNKEN, sunkenSpacing(rules));
+                write(file, saved);
+            }
+            if (!saved.has(HIDDEN)) {
+                saved.addProperty(HIDDEN, hiddenSpacing(rules));
                 write(file, saved);
             }
             if (!saved.has(NETHER)) {
@@ -91,10 +97,14 @@ final class SavedOptions {
         return rules.get(CityRules.SUNKEN_CITIES) ? rules.get(CityRules.SUNKEN_CITY_SPACING) : 0;
     }
 
+    private static int hiddenSpacing(GameRules rules) {
+        return rules.get(CityRules.HIDDEN_CITIES) ? rules.get(CityRules.HIDDEN_CITY_SPACING) : 0;
+    }
+
     /** Reads the config file, and adds whatever is missing from it. */
     static Defaults defaults() {
         Path file = Platform.INSTANCE.configFolder().resolve(FILE);
-        Config old = Files.exists(file) ? read(file, Config.class) : new Config(null, null, null, null, null, null, null, null, null, null, null);
+        Config old = Files.exists(file) ? read(file, Config.class) : new Config(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         Defaults defaults = new Defaults(
                 old.citySpacing != null ? within(old.citySpacing, CityRules.LEAST_SPACING, CityRules.MOST_SPACING) : WorldOptions.DEFAULT.citySpacing(),
                 old.towns == null || old.towns,
@@ -105,9 +115,14 @@ final class SavedOptions {
                 old.netherCitySpacing != null ? within(old.netherCitySpacing, CityRules.LEAST_SPACING, CityRules.MOST_SPACING) : 2400,
                 old.netherCitySize != null ? within(old.netherCitySize, CityRules.LEAST_SIZE, CityRules.MOST_SIZE) : 420,
                 old.sunkenCities == null || old.sunkenCities,
-                old.sunkenCitySpacing != null ? within(old.sunkenCitySpacing, CityRules.LEAST_SUNKEN_SPACING, CityRules.MOST_SUNKEN_SPACING) : WorldOptions.SUNKEN_SPACING);
+                old.sunkenCitySpacing != null ? within(old.sunkenCitySpacing, CityRules.LEAST_SUNKEN_SPACING, CityRules.MOST_SUNKEN_SPACING) : WorldOptions.SUNKEN_SPACING,
+                old.hiddenCities == null || old.hiddenCities,
+                old.hiddenCitySpacing != null ? within(old.hiddenCitySpacing, CityRules.LEAST_SUNKEN_SPACING, CityRules.MOST_SUNKEN_SPACING) : WorldOptions.HIDDEN_SPACING,
+                old.hiddenCitiesJustLeft == null || old.hiddenCitiesJustLeft,
+                old.repairableSun == null || old.repairableSun);
         Config now = new Config(COMMENT, defaults.citySpacing, defaults.towns, defaults.villagerOutposts, defaults.pillagerOutposts,
-                defaults.vanillaVillages, defaults.netherCities, defaults.netherCitySpacing, defaults.netherCitySize, defaults.sunkenCities, defaults.sunkenCitySpacing);
+                defaults.vanillaVillages, defaults.netherCities, defaults.netherCitySpacing, defaults.netherCitySize, defaults.sunkenCities, defaults.sunkenCitySpacing,
+                defaults.hiddenCities, defaults.hiddenCitySpacing, defaults.hiddenCitiesJustLeft, defaults.repairableSun);
         if (!now.equals(old)) {
             write(file, now);
         }

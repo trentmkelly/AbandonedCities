@@ -25,6 +25,7 @@ import java.util.zip.ZipFile;
 public final class RenderDesign {
 
     private static final String DEEP = "deep/";
+    private static final String HIDDEN = "hidden/";
     private static final int BOTTOM = -14;
     private static final int TOP = 130;
 
@@ -59,7 +60,8 @@ public final class RenderDesign {
         }
         Realm realm = Palette.all(Realm.NETHER).containsKey(args[3]) ? Realm.NETHER : Realm.OVERWORLD;
         boolean deep = Palette.in(DEEP).containsKey(args[3]);
-        Palette palette = (deep ? Palette.in(DEEP) : Palette.all(realm)).get(args[3]);
+        boolean hidden = Palette.in(HIDDEN).containsKey(args[3]);
+        Palette palette = (deep ? Palette.in(DEEP) : hidden ? Palette.in(HIDDEN) : Palette.all(realm)).get(args[3]);
         Skin skin = new Skin(palette, Skin.walls(palette, Integer.parseInt(args[4])));
         Designed ruin = null;
         if (!args[5].equals("new")) {
@@ -114,7 +116,14 @@ public final class RenderDesign {
         String drawn = !plot ? null : ruin != null ? ruin.blockAt(x, y, z) : design.at(x, y, z, 0);
         if (drawn != null) {
             String block = ruin != null ? drawn : skin.block(drawn);
+            if (block.startsWith(Design.SOCKET)) {
+                return "waxed_chiseled_copper";
+            }
             return block.startsWith(Building.LOOT) ? "chest" : block.startsWith(Design.LIFE) || block.equals("water") && deep ? "air" : block;
+        }
+        if (design.type.equals("hanging")) {
+            // Its bridge leads south, and there is nothing below
+            return y >= design.top ? "stone" : y == 0 && z >= design.size && Math.abs(x - design.entrance) < 2 ? "polished_tuff" : "air";
         }
         if (design.type.equals("ceiling")) {
             // Hangs from the rock

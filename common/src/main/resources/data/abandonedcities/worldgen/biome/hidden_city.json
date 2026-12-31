@@ -1,0 +1,72 @@
+{
+  "attributes": {
+    "minecraft:audio/background_music": {
+      "default": {
+        "max_delay": 14000,
+        "min_delay": 5000,
+        "sound": "minecraft:music.overworld.lush_caves"
+      }
+    },
+    "minecraft:gameplay/natural_mob_spawns": {
+      "argument": {
+        "spawn_costs": {},
+        "spawns_by_category": {
+          "ambient": [],
+          "axolotls": [
+            {
+              "type": "minecraft:axolotl",
+              "count": {
+                "type": "minecraft:uniform",
+                "min_inclusive": 1,
+                "max_inclusive": 3
+              },
+              "weight": 10
+            }
+          ],
+          "creature": [],
+          "misc": [],
+          "monster": [],
+          "underground_water_creature": [
+            {
+              "type": "minecraft:glow_squid",
+              "count": {
+                "type": "minecraft:uniform",
+                "min_inclusive": 1,
+                "max_inclusive": 3
+              },
+              "weight": 10
+            }
+          ],
+          "water_ambient": [
+            {
+              "type": "minecraft:tropical_fish",
+              "count": {
+                "type": "minecraft:uniform",
+                "min_inclusive": 2,
+                "max_inclusive": 5
+              },
+              "weight": 10
+            }
+          ],
+          "water_creature": []
+        }
+      },
+      "modifier": "overlay"
+    },
+    "minecraft:visual/ambient_light_color": "#6b5a44",
+    "minecraft:visual/fog_color": "#c79a5e",
+    "minecraft:visual/sky_color": "#c79a5e",
+    "minecraft:visual/cloud_color": "#00000000",
+    "minecraft:visual/water_fog_color": "#1c5a5e"
+  },
+  "carvers": [],
+  "downfall": 0.5,
+  "effects": {
+    "water_color": "#3fa7a0",
+    "grass_color": "#7fae4e",
+    "foliage_color": "#6f9f3f"
+  },
+  "features": [],
+  "has_precipitation": false,
+  "temperature": 0.8
+}

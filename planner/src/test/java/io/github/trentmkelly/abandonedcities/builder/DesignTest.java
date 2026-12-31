@@ -55,7 +55,7 @@ class DesignTest {
     @Test
     void noBlockSetsAPropertyTwice() {
         Stream<List<Design>> drawn = Stream.of(Realm.values()).flatMap(realm -> Design.all(realm).values().stream());
-        Stream.concat(drawn, Design.in(List.of("deep/")).values().stream()).flatMap(List::stream).forEach(design -> {
+        Stream.concat(drawn, Design.in(List.of("deep/", "hidden/")).values().stream()).flatMap(List::stream).forEach(design -> {
             for (String block : design.names(1)) {
                 if (block != null && block.contains("[")) {
                     List<String> keys = Stream.of(block.substring(block.indexOf('[') + 1).split(",")).map(pair -> pair.split("=")[0]).toList();

@@ -35,6 +35,8 @@ final class Design {
 
     /** Marks where somebody lives; what follows is the kind of creature and its job, as in {@code life:villager:farmer}. */
     static final String LIFE = "life:";
+    /** Marks a place for one of the crystals that keep the sun of a hidden city alight; what follows is its number. */
+    static final String SOCKET = "socket:";
 
     private static final String[] NAMES = {"north", "east", "south", "west"};
 

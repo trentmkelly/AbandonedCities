@@ -1,0 +1,82 @@
+{
+  "tuff_bricks": [
+    "tuff",
+    "mossy_cobblestone"
+  ],
+  "polished_tuff": [
+    "tuff",
+    "tuff_bricks"
+  ],
+  "chiseled_tuff_bricks": [
+    "tuff_bricks",
+    "tuff"
+  ],
+  "smooth_stone": [
+    "andesite",
+    "stone"
+  ],
+  "deepslate_bricks": [
+    "cracked_deepslate_bricks",
+    "cobbled_deepslate"
+  ],
+  "mud_bricks": [
+    "packed_mud",
+    "brown_terracotta"
+  ],
+  "packed_mud": [
+    "mud",
+    "coarse_dirt"
+  ],
+  "terracotta": [
+    "brown_terracotta",
+    "packed_mud"
+  ],
+  "resin_bricks": [
+    "chiseled_resin_bricks",
+    "terracotta"
+  ],
+  "smooth_sandstone": [
+    "sandstone",
+    "cut_sandstone"
+  ],
+  "polished_granite": [
+    "granite",
+    "terracotta"
+  ],
+  "pink_terracotta": [
+    "terracotta",
+    "granite"
+  ],
+  "white_terracotta": [
+    "calcite",
+    "light_gray_terracotta"
+  ],
+  "polished_diorite": [
+    "diorite",
+    "calcite"
+  ],
+  "waxed_cut_copper": [
+    "waxed_weathered_cut_copper",
+    "waxed_oxidized_cut_copper"
+  ],
+  "waxed_exposed_cut_copper": [
+    "waxed_weathered_cut_copper",
+    "waxed_oxidized_cut_copper"
+  ],
+  "waxed_copper_block": [
+    "waxed_weathered_copper",
+    "waxed_oxidized_copper"
+  ],
+  "pale_oak_planks": [
+    "birch_planks",
+    "stripped_pale_oak_wood"
+  ],
+  "mangrove_planks": [
+    "stripped_mangrove_wood",
+    "mangrove_wood"
+  ],
+  "cherry_planks": [
+    "stripped_cherry_wood",
+    "terracotta"
+  ]
+}

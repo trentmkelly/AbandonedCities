@@ -2,6 +2,7 @@ package io.github.trentmkelly.abandonedcities;
 
 import io.github.trentmkelly.abandonedcities.map.CityItems;
 import io.github.trentmkelly.abandonedcities.map.MapLoot;
+import io.github.trentmkelly.abandonedcities.sun.SunItems;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
@@ -25,6 +26,7 @@ public final class AbandonedCitiesFabric implements ModInitializer {
             tab.accept(CityItems.cityMap());
             tab.accept(CityItems.regionMap());
         });
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(tab -> tab.accept(SunItems.crystal()));
         LootTableEvents.MODIFY.register((table, builder, source, registries) -> {
             // Data packs that replace a chest know what they want in it
             if (source.isBuiltin()) {

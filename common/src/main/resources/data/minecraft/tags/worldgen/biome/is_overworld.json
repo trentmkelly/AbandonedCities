@@ -1,3 +1,7 @@
 {
-  "values": ["abandonedcities:sunken_city"]
+  "values": [
+    "abandonedcities:sunken_city",
+    "abandonedcities:hidden_city",
+    "abandonedcities:hidden_city_dark"
+  ]
 }

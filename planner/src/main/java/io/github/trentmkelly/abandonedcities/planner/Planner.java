@@ -49,6 +49,7 @@ public final class Planner {
     private final Memo<Link, List<Outpost>> outposts = new Memo<>(2048);
     private final Memo<Cell, Road> townRoads = new Memo<>(2048);
     private final Memo<Cell, SunkenCity> sunken = new Memo<>(256);
+    private final Memo<Cell, HiddenCity> hidden = new Memo<>(256);
     private final Memo<Cell, CityPlan> plans = new Memo<>(32);
     private final Memo<Cell, Cavern> caverns = new Memo<>(32);
     private final Memo<Cell, CityLayout> layouts = new Memo<>(12);
@@ -106,7 +107,7 @@ public final class Planner {
         return found;
     }
 
-    private static int reach(int radius) {
+    static int reach(int radius) {
         return radius * CityPlan.REACH_PERCENT / 100 + 64;
     }
 
@@ -124,6 +125,41 @@ public final class Planner {
                 int cellZ = cz;
                 SunkenCity city = sunken.get(new Cell(cx, cz), () -> new SunkenPlanner(seed, terrain, size).find(cellX, cellZ));
                 if (city != null && city.touches(minX, minZ, maxX, maxZ)) {
+                    found.add(city);
+                }
+            }
+        }
+        return found;
+    }
+
+    /** All hidden cities of which some part could lie in the area. */
+    public List<HiddenCity> hiddenTouching(int minX, int minZ, int maxX, int maxZ) {
+        return hiddenAround(minX, minZ, maxX, maxZ, HiddenPlanner.furthest(options.maxCityRadius() * 2) + HiddenCity.REACH).stream()
+                .filter(city -> city.touches(minX, minZ, maxX, maxZ)).toList();
+    }
+
+    /** All hidden cities whose railway could pass through the area on its way to the city above. */
+    public List<HiddenCity> hiddenLinkedNear(int minX, int minZ, int maxX, int maxZ) {
+        return hiddenAround(minX, minZ, maxX, maxZ, HiddenPlanner.furthest(options.maxCityRadius() * 2) + reach(options.maxCityRadius() * 2)).stream()
+                .filter(city -> {
+                    // It may begin at any station of the city above
+                    City host = city.host();
+                    int around = reach(host.radius());
+                    int below = HiddenCity.REACH;
+                    return Math.max(city.x() + below, host.x() + around) >= minX && Math.min(city.x() - below, host.x() - around) <= maxX
+                            && Math.max(city.z() + below, host.z() + around) >= minZ && Math.min(city.z() - below, host.z() - around) <= maxZ;
+                }).toList();
+    }
+
+    private List<HiddenCity> hiddenAround(int minX, int minZ, int maxX, int maxZ, int reach) {
+        int size = options.hiddenSpacing();
+        List<HiddenCity> found = new ArrayList<>();
+        for (int cx = Math.floorDiv(minX - reach, Math.max(1, size)); size > 0 && cx <= Math.floorDiv(maxX + reach, size); cx++) {
+            for (int cz = Math.floorDiv(minZ - reach, size); cz <= Math.floorDiv(maxZ + reach, size); cz++) {
+                int cellX = cx;
+                int cellZ = cz;
+                HiddenCity city = hidden.get(new Cell(cx, cz), () -> new HiddenPlanner(seed, terrain, this).find(cellX, cellZ, size));
+                if (city != null) {
                     found.add(city);
                 }
             }

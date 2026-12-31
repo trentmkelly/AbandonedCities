@@ -35,5 +35,17 @@
   "abandonedcities.map.here": "At: %s",
   "abandonedcities.map.away": "%s %s %s",
   "biome.abandonedcities.infernal_city": "Infernal City",
-  "biome.abandonedcities.sunken_city": "Sunken City"
+  "biome.abandonedcities.sunken_city": "Sunken City",
+  "gamerule.abandonedcities.hidden_cities": "Hidden cities",
+  "gamerule.abandonedcities.hidden_cities.description": "Whether there is something far below a few of the cities. Decided when the world is first opened; changing it later does nothing.",
+  "gamerule.abandonedcities.hidden_city_spacing": "Distance between hidden cities",
+  "gamerule.abandonedcities.hidden_city_spacing.description": "Average distance in blocks, where there is a city with a subway to hide below. Decided when the world is first opened; changing it later does nothing.",
+  "gamerule.abandonedcities.hidden_cities_just_left": "Hidden cities: just left",
+  "gamerule.abandonedcities.hidden_cities_just_left.description": "On: as if everybody stepped out five minutes ago. Off: nobody has been there for a very long time. Has nothing to do with ruined cities. Only affects chunks that have not been generated yet.",
+  "gamerule.abandonedcities.repairable_sun": "Repairable light",
+  "gamerule.abandonedcities.repairable_sun.description": "Whether players can bring light back to the dark parts of hidden cities.",
+  "item.abandonedcities.warm_crystal": "Warm Crystal",
+  "block.abandonedcities.crystal_socket": "Socket",
+  "biome.abandonedcities.hidden_city": "Hidden City",
+  "biome.abandonedcities.hidden_city_dark": "Hidden City"
 }

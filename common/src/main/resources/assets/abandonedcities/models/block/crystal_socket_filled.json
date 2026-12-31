@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "abandonedcities:block/crystal_socket_filled"
+  }
+}

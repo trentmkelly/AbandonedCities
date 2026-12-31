@@ -2,7 +2,6 @@ package io.github.trentmkelly.abandonedcities.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
-import io.github.trentmkelly.abandonedcities.worldgen.CityRules;
 import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatusTasks;
@@ -29,7 +28,7 @@ abstract class ChunkStatusTasksMixin {
                                                                        @Local(argsOnly = true) WorldGenContext context) {
         CityWorld cities = CityWorld.of(context.level());
         return cities == null ? terrain : terrain.thenApply(chunk -> {
-            cities.build(context.level(), chunk, context.level().getGameRules().get(CityRules.RUINED_CITIES));
+            cities.build(context.level(), chunk);
             return chunk;
         });
     }

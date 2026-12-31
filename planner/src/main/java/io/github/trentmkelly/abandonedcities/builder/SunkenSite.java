@@ -421,6 +421,8 @@ final class SunkenSite {
                         String[] parts = Skin.nameOf(block).split(":");
                         canvas.set(x, y, z, Drowned.WATER);
                         canvas.life(x, y, z, parts[1], parts[2]);
+                    } else if (block.startsWith(Design.SOCKET)) {
+                        canvas.set(x, y, z, "abandonedcities:crystal_socket[filled=true]");
                     } else {
                         canvas.set(x, y, z, block);
                     }

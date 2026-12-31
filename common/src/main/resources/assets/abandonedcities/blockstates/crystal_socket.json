@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "filled=false": {
+      "model": "abandonedcities:block/crystal_socket"
+    },
+    "filled=true": {
+      "model": "abandonedcities:block/crystal_socket_filled"
+    }
+  }
+}

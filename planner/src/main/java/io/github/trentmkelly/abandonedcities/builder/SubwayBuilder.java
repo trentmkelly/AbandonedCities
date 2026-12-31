@@ -29,7 +29,7 @@ final class SubwayBuilder {
     private static final double TUNNEL_WIDTH = 4;
     /** Half the width of the track bed between two platforms. */
     private static final double BED_WIDTH = 3.6;
-    private static final int SHAFT = 3;
+    static final int SHAFT = 3;
 
     /** @param level  y of the track bed's surface at each point */
     private record Track(Line line, double[] level, double[] fromStation) {
@@ -210,6 +210,16 @@ final class SubwayBuilder {
         return shafts.stream().filter(shaft -> shaft.station.equals(station)).flatMap(shaft -> shaft.landings.stream()).toList();
     }
 
+    /** The stairs of this station: x, z, and the heights of their top and of their lowest floor. Null if there was no room for any. */
+    int[] shaft(Station station) {
+        return shafts.stream().filter(shaft -> shaft.station.equals(station)).map(shaft -> new int[]{shaft.x, shaft.z, shaft.top, shaft.bottom}).findFirst().orElse(null);
+    }
+
+    /** Height of the lowest rails of any line. */
+    int lowest() {
+        return loops.stream().flatMap(List::stream).mapToInt(Rail::y).min().orElse(0);
+    }
+
     /** True if an entrance takes up this spot, so that nothing else should be built there. */
     boolean isEntrance(int x, int z) {
         for (Shaft shaft : shafts) {
@@ -356,7 +366,7 @@ final class SubwayBuilder {
     }
 
     /** Steps wind around a central pillar, one block down per block walked. */
-    private static final int[][] SPIRAL = {{-2, -2}, {-1, -2}, {0, -2}, {1, -2}, {2, -2}, {2, -1}, {2, 0}, {2, 1}, {2, 2},
+    static final int[][] SPIRAL = {{-2, -2}, {-1, -2}, {0, -2}, {1, -2}, {2, -2}, {2, -1}, {2, 0}, {2, 1}, {2, 2},
             {1, 2}, {0, 2}, {-1, 2}, {-2, 2}, {-2, 1}, {-2, 0}, {-2, -1}};
 
     private void stairs(Canvas canvas, Shaft shaft) {

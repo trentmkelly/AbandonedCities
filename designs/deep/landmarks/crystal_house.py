@@ -367,6 +367,12 @@ for y in range(13, 28):
         if d.get(x, y, z) is None:
             d.set(x, y, z, PEARL if y % 4 == 0 else LAMP)
 
+# Seven sockets around its foot, and all of them in use
+for number in range(7):
+    x, z = P(number * 360 / 7, 5)
+    d.socket(x, HALL + 1, z, number)
+    d.blocks.pop((x, HALL + 2, z), None)
+
 # The pillar, nine blocks of gold, and the lamp whose beam leaves the sea
 d.box(C - 1, 9, C - 1, C + 1, 10, C + 1, COP)
 d.box(C - 1, 11, C - 1, C + 1, 11, C + 1, GOLD)

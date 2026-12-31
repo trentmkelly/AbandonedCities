@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESOURCES = os.path.join(ROOT, "planner/src/main/resources/abandonedcities")
 
 # Where the data of each world lies
-WORLDS = {"overworld": "", "town": "town", "outpost": "outpost", "nether": "nether", "deep": "deep"}
+WORLDS = {"overworld": "", "town": "town", "outpost": "outpost", "nether": "nether", "deep": "deep", "hidden": "hidden"}
 
 
 def output(world):
@@ -46,10 +46,12 @@ ROLES.update({"wood_" + shape: "oak_" + shape for shape in WOODEN})
 LOOT = ["home", "shop", "office", "warehouse", "medical", "armory", "tools", "books", "kitchen", "treasure"]
 # The sunken city has its own
 DEEP_LOOT = ["home", "workshop", "temple", "records", "armory", "vault"]
+# And so does the hidden one
+HIDDEN_LOOT = ["home", "workshop", "pantry", "temple", "records", "vault"]
 # Real properties that the block's shape does not depend on, so that the game's own files do not list them
 # Who can live in a design. Villagers also have a job, or none
 LIFE = ["villager", "pillager", "vindicator", "iron_golem", "allay", "cat", "wolf", "chicken", "goat", "sheep", "pig", "cow", "rabbit", "parrot", "bee",
-        "guardian", "elder_guardian", "drowned"]
+        "guardian", "elder_guardian", "drowned", "copper_golem"]
 JOBS = ["none", "armorer", "butcher", "cartographer", "cleric", "farmer", "fisherman", "fletcher", "leatherworker", "librarian", "mason", "shepherd",
         "toolsmith", "weaponsmith"]
 
@@ -134,7 +136,7 @@ def mirrored(block, axis):
 class Design:
     """A square plot, `size` blocks wide. Landmarks get their size from landmarks.json; monuments choose one. Whatever
     belongs in the Nether says so with `world="nether"`, what belongs in small towns with `world="town"`, and where people still live
-    with `world="outpost"`, together with a type and a size. In the sunken city, `world="deep"`, whatever is not drawn is water."""
+    with `world="outpost"`, together with a type and a size. In the sunken city, `world="deep"`, whatever is not drawn is water. In the hidden city it says `world="hidden"`."""
 
     def __init__(self, id, name, type=None, size=None, entrance=None, monument=False, world="overworld"):
         self.id, self.name, self.monument, self.world = id, name, monument, world
@@ -300,11 +302,11 @@ class Design:
 
     def loot(self, x, y, z, table, facing="south"):
         """A chest that opens towards `facing`. Tables: home, shop, office, warehouse, medical, armory, tools, books,
-        kitchen, treasure. In the sunken city: see DEEP_LOOT."""
-        tables = DEEP_LOOT if self.world == "deep" else LOOT
+        kitchen, treasure. In the sunken city: see DEEP_LOOT, in the hidden one: see HIDDEN_LOOT."""
+        tables = {"deep": DEEP_LOOT, "hidden": HIDDEN_LOOT}.get(self.world, LOOT)
         if table not in tables:
             raise ValueError(f"No loot table called {table}; there are {tables}")
-        self.set(x, y, z, f"loot:{'deep/' if self.world == 'deep' else ''}{table}[facing={facing}]")
+        self.set(x, y, z, f"loot:{self.world + '/' if self.world in ('deep', 'hidden') else ''}{table}[facing={facing}]")
 
     def life(self, x, y, z, kind, job="none"):
         """Somebody who lives here and stands on this spot when the place is first found. Keep it clear. For a job, place its block nearby
@@ -312,6 +314,10 @@ class Design:
         if kind not in LIFE or job not in JOBS:
             raise ValueError(f"No {kind} with job {job}; there are {LIFE} and {JOBS}")
         self.set(x, y, z, f"life:{kind}:{job}")
+
+    def socket(self, x, y, z, number):
+        """A holder for one of the crystals that keep the sun of the hidden city alight. Only its temple has them, numbered from 0 to 6."""
+        self.set(x, y, z, f"socket:{number}")
 
     def tree(self, x, y, z, height=5, radius=2.3, leaves="wood_leaves", trunk="wood_log"):
         """A small round tree whose trunk starts at x, y, z."""
@@ -418,12 +424,33 @@ class Design:
             self.blocks[at] = join(name, {**state, "waterlogged": "true"})
             queue += [beside for beside in neighbours(at) if beside in self.blocks and HOLDS_WATER.search(split(self.blocks[beside])[0])]
 
+    def hold(self):
+        """Takes away what hangs from nothing, because the game would drop it sooner or later. Leaves do not hold vines, but moss does."""
+        gone = 0
+        for x, y, z in sorted(self.blocks, key=lambda at: -at[1]):
+            name, state = split(self.blocks[x, y, z])
+            vine = name in ("cave_vines", "cave_vines_plant", "hanging_roots", "spore_blossom")
+            if not vine and not (name.endswith("lantern") and state.get("hanging") == "true"):
+                continue
+            above, its = split(self.blocks.get((x, y + 1, z), "air"))
+            if above.startswith("cave_vines"):
+                continue
+            if above.endswith("leaves"):
+                self.blocks[x, y + 1, z] = "moss_block"
+            elif above == "air" or above.endswith("carpet") or its.get("type") == "top" or vine and (its.get("half") == "top" or above.endswith("trapdoor")):
+                del self.blocks[x, y, z]
+                gone += 1
+        if gone:
+            print(f"{gone} blocks hung from nothing and were taken away")
+
     def save(self):
         """Finishes, checks and writes the design. Prints everything that looks wrong."""
         # Under the sea it is air that needs drawing
         empty = "water" if self.world == "deep" else "air"
         self.blocks = {at: block for at, block in self.blocks.items() if block != empty or at[1] <= 0}
         self.connect()
+        if self.world == "hidden":
+            self.hold()
         if self.world == "deep":
             self.soak()
         from check import check

@@ -268,7 +268,7 @@ final class ChunkCanvas implements Canvas {
     /** A block the game does not know is left out: an error here would leave the whole world waiting for this chunk. */
     private static Entry parse(String block) {
         try {
-            BlockState state = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, "minecraft:" + block, false).blockState();
+            BlockState state = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, block.indexOf(':') < 0 ? "minecraft:" + block : block, false).blockState();
             boolean shaped = state.getBlock() instanceof CrossCollisionBlock || state.getBlock() instanceof WallBlock;
             return new Entry(state, shaped && (!block.contains("[") || block.endsWith("[waterlogged=true]")));
         } catch (CommandSyntaxException e) {

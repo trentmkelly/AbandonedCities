@@ -7,13 +7,13 @@ import os
 import re
 import zipfile
 
-from kit import DEEP_LOOT, HOLDS_WATER, JOBS, LIFE, LOOT, NOT_FULL, ROLES, SIDES, UNSEEN, neighbours, split
+from kit import DEEP_LOOT, HIDDEN_LOOT, HOLDS_WATER, JOBS, LIFE, LOOT, NOT_FULL, ROLES, SIDES, UNSEEN, neighbours, split
 
-DEEPEST = {"deep": -12}
+DEEPEST = {"deep": -12, "hidden": -16}
 # The Nether has a roof
-HIGHEST = {"overworld": 110, "town": 60, "outpost": 24, "nether": 62, "deep": 44}
+HIGHEST = {"overworld": 110, "town": 60, "outpost": 24, "nether": 62, "deep": 44, "hidden": 36}
 # Share of the outside that should be made of roles
-ROLE_SHARE = {"overworld": 0.7, "town": 0.6, "outpost": 0.5, "nether": 0.7, "deep": 0.4}
+ROLE_SHARE = {"overworld": 0.7, "town": 0.6, "outpost": 0.5, "nether": 0.7, "deep": 0.4, "hidden": 0.55}
 PASSABLE = re.compile(r"^(air|water|cobweb|bush|fern|large_fern|leaf_litter|redstone_wire|tripwire_hook|lever|sugar_cane|bamboo|moss_carpet|end_rod|pointed_dripstone"
                       r"|dandelion|poppy|cornflower|azure_bluet|oxeye_daisy|allium|lily_of_the_valley|lilac|peony|wildflowers|sea_pickle|scaffolding|tripwire|hanging_roots|glow_lichen|flower_pot|dead_bush)$"
                       r"|_carpet$|_door$|_fence_gate$|_button$|_plate$|_sign$|_banner$|torch$|rail$|^ladder|vine$|_grass$|_bush$|_sapling$|_tulip$|_mushroom$|_coral$|_coral_fan$|_shelf$|_rod$|_petals$|^life:")
@@ -68,10 +68,12 @@ def problem(block):
     """What is wrong with a block's name or state, or None."""
     name, state = split(block)
     if name.startswith("loot:"):
-        return None if name[5:] in LOOT + ["deep/" + table for table in DEEP_LOOT] and state.get("facing") in SIDES else "is not a chest we know"
+        return None if name[5:] in LOOT + ["deep/" + table for table in DEEP_LOOT] + ["hidden/" + table for table in HIDDEN_LOOT] and state.get("facing") in SIDES else "is not a chest we know"
     if name.startswith("life:"):
         _, kind, job = name.split(":")
         return None if kind in LIFE and job in JOBS else "is nobody we know"
+    if name.startswith("socket:"):
+        return None if name[7:] in "0123456" else "is not one of the seven sockets"
     if name in ("air", "water"):
         return None
     known = shapes(ROLES.get(name, name))
@@ -216,7 +218,7 @@ def check(design):
             loose = [(x, y, z) for x, y, z in places if y > 0 and (x, y - 1, z) not in blocks and y > 1]
             if loose:
                 print(f"WARNING: {len(loose)} {name} would fall, such as {loose[0]}")
-        if design.world not in ("nether", "outpost", "deep") and GLOWS.search(name) and "lit=false" not in block:
+        if design.world not in ("nether", "outpost", "deep", "hidden") and GLOWS.search(name) and "lit=false" not in block:
             print(f"NOTE: {len(places)} {name} still glow in the dead city; use redstone_lamp for lights that went out")
         if name == "iron_door" and "open=true" not in block:
             print(f"WARNING: closed iron_door at {places[0]} cannot be opened by hand")
@@ -227,7 +229,7 @@ def check(design):
         return ((at[0] + a, at[1] + b, at[2] + c) for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1) if a or b or c)
 
     for floating in groups([at for at in blocks if blocks[at] not in ("air", "water") and not blocks[at].startswith("life:")], around):
-        if min(y for _, y, _ in floating) > 1 and not (design.type == "ceiling" and max(y for _, y, _ in floating) == top):
+        if min(y for _, y, _ in floating) > 1 and not (design.type in ("ceiling", "hanging") and max(y for _, y, _ in floating) == top):
             print(f"WARNING: {len(floating)} blocks float, around {min(floating)}: {blocks[min(floating)]}")
 
     if design.world == "deep":

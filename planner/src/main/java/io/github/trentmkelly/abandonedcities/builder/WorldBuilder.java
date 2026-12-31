@@ -1,6 +1,7 @@
 package io.github.trentmkelly.abandonedcities.builder;
 
 import io.github.trentmkelly.abandonedcities.planner.City;
+import io.github.trentmkelly.abandonedcities.planner.HiddenCity;
 import io.github.trentmkelly.abandonedcities.planner.Highway;
 import io.github.trentmkelly.abandonedcities.planner.Memo;
 import io.github.trentmkelly.abandonedcities.planner.Outpost;
@@ -33,6 +34,9 @@ public final class WorldBuilder {
     /** What sunken cities are made of. They are so rare that most worlds never load it. */
     private static final Memo<String, SunkenSite.Stock> SUNKEN_STOCK = new Memo<>(2);
 
+    private static final String HIDDEN = "hidden/";
+    private static final Memo<String, HiddenSite.Stock> HIDDEN_STOCK = new Memo<>(2);
+
     /** Cities and highways hold a lot of data, so they are remembered by where they are. */
     private record Place(int cellX, int cellZ, boolean town, boolean intact) {
 
@@ -47,6 +51,9 @@ public final class WorldBuilder {
     private record SunkenPlace(SunkenCity city, boolean intact) {
     }
 
+    private record HiddenPlace(HiddenCity city, Mood mood) {
+    }
+
     private final long seed;
     private final Planner planner;
     private final int sea;
@@ -54,6 +61,8 @@ public final class WorldBuilder {
     private final Memo<Place, Site> sites = new Memo<>(12);
     private final Memo<Place, Site> towns = new Memo<>(12);
     private final Memo<SunkenPlace, SunkenSite> sunken = new Memo<>(8);
+    private final Memo<HiddenPlace, HiddenSite> hidden = new Memo<>(8);
+    private final Memo<HiddenPlace, HiddenRail> links = new Memo<>(8);
     private final Memo<Link, RoadBuilder> highways = new Memo<>(64);
     private final Memo<Place, RoadBuilder> countryRoads = new Memo<>(64);
 
@@ -67,9 +76,10 @@ public final class WorldBuilder {
     /**
      * Builds this chunk's part of any city, town or road. The canvas is only asked for if there is something to build.
      *
-     * @param intact  true for a city as it was before its end: the same streets and buildings without the damage
+     * @param mood  whether cities are as they were before their end: the same streets and buildings without the damage
      */
-    public void build(Supplier<Canvas> chunk, int minX, int minZ, boolean intact) {
+    public void build(Supplier<Canvas> chunk, int minX, int minZ, Mood mood) {
+        boolean intact = mood.intact();
         List<Site> cities = new ArrayList<>();
         planner.citiesTouching(minX, minZ, minX + 15, minZ + 15).forEach(city -> cities.add(site(city, intact)));
         List<Highway> roads = planner.highwaysNear(minX, minZ, minX + 15, minZ + 15);
@@ -80,12 +90,23 @@ public final class WorldBuilder {
             }
         }
         List<SunkenCity> deep = planner.sunkenTouching(minX, minZ, minX + 15, minZ + 15);
-        if (cities.isEmpty() && roads.isEmpty() && towns.isEmpty() && deep.isEmpty()) {
+        List<HiddenCity> below = planner.hiddenTouching(minX, minZ, minX + 15, minZ + 15);
+        List<HiddenRail> links = new ArrayList<>();
+        for (HiddenCity city : planner.hiddenLinkedNear(minX, minZ, minX + 15, minZ + 15)) {
+            HiddenRail link = link(city, mood);
+            if (link != null) {
+                links.add(link);
+            }
+        }
+        if (cities.isEmpty() && roads.isEmpty() && towns.isEmpty() && deep.isEmpty() && below.isEmpty() && links.isEmpty()) {
             return;
         }
         Canvas canvas = chunk.get();
         for (SunkenCity city : deep) {
             sunken(city, intact).build(canvas);
+        }
+        for (HiddenCity city : below) {
+            hidden(city, mood).build(canvas);
         }
         Underworld under = planner.realm() == Realm.NETHER ? new Underworld(canvas, planner) : null;
         if (under != null) {
@@ -129,11 +150,30 @@ public final class WorldBuilder {
             city.props.build(canvas);
             city.subway.build(canvas);
         }
+        for (HiddenRail link : links) {
+            link.build(canvas);
+        }
     }
 
     SunkenSite sunken(SunkenCity city, boolean intact) {
         SunkenSite.Stock stock = SUNKEN_STOCK.get(DEEP, () -> new SunkenSite.Stock(Palette.in(DEEP), Palette.wornIn(DEEP), Design.in(List.of(DEEP))));
         return sunken.get(new SunkenPlace(city, intact), () -> new SunkenSite(city, stock, sea, intact));
+    }
+
+    /** A hidden city as it is found in this mood. Not cheap the first time. */
+    public HiddenSite hidden(HiddenCity city, Mood mood) {
+        HiddenSite.Stock stock = HIDDEN_STOCK.get(HIDDEN, () -> new HiddenSite.Stock(Palette.in(HIDDEN), Palette.wornIn(HIDDEN), Design.in(List.of(HIDDEN))));
+        return hidden.get(new HiddenPlace(city, mood), () -> new HiddenSite(city, stock, mood));
+    }
+
+    /** The railway between a hidden city and the one above, or null if there is none. */
+    HiddenRail link(HiddenCity city, Mood mood) {
+        return links.get(new HiddenPlace(city, mood), () -> HiddenRail.lay(city, hidden(city, mood), site(city.host(), mood.intact()), mood));
+    }
+
+    /** Whether the railway to a hidden city passes this close by. */
+    public boolean isBesideHiddenLine(int x, int y, int z, int room, Mood mood) {
+        return planner.hiddenLinkedNear(x - room, z - room, x + room, z + room).stream().map(city -> link(city, mood)).anyMatch(line -> line != null && line.isWithin(x, y, z, room));
     }
 
     RoadBuilder highway(Highway road, boolean intact) {

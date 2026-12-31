@@ -41,7 +41,7 @@ A **regional map** shows the land for thousands of blocks around: cities with th
 hold it, it names the closest cities and points the way. It turns up in cities and in ordinary chests of the game, such as shipwrecks, and
 in the homes of village cartographers, who also sell both kinds of map.
 
-`/abandonedcities` (for operators) lists the nearest cities, towns, outposts and sunken cities of the dimension you are in.
+`/abandonedcities` (for operators) lists the nearest cities, towns, outposts, sunken and hidden cities of the dimension you are in.
 
 ## Cities in the Nether
 
@@ -66,13 +66,29 @@ No highway leads there and no city map shows it. Ocean monuments, shipwrecks and
 
 Existing worlds get sunken cities too, in chunks that have not been generated yet.
 
+## Hidden cities
+
+Some of the cities on land keep a secret. No map shows it and nobody will tell you, but there are ways to notice: a subway station whose
+stairs go on when they should end, or a well far from any house with light at the bottom.
+
+There is no monster to beat down there, only a great many rooms to look into. Not everything that is broken has to stay broken. And whoever has been to a
+sunken city may find a few things familiar.
+
+Two game rules change what you find, on top of **Ruined cities**, which counts here too:
+
+- **Just left** (`abandonedcities:hidden_cities_just_left`), normally on: it looks as if everybody stepped out five minutes ago. Turn it off, and nobody has been
+  there for a very long time. All four combinations with ruined and intact cities work, and like that rule it only affects chunks that have not been generated yet.
+- **Repairable light** (`abandonedcities:repairable_sun`), normally on. It can be switched at any time.
+
+Existing worlds get hidden cities too. If the land above one was explored already, only the parts that were not will be there.
+
 ## Settings
 
 These are game rules, on the Create World screen under *More > Game Rules*:
 
 | Game rule | Normally | What it does |
 |---|---|---|
-| `abandonedcities:ruined_cities` | true | See below. The only one that can be changed later. |
+| `abandonedcities:ruined_cities` | true | See below. Can be changed later. |
 | `abandonedcities:city_spacing` | 4000 | Average distance between cities, in blocks. 2000 is common, 10000 is very rare. |
 | `abandonedcities:towns` | true | Whether there are small towns in the Overworld. |
 | `abandonedcities:villager_outposts` | true | Whether villagers live on some bridges, at some roadblocks and in some towns. |
@@ -80,12 +96,16 @@ These are game rules, on the Create World screen under *More > Game Rules*:
 | `abandonedcities:vanilla_villages` | true | Whether the game's own villages are there too. |
 | `abandonedcities:sunken_cities` | true | Whether there are sunken cities in the deep sea. |
 | `abandonedcities:sunken_city_spacing` | 16000 | Average distance between sunken cities, in blocks. Where no sea is deep and wide enough, there is none. |
+| `abandonedcities:hidden_cities` | true | Whether there are hidden cities. |
+| `abandonedcities:hidden_city_spacing` | 12000 | Average distance between hidden cities, in blocks. |
+| `abandonedcities:hidden_cities_just_left` | true | See above. Can be changed later. |
+| `abandonedcities:repairable_sun` | true | See above. Can be changed later. |
 | `abandonedcities:nether_cities` | true | Whether the Nether has cities. |
 | `abandonedcities:nether_city_spacing` | 2400 | Average distance between Nether cities, in Nether blocks. |
 | `abandonedcities:nether_city_size` | 420 | Radius of the largest Nether city, in blocks. |
 
 Where cities are is decided when a world is first opened, and kept in `abandonedcities.json` in the world's folder, since
-changing it would move every city. Worlds made before a rule existed keep going without what it adds, except for cities in the Nether and in the sea, which get in nobody's way. `config/abandonedcities.json` sets what these rules start with in new worlds.
+changing it would move every city. Worlds made before a rule existed keep going without what it adds, except for cities in the Nether, in the sea and below the ground, which get in nobody's way. `config/abandonedcities.json` sets what these rules start with in new worlds.
 
 ## Cities without damage
 
@@ -113,6 +133,7 @@ specialty building drew into it, such as a survivors' camp, stays.
   towns: they are drawn first, and towns settle beside them.
 - Outposts (`OutpostPlanner`) come after both: they settle on highways and never move them.
 - Sunken cities (`SunkenPlanner`) depend on nothing but the sea: each cell of a wide grid takes its loneliest deep spot, if it is lonely enough.
+- Hidden cities (`HiddenPlanner`) each belong to an ordinary city that wanted a subway, and lie beside it, never below any city, where the land is high enough everywhere.
 - `CityMap` and `RegionMap` draw the maps players find. They use the same plan as the builder, so a map is right even where nobody has been.
 - No specialty building is guaranteed. Each has a chance, a place it wants to be, and traits that make it more or less
   likely. The tests check that every type can appear and that none always does.
@@ -134,6 +155,10 @@ specialty building drew into it, such as a survivors' camp, stays.
   turns those blocks into what the Nether has instead. Only hand-drawn buildings name blocks of the Nether themselves.
 - Sunken cities have a builder of their own (`SunkenSite`), measured in rings from the middle (`Basin`). There, no block means water, and air has to be drawn.
   A test looks for leaks and swims to every chest.
+- Hidden cities are built by `HiddenSite` in a cavern whose shape is `Hollow`. `HiddenRail` lays the line to them; where the city above has no station to begin in, it ends below a rock fall and
+  only the wells are left. `Mood` holds both choices, damaged or not and long ago or just now, and may never change where anything is.
+- The game cannot light a cavern from one place: light fades by one level with each block. So the sun (`Lantern`) is only what people see. The light itself hangs in the air as invisible light blocks, eight apart,
+  and in the biome `hidden_city`. Dark districts are `hidden_city_dark`, which is where monsters are. `Suns` in `common` turns one into the other, chunk by chunk, using the same functions that built the city.
 - Damage comes from how the city ended and follows from the structure: corners give way, floors sag, panes break whole.
 
 ## Commands
@@ -155,7 +180,7 @@ Each city gets an overview and a `-streets` map at one pixel per block, with str
 It uses a made-up landscape, not real Minecraft terrain.
 
 `renderScene` takes pictures of blocks without starting the game. `-Pcity=?` lists the cities and towns of `-Pseed`. Then give part of a
-name and one or more cameras (and `-Pintact=true` for a city without damage, or `-Pnether=true` for a city of the Nether; `-Pcity=sunken` is the closest sunken city, and `-Pdrained=true` lets the water out of it): `-Pcity=merstead -Pcameras=air:-250,130,250,-135,28`, meaning name:x,height,z,yaw,pitch from
+name and one or more cameras (and `-Pintact=true` for a city without damage, or `-Pnether=true` for a city of the Nether; `-Pcity=sunken` is the closest sunken city, and `-Pdrained=true` lets the water out of it; `-Pcity=hidden` is the first hidden city, with the heights of the world, and `-Precent=true` shows it as its people left it): `-Pcity=merstead -Pcameras=air:-250,130,250,-135,28`, meaning name:x,height,z,yaw,pitch from
 the centre. It reads textures from your own copy of the client, which Loom keeps in `~/.gradle/caches/fabric-loom`. To
 photograph a real world, use `-Pseed=saved -Pcity=path/to/region/folder` with in-game coordinates.
 

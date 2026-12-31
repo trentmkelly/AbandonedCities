@@ -4,6 +4,7 @@ import io.github.trentmkelly.abandonedcities.AbandonedCities;
 import io.github.trentmkelly.abandonedcities.planner.Catalog;
 import io.github.trentmkelly.abandonedcities.planner.LandmarkType;
 import io.github.trentmkelly.abandonedcities.planner.Realm;
+import io.github.trentmkelly.abandonedcities.sun.SunItems;
 import io.github.trentmkelly.abandonedcities.worldgen.CityRules;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
@@ -46,9 +47,10 @@ public final class CityItems {
 
     public static void register(Registrar registrar) {
         for (String rule : List.of("ruined_cities", "city_spacing", "towns", "villager_outposts", "pillager_outposts", "vanilla_villages", "nether_cities", "nether_city_spacing", "nether_city_size",
-                "sunken_cities", "sunken_city_spacing")) {
+                "sunken_cities", "sunken_city_spacing", "hidden_cities", "hidden_city_spacing", "hidden_cities_just_left", "repairable_sun")) {
             registrar.add(Registries.GAME_RULE, id(rule), () -> CityRules.ALL.get(rule));
         }
+        SunItems.register(registrar);
         registrar.add(Registries.DATA_COMPONENT_TYPE, id("open_sheet"), () -> OPEN_SHEET);
         registrar.add(Registries.ITEM, CITY_MAP, () -> new CityMapItem(map(CITY_MAP)));
         registrar.add(Registries.ITEM, REGION_MAP, () -> new RegionMapItem(map(REGION_MAP)));

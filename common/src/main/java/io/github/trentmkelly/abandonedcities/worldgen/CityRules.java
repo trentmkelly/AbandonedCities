@@ -16,7 +16,8 @@ import java.util.Map;
 
 /**
  * Game rules, because players can set those on the screen that creates a world. Where cities are is settled the first
- * time a world is opened; only {@link #RUINED_CITIES} and {@link #VANILLA_VILLAGES} can still be changed later.
+ * time a world is opened; only {@link #RUINED_CITIES}, {@link #JUST_LEFT}, {@link #REPAIRABLE_SUN} and
+ * {@link #VANILLA_VILLAGES} can still be changed later.
  */
 public final class CityRules {
 
@@ -51,11 +52,20 @@ public final class CityRules {
     static final GameRule<Boolean> SUNKEN_CITIES = yesOrNo(DEFAULTS.sunkenCities());
     static final GameRule<Integer> SUNKEN_CITY_SPACING = number(DEFAULTS.sunkenCitySpacing(), LEAST_SUNKEN_SPACING, MOST_SUNKEN_SPACING);
 
+    /** Whether there are cities deep underground. */
+    static final GameRule<Boolean> HIDDEN_CITIES = yesOrNo(DEFAULTS.hiddenCities());
+    static final GameRule<Integer> HIDDEN_CITY_SPACING = number(DEFAULTS.hiddenCitySpacing(), LEAST_SUNKEN_SPACING, MOST_SUNKEN_SPACING);
+    /** Whether the people of hidden cities left minutes ago instead of long ago. Only matters while a chunk is generated. */
+    public static final GameRule<Boolean> JUST_LEFT = yesOrNo(DEFAULTS.hiddenCitiesJustLeft());
+    /** Whether players can bring light back to a hidden city. */
+    public static final GameRule<Boolean> REPAIRABLE_SUN = yesOrNo(DEFAULTS.repairableSun());
+
     /** Every rule under the name it is registered with. */
     public static final Map<String, GameRule<?>> ALL = Map.ofEntries(Map.entry("ruined_cities", RUINED_CITIES), Map.entry("city_spacing", CITY_SPACING), Map.entry("towns", TOWNS),
             Map.entry("villager_outposts", VILLAGER_OUTPOSTS), Map.entry("pillager_outposts", PILLAGER_OUTPOSTS), Map.entry("vanilla_villages", VANILLA_VILLAGES),
             Map.entry("nether_cities", NETHER_CITIES), Map.entry("nether_city_spacing", NETHER_CITY_SPACING), Map.entry("nether_city_size", NETHER_CITY_SIZE),
-            Map.entry("sunken_cities", SUNKEN_CITIES), Map.entry("sunken_city_spacing", SUNKEN_CITY_SPACING));
+            Map.entry("sunken_cities", SUNKEN_CITIES), Map.entry("sunken_city_spacing", SUNKEN_CITY_SPACING), Map.entry("hidden_cities", HIDDEN_CITIES),
+            Map.entry("hidden_city_spacing", HIDDEN_CITY_SPACING), Map.entry("hidden_cities_just_left", JUST_LEFT), Map.entry("repairable_sun", REPAIRABLE_SUN));
 
     private CityRules() {
     }

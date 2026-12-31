@@ -7,6 +7,7 @@
     --city red_brick   one of: sandstone red_sandstone white_plaster mud_brick red_brick pale_limestone dark_stone timber grey_granite concrete
                        and in the Nether: nether_brick blood_brick blackstone basalt bone warped obsidian
                        and in the sunken city: white black red
+                       and in the hidden city: tuff clay rose
     --walls 1          another pair of wall blocks from the same city
     --ending fire      ruined, by one of: flood quarantine fire exodus siege sand freeze overgrown; or intact, with the lights on
     --out FILE         where to put the picture (printed at the end)
@@ -114,7 +115,7 @@ def main():
     slot = open(os.path.join(PICTURES, f"slot{os.getpid() % 2}.lock"), "w")
     fcntl.flock(slot, fcntl.LOCK_EX)
     subprocess.run([java("java"), "-Xmx500m", "-XX:ActiveProcessorCount=6", "-Djava.awt.headless=true", "-cp", classes + os.pathsep + gson(),
-                    "io.github.trentmkelly.abandonedcities.builder.RenderDesign", client(), file, out, options.city or {"nether": "nether_brick", "deep": "white"}.get(world, "red_brick"), options.walls, options.ending,
+                    "io.github.trentmkelly.abandonedcities.builder.RenderDesign", client(), file, out, options.city or {"nether": "nether_brick", "deep": "white", "hidden": "tuff"}.get(world, "red_brick"), options.walls, options.ending,
                     str(columns), str(width), str(tall), *shots], check=True)
     print(out)
 

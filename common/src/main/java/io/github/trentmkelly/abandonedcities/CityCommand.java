@@ -67,6 +67,10 @@ public final class CityCommand {
                 .sorted(Comparator.comparingDouble(city -> Math.hypot((double) city.x() - x, (double) city.z() - z))).limit(2)
                 .forEach(city -> source.sendSuccess(() -> Component.literal("Sunken city at %d, %d (%d blocks away).".formatted(city.x(), city.z(),
                         (int) Math.hypot((double) city.x() - x, (double) city.z() - z))), false));
+        cities.planner().hiddenTouching(x - 12000, z - 12000, x + 12000, z + 12000).stream()
+                .sorted(Comparator.comparingDouble(city -> Math.hypot((double) city.x() - x, (double) city.z() - z))).limit(2)
+                .forEach(city -> source.sendSuccess(() -> Component.literal("Hidden city below %d, %d (%d blocks away), linked to %s.".formatted(city.x(), city.z(),
+                        (int) Math.hypot((double) city.x() - x, (double) city.z() - z), city.host().name())), false));
         return near.size();
     }
 

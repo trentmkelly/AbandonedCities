@@ -207,6 +207,20 @@
           }
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:empty",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "abandonedcities:warm_crystal",
+          "weight": 2
+        }
+      ]
     }
   ]
 }

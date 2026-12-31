@@ -60,7 +60,7 @@ final class SunkenLot {
         if (drawn == null) {
             return null;
         }
-        if (drawn.startsWith(Building.LOOT) || drawn.startsWith(Design.LIFE)) {
+        if (drawn.startsWith(Building.LOOT) || drawn.startsWith(Design.LIFE) || drawn.startsWith(Design.SOCKET)) {
             return isGone(x, y, z, basin.damage(x, z) * 1.3) ? Drowned.WATER : flooded ? Drowned.wet(drawn) : drawn;
         }
         String block = skin.block(drawn);

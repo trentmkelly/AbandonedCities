@@ -1,11 +1,13 @@
 package io.github.trentmkelly.abandonedcities.preview;
 
 import io.github.trentmkelly.abandonedcities.builder.Canvas;
+import io.github.trentmkelly.abandonedcities.builder.Mood;
 import io.github.trentmkelly.abandonedcities.builder.WorldBuilder;
 import io.github.trentmkelly.abandonedcities.planner.Catalog;
 import io.github.trentmkelly.abandonedcities.planner.City;
 import io.github.trentmkelly.abandonedcities.planner.FakeNether;
 import io.github.trentmkelly.abandonedcities.planner.FakeTerrain;
+import io.github.trentmkelly.abandonedcities.planner.HiddenCity;
 import io.github.trentmkelly.abandonedcities.planner.NetherTerrain;
 import io.github.trentmkelly.abandonedcities.planner.Realm;
 import io.github.trentmkelly.abandonedcities.planner.Planner;
@@ -31,6 +33,8 @@ public final class RenderScene {
     private static final int TOP = 320;
     /** Shows cities as they were before their end. */
     private static final boolean INTACT = Boolean.getBoolean("intact");
+    /** Shows cities below the ground as they were minutes after their people had left. */
+    private static final boolean RECENT = Boolean.getBoolean("recent");
     /** Shows cities of the Nether. */
     private static final boolean NETHER = Boolean.getBoolean("nether");
     /** Leaves out all water, to see what lies under it. */
@@ -45,16 +49,16 @@ public final class RenderScene {
     private final ConcurrentHashMap<Long, Chunk> chunks = new ConcurrentHashMap<>();
     private final AtomicLong buildTime = new AtomicLong();
 
-    private RenderScene(Terrain terrain, Blocks blocks, WorldBuilder builder, SavedWorld saved) {
+    private RenderScene(Terrain terrain, Blocks blocks, WorldBuilder builder, SavedWorld saved, double[] lamp) {
         this.terrain = terrain;
         this.blocks = blocks;
         this.builder = builder;
         this.saved = saved;
-        this.tracer = new Tracer(blocks, BOTTOM, TOP, this::chunk, NETHER);
+        this.tracer = new Tracer(blocks, BOTTOM, TOP, this::chunk, NETHER, lamp);
     }
 
     /**
-     * Arguments: output folder, client jar, seed, city name (or a part of it, or a place as {@code @x,z}, or {@code sunken} for the first city below the sea), then any number of cameras as
+     * Arguments: output folder, client jar, seed, city name (or a part of it, or a place as {@code @x,z}, {@code sunken} for the first city below the sea, or {@code hidden} for the first one below the ground), then any number of cameras as
      * {@code name:x,height,z,yaw,pitch}, with x and z relative to the city centre and height above its ground.
      * Yaw 0 looks south and 90 looks west, as in the game.
      *
@@ -64,7 +68,7 @@ public final class RenderScene {
     public static void main(String[] args) throws IOException {
         if (args[2].equals("saved")) {
             try (ZipFile client = new ZipFile(args[1])) {
-                RenderScene scene = new RenderScene(null, new Blocks(client), null, new SavedWorld(new File(args[3])));
+                RenderScene scene = new RenderScene(null, new Blocks(client), null, new SavedWorld(new File(args[3])), null);
                 for (int i = 4; i < args.length; i++) {
                     scene.shoot(args[0], args[i], 0, 0, 0);
                 }
@@ -87,6 +91,18 @@ public final class RenderScene {
             }
             throw new IOException("No sunken city near the origin of this world");
         }
+        if (args[3].equals("hidden")) {
+            for (int reach = 8000; reach < 100000; reach *= 2) {
+                List<HiddenCity> found = planner.hiddenTouching(-reach, -reach, reach, reach);
+                if (!found.isEmpty()) {
+                    HiddenCity city = found.getFirst();
+                    System.out.printf("At %d, %d below %s, gate towards %.0f degrees%n", city.x(), city.z(), city.host().name(), Math.toDegrees(city.towardsHost()));
+                    shoot(args, terrain, new WorldBuilder(seed, planner, terrain.seaLevel()), city.x(), city.z(), new double[]{city.x() + 0.5, 6.5, city.z() + 0.5});
+                    return;
+                }
+            }
+            throw new IOException("No hidden city near the origin of this world");
+        }
         if (args[3].startsWith("@")) {
             String[] place = args[3].substring(1).split(",");
             shoot(args, terrain, new WorldBuilder(seed, planner, terrain.seaLevel()), Integer.parseInt(place[0]), Integer.parseInt(place[1]));
@@ -105,13 +121,18 @@ public final class RenderScene {
     }
 
     private static void shoot(String[] args, Terrain terrain, WorldBuilder builder, int middleX, int middleZ) throws IOException {
+        shoot(args, terrain, builder, middleX, middleZ, null);
+    }
+
+    /** @param lamp  the sun of a cavern, or null under the open sky. Heights of cameras in a cavern are those of the world */
+    private static void shoot(String[] args, Terrain terrain, WorldBuilder builder, int middleX, int middleZ, double[] lamp) throws IOException {
         try (ZipFile client = new ZipFile(args[1])) {
-            RenderScene scene = new RenderScene(terrain, new Blocks(client), builder, null);
+            RenderScene scene = new RenderScene(terrain, new Blocks(client), builder, null, lamp);
             for (int i = 4; i < args.length; i++) {
                 String[] at = args[i].substring(args[i].indexOf(':') + 1).split(",");
                 int x = middleX + (int) Double.parseDouble(at[0]);
                 int z = middleZ + (int) Double.parseDouble(at[2]);
-                scene.shoot(args[0], args[i], middleX + 0.5, Math.max(terrain.height(x, z), terrain.seaLevel()), middleZ + 0.5);
+                scene.shoot(args[0], args[i], middleX + 0.5, lamp != null ? 0 : Math.max(terrain.height(x, z), terrain.seaLevel()), middleZ + 0.5);
             }
             System.out.printf("%d chunks, %.2f ms of building each%n", scene.chunks.size(), scene.buildTime.get() / 1e6 / scene.chunks.size());
             System.out.println("No texture for: " + scene.blocks.missing);
@@ -195,7 +216,7 @@ public final class RenderScene {
         @Override
         public void set(int x, int y, int z, String block) {
             if (x >> 4 == minX >> 4 && z >> 4 == minZ >> 4 && y >= BOTTOM && y < TOP) {
-                cells[(x & 15) + (z & 15) * 16 + (y - BOTTOM) * 256] = blocks.id(block);
+                cells[(x & 15) + (z & 15) * 16 + (y - BOTTOM) * 256] = blocks.id(block.startsWith("light[") ? "air" : block);
             }
         }
 
@@ -219,7 +240,7 @@ public final class RenderScene {
             long start = System.nanoTime();
             Chunk canvas = chunk;
             if (builder != null) {
-                builder.build(() -> canvas, cx * 16, cz * 16, INTACT);
+                builder.build(() -> canvas, cx * 16, cz * 16, new Mood(INTACT, RECENT));
             }
             buildTime.addAndGet(System.nanoTime() - start);
             Chunk other = chunks.putIfAbsent(key, chunk);

@@ -264,3 +264,67 @@ airships, Edgar Cayce's crystals. **Nothing in the game ever says that name.** S
 
 **Helpers**: `designs/deep/crystal.py` cuts faceted crystals at any angle, `designs/deep/landmarks/homely.py` has what homes share, and
 `designs/monuments/sculpt.py` works here too.
+
+## The hidden city
+
+`Design("vril_works", "Engine hall", type="great", size=25, world="hidden")`, in `designs/hidden/landmarks/` or `designs/hidden/monuments/` (add two `..` to
+the path of `kit`). Far below one ordinary city in a few lies a cavern with a sun of its own, and a city on five terraces around it. The model is what believers in a
+hollow Earth have described since 1864, taken at its word: Agartha and Shambhala, Telos under Mount Shasta, the Vril-ya, Olaf Jansen's smoky sun, and the real
+Derinkuyu. **Nothing in the game ever says any of those names.** Show, never explain: no writing, no story that needs one.
+
+**Who they were**
+
+- They came from the sunken city, or their grandparents did. They remember how to do everything, and are **afraid of what it led to**. So what was white, cold, seamless and
+  showing off up there is **warm, small, hand-made and hidden** down here. If a design would also fit the sunken city, it is wrong.
+- They were hiding. Thick doors that roll in from the side (a disc of stone in a slot, always on the *inside*), second ways out behind a cupboard, peepholes, a false wall. Not everywhere: one such thing
+  in every second building.
+- They were happy here. Music, gardens on every roof, birds, baths, big kitchens, soft beds, children's things. This is not a bunker.
+- Machines did the work, and looked like little people: `d.life(x, y, z, "copper_golem")`, at most three in a building, at work or standing in niches along a wall, waiting. In a city that was left long
+  ago they turn into statues by themselves. Keep the block free.
+
+**What they built like**
+
+- **Carved and grown.** Heavy tapering columns with capitals like ferns and aloe leaves, thick battered walls, rounded corners, round windows, round doors, horseshoe and parabola arches, shallow domes of
+  gleaming copper, roof terraces with pergolas, outside stairs, hanging gardens over every edge. Low and broad, with one thing that reaches up. Think of a hill town, not of a palace.
+- **Three stones**, one for each building, which the roles give you: look at `--city tuff`, `clay` and `rose`. At least 55% of the outside should be roles. `roof` is copper or resin, `wood` is pale oak, mangrove or
+  cherry, `grass` is moss.
+- **Warm light**: `waxed_copper_bulb[lit=true]` is their ordinary lamp, and **goes out by itself** where the sun failed, so light rooms with it. `ochre_froglight`, `shroomlight`, `candle[candles=3,lit=true]`, `lantern`,
+  `campfire`, and a lit `furnace`, `smoker` or `blast_furnace` where somebody was in the middle of something. No `sea_lantern`, no `end_rod`: those are the cold lights of the other city, and stand for it wherever they appear.
+- **Warm colours**: orange, yellow and brown glass, `honeycomb_block`, `resin_bricks`, woven mats (carpets in brown, orange, yellow, terracotta), `decorated_pot`, `bamboo_mosaic`, `beehive`. Dark blue belongs to one thing only, see below.
+- **Green**: `moss_block`, `moss_carpet`, `azalea`, `flowering_azalea`, `azalea_leaves[persistent=true]`, `cave_vines[berries=true]` and `cave_vines_plant` hanging, `glow_lichen`, `spore_blossom` under ceilings, `torchflower`,
+  `short_grass`, `fern`, `hanging_roots`, mushrooms. Flowers and crops wither by themselves where it is dark.
+- No blocks of diamond, emerald, iron or netherite. Gold: at most 6 blocks, only in landmarks.
+
+- Vines and lanterns need something to hang from. When a design is saved, whatever hangs from nothing is taken away, and leaves that hold a vine become moss.
+
+**They left minutes ago**
+
+Draw the last minute. The table is laid and half eaten (`cake[bites=3]`), a chair is pushed back, the kettle is on (`campfire` or `smoker[lit=true]` under a `cauldron`), the bath is full, a door stands open, a game is unfinished, a toy lies
+on the stairs. Never bones, never blood, no sign of a fight. The mod lets time pass by itself for cities that were left long ago: food goes, candles and fires go out, plants wither, servants stop.
+
+**What a careful visitor may recognise**. Use one of these in about one design in three, without any emphasis, as if it had always been there:
+
+- Rings within rings around a needle: the sign of the old city. In public, somebody has chiselled it off, and only a rough outline is left (`tuff`, `cobbled_deepslate` in a ring). At home, behind a curtain or under a carpet, it is polished.
+- An open pair of hands with a ball of light stands in the old city. Here, hands are closed.
+- A dark blue robe (`blue_wool`, `blue_carpet`, `blue_banner[rotation=0]`). Ten hung in the old city, and one is missing there. It is here, once.
+- One small thing of quartz, prismarine or sea lantern, kept like an heirloom: a tile in a frame, a splinter in a niche.
+- Amethyst is what they were afraid of. It is never decoration: it is locked up, wrapped in wool, or stands alone behind thick glass.
+
+**The sun.** It is fed by six crystals in the ring on the temple, one for each district; in every city some have failed, and each dark district hides the crystal that would
+mend it. The seventh socket has a lid for a reason: what a visitor sees there for 45 seconds is what drowned the old city. It ends well here, because they built a sun that gives back what
+it cannot hold. The code is in the package `sun`. No book in the game says any of this, and none should.
+
+**Types**. Whatever it is, layer 0 is the ground, the front (south) looks at the sun and the street, and everything can be reached on foot.
+
+| Type | Size | Highest layer | Where |
+| --- | --- | --- | --- |
+| `heart` | 31 | 28 | on the island in the lake, right below the sun |
+| `gate` | 25 | 28 | at the end of the railway, half inside the rock |
+| `great` | 21, 23 or 25 | 30 | on the highest terrace. The back half is inside the rock, so only the front and the front halves of the sides are seen |
+| `hanging` | 15 | 22, lowest -14 | hangs from the roof over the city. A footbridge arrives at `d.entrance` on layer 0. Draw every floor. **Whatever is on the highest layer goes on up into the rock**, so end in one thick mast or a ring of chains there. The lowest tip should be beautiful: it is what people see from below |
+| `work` | 17 or 19 | 16 | workshops in the middle of the slope, seen from above, so the roof matters |
+| `garden` | 11 to 15 | 20 | in the wild garden at the bottom, among giant mushrooms and ferns; seen from all sides |
+| `home` | 13 or 15 | 13 | everywhere. The neighbours above look down on the roof, so use it: a garden, a table, washing, a bath |
+
+**Loot**: `d.loot(x, y, z, table, facing)` with the tables `home`, `workshop`, `pantry`, `temple`, `records` and `vault`. Homes have one to three chests. Everything else has three to six, one of them a `vault` that is well
+hidden, behind the second way out for example, but can always be reached without breaking a block.

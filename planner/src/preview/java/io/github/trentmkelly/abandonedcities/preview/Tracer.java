@@ -1,6 +1,7 @@
 package io.github.trentmkelly.abandonedcities.preview;
 
 import java.awt.image.BufferedImage;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
 /** A small ray tracer for blocks, with sunlight, shadows and haze. */
@@ -8,6 +9,10 @@ public final class Tracer {
 
     private static final double FAR = Integer.getInteger("far", 420);
     private static final int[] SUN = {52, 80, 34};
+
+    /** Radius of the lamp in a cavern, without its shutters. */
+    private static final double LAMP = 11.7;
+    private static final Pattern GLOWS = Pattern.compile("froglight|shroomlight|lit=true|glowstone|lantern|end_rod");
 
     public interface World {
         Chunk chunk(int cx, int cz);
@@ -24,14 +29,17 @@ public final class Tracer {
     private final World world;
     /** No sun, no sky, and a red haze instead. */
     private final boolean nether;
+    /** Where the light of a cavern hangs, or null under the open sky. */
+    private final double[] lamp;
 
     /** Nothing may stand below {@code bottom} or at {@code top} and above. */
     public Tracer(Blocks blocks, int bottom, int top, World world) {
-        this(blocks, bottom, top, world, false);
+        this(blocks, bottom, top, world, false, null);
     }
 
-    public Tracer(Blocks blocks, int bottom, int top, World world, boolean nether) {
+    public Tracer(Blocks blocks, int bottom, int top, World world, boolean nether, double[] lamp) {
         this.nether = nether;
+        this.lamp = lamp;
         this.blocks = blocks;
         this.bottom = bottom;
         this.top = top;
@@ -92,7 +100,9 @@ public final class Tracer {
             double hz = z + d[2] * strike.t;
             double sunLength = Math.sqrt(SUN[0] * SUN[0] + SUN[1] * SUN[1] + SUN[2] * SUN[2]);
             double[] sun = {SUN[0] / sunLength, SUN[1] / sunLength, SUN[2] / sunLength};
-            if (!nether && cast(hx, hy, hz, sun, 0.02, 160, new Strike(), true) != null) {
+            if (lamp != null) {
+                light = GLOWS.matcher(model.name()).find() ? 1.1 : light * lampLight(hx, hy, hz);
+            } else if (!nether && cast(hx, hy, hz, sun, 0.02, 160, new Strike(), true) != null) {
                 light *= 0.55;
             }
             double haze = Math.min(1, Math.pow(strike.t / FAR, 1.8));
@@ -113,7 +123,20 @@ public final class Tracer {
         return rgb;
     }
 
+    /** Brighter where nothing stands between here and the lamp, closed shutters included. */
+    private double lampLight(double x, double y, double z) {
+        double[] d = {lamp[0] - x, lamp[1] - y, lamp[2] - z};
+        double distance = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        for (int i = 0; i < 3; i++) {
+            d[i] = d[i] / distance + 1e-9;
+        }
+        return distance > LAMP && cast(x, y, z, d, 0.02, distance - LAMP, new Strike(), true) != null ? 0.45 : 1;
+    }
+
     private int sky(double[] d) {
+        if (lamp != null) {
+            return 0x2b221a;
+        }
         if (nether) {
             return 0x4a1712;
         }

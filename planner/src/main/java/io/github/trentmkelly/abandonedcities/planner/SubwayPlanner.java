@@ -35,10 +35,19 @@ final class SubwayPlanner {
         this.city = plan.city();
         this.streets = streets;
         this.catalog = catalog;
-        this.rand = Rand.at(seed, "subway", city.cellX(), city.cellZ());
+        this.rand = source(seed, city);
     }
 
-    Subway plan() {
+    /** Whether a city has a subway, unless there turns out to be no room for one. */
+    static boolean isWanted(long seed, City city, Realm realm) {
+        return isWanted(city, realm, source(seed, city));
+    }
+
+    private static Rand source(long seed, City city) {
+        return Rand.at(seed, "subway", city.cellX(), city.cellZ());
+    }
+
+    private static boolean isWanted(City city, Realm realm, Rand rand) {
         double chance = switch (city.identity().fortune().id()) {
             case "boomed" -> 1;
             case "always_poor" -> 0.15;
@@ -46,7 +55,11 @@ final class SubwayPlanner {
             default -> 0.8;
         };
         // Nether cities are smaller, but nobody down there asked what it would cost
-        if (city.radius() < (catalog.realm() == Realm.NETHER ? 280 : 380) || !rand.chance(chance)) {
+        return city.radius() >= (realm == Realm.NETHER ? 280 : 380) && rand.chance(chance);
+    }
+
+    Subway plan() {
+        if (!isWanted(city, catalog.realm(), rand)) {
             return Subway.NONE;
         }
         List<Station> stations = stations();
