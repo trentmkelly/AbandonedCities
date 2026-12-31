@@ -48,6 +48,7 @@ public final class Planner {
     private final Memo<Cell, List<Highway>> networks = new Memo<>(4096);
     private final Memo<Link, List<Outpost>> outposts = new Memo<>(2048);
     private final Memo<Cell, Road> townRoads = new Memo<>(2048);
+    private final Memo<Cell, SunkenCity> sunken = new Memo<>(256);
     private final Memo<Cell, CityPlan> plans = new Memo<>(32);
     private final Memo<Cell, Cavern> caverns = new Memo<>(32);
     private final Memo<Cell, CityLayout> layouts = new Memo<>(12);
@@ -107,6 +108,27 @@ public final class Planner {
 
     private static int reach(int radius) {
         return radius * CityPlan.REACH_PERCENT / 100 + 64;
+    }
+
+    /** All sunken cities of which some part could lie in the area. */
+    public List<SunkenCity> sunkenTouching(int minX, int minZ, int maxX, int maxZ) {
+        int size = options.sunkenSpacing();
+        if (size == 0) {
+            return List.of();
+        }
+        int reach = SunkenCity.REACH;
+        List<SunkenCity> found = new ArrayList<>();
+        for (int cx = Math.floorDiv(minX - reach, size); cx <= Math.floorDiv(maxX + reach, size); cx++) {
+            for (int cz = Math.floorDiv(minZ - reach, size); cz <= Math.floorDiv(maxZ + reach, size); cz++) {
+                int cellX = cx;
+                int cellZ = cz;
+                SunkenCity city = sunken.get(new Cell(cx, cz), () -> new SunkenPlanner(seed, terrain, size).find(cellX, cellZ));
+                if (city != null && city.touches(minX, minZ, maxX, maxZ)) {
+                    found.add(city);
+                }
+            }
+        }
+        return found;
     }
 
     /** All towns whose centre lies in the area. */

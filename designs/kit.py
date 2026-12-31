@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESOURCES = os.path.join(ROOT, "planner/src/main/resources/abandonedcities")
 
 # Where the data of each world lies
-WORLDS = {"overworld": "", "town": "town", "outpost": "outpost", "nether": "nether"}
+WORLDS = {"overworld": "", "town": "town", "outpost": "outpost", "nether": "nether", "deep": "deep"}
 
 
 def output(world):
@@ -44,9 +44,12 @@ WOODEN = ["stairs", "slab", "fence", "fence_gate", "door", "trapdoor", "button",
 ROLES.update({"wood_" + shape: "oak_" + shape for shape in WOODEN})
 
 LOOT = ["home", "shop", "office", "warehouse", "medical", "armory", "tools", "books", "kitchen", "treasure"]
+# The sunken city has its own
+DEEP_LOOT = ["home", "workshop", "temple", "records", "armory", "vault"]
 # Real properties that the block's shape does not depend on, so that the game's own files do not list them
 # Who can live in a design. Villagers also have a job, or none
-LIFE = ["villager", "pillager", "vindicator", "iron_golem", "allay", "cat", "wolf", "chicken", "goat", "sheep", "pig", "cow", "rabbit", "parrot", "bee"]
+LIFE = ["villager", "pillager", "vindicator", "iron_golem", "allay", "cat", "wolf", "chicken", "goat", "sheep", "pig", "cow", "rabbit", "parrot", "bee",
+        "guardian", "elder_guardian", "drowned"]
 JOBS = ["none", "armorer", "butcher", "cartographer", "cleric", "farmer", "fisherman", "fletcher", "leatherworker", "librarian", "mason", "shepherd",
         "toolsmith", "weaponsmith"]
 
@@ -131,7 +134,7 @@ def mirrored(block, axis):
 class Design:
     """A square plot, `size` blocks wide. Landmarks get their size from landmarks.json; monuments choose one. Whatever
     belongs in the Nether says so with `world="nether"`, what belongs in small towns with `world="town"`, and where people still live
-    with `world="outpost"`, together with a type and a size."""
+    with `world="outpost"`, together with a type and a size. In the sunken city, `world="deep"`, whatever is not drawn is water."""
 
     def __init__(self, id, name, type=None, size=None, entrance=None, monument=False, world="overworld"):
         self.id, self.name, self.monument, self.world = id, name, monument, world
@@ -184,7 +187,12 @@ class Design:
                     self.blocks.pop((x, y, z), None)
 
     def dig(self, x1, y1, z1, x2, y2, z2):
-        """Empty space at or below ground level. Without this, anything undrawn down there is earth."""
+        """Empty space at or below ground level. Without this, anything undrawn down there is earth. Under the sea it fills with water."""
+        self.box(x1, y1, z1, x2, y2, z2, "water" if self.world == "deep" else "air")
+
+    def dry(self, x1, y1, z1, x2, y2, z2):
+        """Trapped air, in the sunken city only. Every side and the ceiling must be sealed with full blocks, glass or doors; the way in is
+        water below it, or a door. Draw it before the furniture."""
         self.box(x1, y1, z1, x2, y2, z2, "air")
 
     def cylinder(self, cx, y1, cz, radius, y2, block, hollow=False, inner=None):
@@ -292,10 +300,11 @@ class Design:
 
     def loot(self, x, y, z, table, facing="south"):
         """A chest that opens towards `facing`. Tables: home, shop, office, warehouse, medical, armory, tools, books,
-        kitchen, treasure."""
-        if table not in LOOT:
-            raise ValueError(f"No loot table called {table}; there are {LOOT}")
-        self.set(x, y, z, f"loot:{table}[facing={facing}]")
+        kitchen, treasure. In the sunken city: see DEEP_LOOT."""
+        tables = DEEP_LOOT if self.world == "deep" else LOOT
+        if table not in tables:
+            raise ValueError(f"No loot table called {table}; there are {tables}")
+        self.set(x, y, z, f"loot:{'deep/' if self.world == 'deep' else ''}{table}[facing={facing}]")
 
     def life(self, x, y, z, kind, job="none"):
         """Somebody who lives here and stands on this spot when the place is first found. Keep it clear. For a job, place its block nearby
@@ -393,10 +402,30 @@ class Design:
             return "inner_left" if front == left else "inner_right"
         return "straight"
 
+    def is_wet(self, at):
+        """True for water, whether it is alone or shares its place with something."""
+        block = self.get(*at)
+        return at[1] > 0 if block is None else block == "water" or "waterlogged=true" in block
+
+    def soak(self):
+        """Lets water into every stair, slab, fence and the like that it can reach."""
+        queue = [at for at, block in self.blocks.items() if HOLDS_WATER.search(split(block)[0]) and any(self.is_wet(beside) for beside in neighbours(at))]
+        while queue:
+            at = queue.pop()
+            name, state = split(self.blocks[at])
+            if state.get("waterlogged") == "true":
+                continue
+            self.blocks[at] = join(name, {**state, "waterlogged": "true"})
+            queue += [beside for beside in neighbours(at) if beside in self.blocks and HOLDS_WATER.search(split(self.blocks[beside])[0])]
+
     def save(self):
         """Finishes, checks and writes the design. Prints everything that looks wrong."""
-        self.blocks = {at: block for at, block in self.blocks.items() if block != "air" or at[1] <= 0}
+        # Under the sea it is air that needs drawing
+        empty = "water" if self.world == "deep" else "air"
+        self.blocks = {at: block for at, block in self.blocks.items() if block != empty or at[1] <= 0}
         self.connect()
+        if self.world == "deep":
+            self.soak()
         from check import check
         errors = check(self)
         if errors:
@@ -438,6 +467,14 @@ def write_index(world):
     os.replace(f"{path}.{os.getpid()}", path)
 
 
+def neighbours(at):
+    x, y, z = at
+    return (x + 1, y, z), (x - 1, y, z), (x, y, z + 1), (x, y, z - 1), (x, y + 1, z), (x, y - 1, z)
+
+
+# Blocks that share their place with water. Doors, gates, beds and carpets do not
+HOLDS_WATER = re.compile(r"_stairs$|_slab$|_fence$|_wall$|_pane$|_bars$|^iron_bars$|(?<!sea_)lantern$|_chain$|^ladder$|_trapdoor$|_sign$|^lightning_rod$|_lightning_rod$|rail$|^sea_pickle$"
+                         r"|_coral$|_coral_fan$|_amethyst_bud$|_cluster$|candle$|campfire$|^conduit$|^loot:|chest$|leaves$|_grate$|^scaffolding$|^pointed_dripstone$|^decorated_pot$|_shelf$|^heavy_core$")
 THIN = re.compile(r"_pane$|^iron_bars$|_bars$")
 NOT_FULL = re.compile(r"^(air|water|lava|snow|hopper|cauldron|composter|lectern|stonecutter|grindstone|brewing_stand|enchanting_table|dirt_path|fern|bush|cobweb"
                       r"|decorated_pot|bell|scaffolding|conduit|cake|lever|tripwire_hook|end_rod|heavy_core|moss_carpet|pointed_dripstone|bamboo|cactus|sugar_cane|large_fern)$"

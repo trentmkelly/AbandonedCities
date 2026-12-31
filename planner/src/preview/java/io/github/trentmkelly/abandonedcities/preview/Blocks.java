@@ -46,6 +46,7 @@ public final class Blocks {
             Map.entry("rotation", "0"), Map.entry("candles", "1"), Map.entry("thickness", "tip"), Map.entry("vertical_direction", "up"));
 
     public final List<Model> models = new ArrayList<>();
+    public final short water;
     final TreeSet<String> missing = new TreeSet<>();
     private final Map<String, Short> ids = new HashMap<>();
     private final Map<String, int[]> textures = new HashMap<>();
@@ -54,6 +55,7 @@ public final class Blocks {
     public Blocks(ZipFile client) {
         this.client = client;
         models.add(null);
+        water = id("water");
         ids.put("air", (short) 0);
     }
 

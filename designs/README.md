@@ -207,3 +207,60 @@ Three types:
 - No beds: they explode here. Demons sleep on stone, in cages, in coffins, in nests of chain.
 - Monuments may also be of type `ceiling`: they hang from the roof of the cavern. Draw them the right way up, with the lowest
   tip on layer 0. The top layer touches the rock, so that is where the chains or the masonry must end.
+
+## The sunken city
+
+`Design("hall_of_records", "Hall of records", type="inner", size=27, world="deep")`, in `designs/deep/landmarks/` or `designs/deep/monuments/` (add two
+`..` to the path of `kit`). Once in a great while, far from any land, a city lies on the bed of the deep sea. It is older than all the others, and was far
+ahead of them. The model is what believers in Atlantis have described for a century and a half, taken at its word: Plato's rings and metals, Scott-Elliot's
+airships, Edgar Cayce's crystals. **Nothing in the game ever says that name.** Show, never explain: no writing, no story that needs one.
+
+**What they built like**
+
+- **Smooth, seamless, impossible.** White curves without joints, ovals, needles, fins, ribs, shells, rings within rings, domes that open like an eye, spiral
+  ramps wound around towers, spans no stone could carry. At first sight it should be clear that nobody else in this world could have made it. Not a
+  Greek temple with lamps: if there are columns, they are square, huge and too far apart, or they are crystal.
+- **Curves in blocks** need care: `d.cylinder`, `d.dome`, your own ellipses, and stairs and slabs to smooth the steps. A circle of radius 9 looks better than one of 4.
+- **Three stones**: white, black and red, one for each building. That is what the roles do here (`--city white`, `black`, `red`): draw `wall`, `accent`,
+  `trim` (which has stairs, slabs and walls), `roof` (sheets of red-gleaming copper), `floor`, `paving`. At least 40% of the outside should be roles.
+- **Metals.** Their red-gold metal is `waxed_copper_block`, `waxed_cut_copper`, `waxed_chiseled_copper`, `waxed_copper_grate`, `copper_bars` (`waxed_copper_bars`). Pinnacles and
+  seams of `gold_block`: at most 12 in a landmark, none in a home, because players take them. No blocks of iron, diamond, emerald or netherite.
+- **Crystal is everything**: power, light, tools, memory, medicine. `amethyst_block`, `amethyst_cluster[facing=up]`, `blue_ice`, `packed_ice`, glass in white, light blue, cyan, purple and
+  magenta, `tinted_glass`, often with `sea_lantern` inside. Big ones are cut with facets, taper to a point, lean, and stand in sockets of metal.
+- **It still runs.** Nobody is left, but the lights are on: `sea_lantern`, `pearlescent_froglight`, `end_rod`, `waxed_copper_bulb[lit=true]`, in seams, strips, rings and
+  under steps. Not everywhere: dark rooms with one glow at the end are better than bright ones. No `redstone_lamp`, no fire, no torches.
+- **Signs of them**: circles within circles, spirals, a trident, winged horses, dolphins, bulls, open hands that hold a crystal ball.
+
+**Water**
+
+- **Whatever you do not draw is water**, inside and outside. There is no need to draw it, except to dig: `d.dig(...)` puts water into the ground, to layer -12.
+- They lived on dry land. Give rooms doorways, stairs, floors and furniture for people who walked. Whoever comes now swims, so make ways in 2 wide and 2
+  or 3 high, leave them open, and open big spaces to several storeys: swimming up through a tall hall is the best thing about this place. A hole in a dome is a door too.
+- **Trapped air.** `d.dry(x1, y1, z1, x2, y2, z2)` fills a box with air. It has to be sealed on every side and above with full blocks or glass (stairs, slabs, panes and
+  fences leak), and entered from water below (a hole in its floor with water in it, and a step to climb out: water at the level of the floor, or one below)
+  or through a door that opens by hand (`warped`, `waxed_copper`; iron does not). About one landmark in two has such a room and one home in three, never next to the front door. It
+  is where a diver catches their breath, so it should be worth finding: a bed, a garden under lamps, a table still laid.
+- Under water nothing burns, and torches, carpets, buttons, flowers and pots are washed away. Dry rooms can have all of these. The check finds leaks and says where.
+- Sea life moves in by itself later (coral, kelp, sand). Do not draw decay.
+
+**Danger and reward**
+
+- It is meant to be hard. `d.life(x, y, z, "guardian")` in the middle of a big flooded room, with water on every side: at most two in a landmark, near the best things. Homes have none.
+- `d.loot(x, y, z, table, facing)` with the tables `home`, `workshop`, `temple`, `records`, `armory` and `vault`. Homes have one or two chests. Landmarks have three to six, one of them a `vault`
+  that takes some finding: behind a second room, at the top of the shaft, in the hand of the statue. Never in a place nobody can reach.
+
+- A `conduit` works, and lets everyone around it breathe: 16 blocks of its frame reach 32 blocks far, all 42 reach 96, which is half the city. The healing
+  temple has the only one, with one ring of 16.
+- `magma_block` under open water pulls swimmers down, `soul_sand` lifts them up, and both let them breathe.
+
+**Types**
+
+- `heart`, size 65: the middle of the city, one single design. Entered from all four sides.
+- `inner`, size up to 27: temples, archives, places of learning on the inner ring. `outer`, size up to 35: hangars, docks, works, gardens on the outer one.
+- `home`, size 13 or 15: houses and towers, dozens in a city. Highest layer between 8 and 40, and very different ones, because their heights make the skyline.
+- Monuments of type `crossing`, size 9 or 11: where avenues meet. The way must stay open: 3 blocks at each edge below layer 5.
+- Highest layer 44, for `heart` 42: the surface of the sea is not far above. Buildings are turned any way, so all four sides count, and most visitors come from above: **the roof
+  is the first façade they see.**
+
+**Helpers**: `designs/deep/crystal.py` cuts faceted crystals at any angle, `designs/deep/landmarks/homely.py` has what homes share, and
+`designs/monuments/sculpt.py` works here too.

@@ -43,12 +43,21 @@ record Palette(List<List<String>> walls, List<List<String>> towers, String found
 
     /** By the id of the city's material. */
     static Map<String, Palette> all(Realm realm) {
-        return read(realm.folder + "palettes", new TypeToken<Map<String, Palette>>() { }.getType());
+        return in(realm.folder);
+    }
+
+    /** Everything in this folder, which ends with a slash. */
+    static Map<String, Palette> in(String folder) {
+        return read(folder + "palettes", new TypeToken<Map<String, Palette>>() { }.getType());
     }
 
     /** What each block looks like after years of neglect. */
     static Map<String, List<String>> worn(Realm realm) {
-        return read(realm.folder + "worn", new TypeToken<Map<String, List<String>>>() { }.getType());
+        return wornIn(realm.folder);
+    }
+
+    static Map<String, List<String>> wornIn(String folder) {
+        return read(folder + "worn", new TypeToken<Map<String, List<String>>>() { }.getType());
     }
 
     private static <T> T read(String name, Type type) {

@@ -7,16 +7,20 @@ import os
 import re
 import zipfile
 
-from kit import JOBS, LIFE, LOOT, NOT_FULL, ROLES, SIDES, UNSEEN, split
+from kit import DEEP_LOOT, HOLDS_WATER, JOBS, LIFE, LOOT, NOT_FULL, ROLES, SIDES, UNSEEN, neighbours, split
 
-DEEPEST = -6
+DEEPEST = {"deep": -12}
 # The Nether has a roof
-HIGHEST = {"overworld": 110, "town": 60, "outpost": 24, "nether": 62}
+HIGHEST = {"overworld": 110, "town": 60, "outpost": 24, "nether": 62, "deep": 44}
 # Share of the outside that should be made of roles
-ROLE_SHARE = {"overworld": 0.7, "town": 0.6, "outpost": 0.5, "nether": 0.7}
+ROLE_SHARE = {"overworld": 0.7, "town": 0.6, "outpost": 0.5, "nether": 0.7, "deep": 0.4}
 PASSABLE = re.compile(r"^(air|water|cobweb|bush|fern|large_fern|leaf_litter|redstone_wire|tripwire_hook|lever|sugar_cane|bamboo|moss_carpet|end_rod|pointed_dripstone"
                       r"|dandelion|poppy|cornflower|azure_bluet|oxeye_daisy|allium|lily_of_the_valley|lilac|peony|wildflowers|sea_pickle|scaffolding|tripwire|hanging_roots|glow_lichen|flower_pot|dead_bush)$"
                       r"|_carpet$|_door$|_fence_gate$|_button$|_plate$|_sign$|_banner$|torch$|rail$|^ladder|vine$|_grass$|_bush$|_sapling$|_tulip$|_mushroom$|_coral$|_coral_fan$|_shelf$|_rod$|_petals$|^life:")
+# What flowing water carries away
+WASHES = re.compile(r"torch$|_carpet$|_button$|_plate$|^lever$|^flower_pot$|^potted_|^redstone|^repeater$|^comparator$|_sapling$|_tulip$|_mushroom$|^cobweb$|^fern$|_petals$|^snow$|^tripwire|^cake$|_bush$|_head$|_skull$|^leaf_litter$"
+                    r"|^(dandelion|poppy|cornflower|azure_bluet|oxeye_daisy|allium|lily_of_the_valley|wildflowers)$")
+PRECIOUS = re.compile(r"^(diamond|netherite|emerald|lapis|iron)_block$|^(beacon|conduit)$")
 CLIMBABLE = re.compile(r"^(ladder|vine|scaffolding)$")
 FALLS = re.compile(r"^(sand|red_sand|gravel|suspicious_sand|suspicious_gravel|.*_concrete_powder|.*anvil)$")
 GLOWS = re.compile(r"^(torch|wall_torch|soul_torch|soul_wall_torch|lantern|soul_lantern|glowstone|sea_lantern|shroomlight|jack_o_lantern|campfire|end_rod|beacon|.*froglight|copper_torch|copper_wall_torch|copper_lantern|lava|fire|magma_block)$")
@@ -64,11 +68,11 @@ def problem(block):
     """What is wrong with a block's name or state, or None."""
     name, state = split(block)
     if name.startswith("loot:"):
-        return None if name[5:] in LOOT and state.get("facing") in SIDES else "is not a chest we know"
+        return None if name[5:] in LOOT + ["deep/" + table for table in DEEP_LOOT] and state.get("facing") in SIDES else "is not a chest we know"
     if name.startswith("life:"):
         _, kind, job = name.split(":")
         return None if kind in LIFE and job in JOBS else "is nobody we know"
-    if name == "air":
+    if name in ("air", "water"):
         return None
     known = shapes(ROLES.get(name, name))
     if known is None:
@@ -191,10 +195,10 @@ def check(design):
     if not blocks:
         print("ERROR: nothing was drawn")
         return 1
-    off = [at for at in blocks if not (0 <= at[0] < size and 0 <= at[2] < size and DEEPEST <= at[1] <= highest)]
+    off = [at for at in blocks if not (0 <= at[0] < size and 0 <= at[2] < size and DEEPEST.get(design.world, -6) <= at[1] <= highest)]
     if off:
         errors += 1
-        print(f"ERROR: {len(off)} blocks are off the plot (x and z run from 0 to {size - 1}, y from {DEEPEST} to {highest}), such as {sorted(off)[:4]}")
+        print(f"ERROR: {len(off)} blocks are off the plot (x and z run from 0 to {size - 1}, y from {DEEPEST.get(design.world, -6)} to {highest}), such as {sorted(off)[:4]}")
     where = collections.defaultdict(list)
     for at, block in blocks.items():
         where[block].append(at)
@@ -212,7 +216,7 @@ def check(design):
             loose = [(x, y, z) for x, y, z in places if y > 0 and (x, y - 1, z) not in blocks and y > 1]
             if loose:
                 print(f"WARNING: {len(loose)} {name} would fall, such as {loose[0]}")
-        if design.world not in ("nether", "outpost") and GLOWS.search(name) and "lit=false" not in block:
+        if design.world not in ("nether", "outpost", "deep") and GLOWS.search(name) and "lit=false" not in block:
             print(f"NOTE: {len(places)} {name} still glow in the dead city; use redstone_lamp for lights that went out")
         if name == "iron_door" and "open=true" not in block:
             print(f"WARNING: closed iron_door at {places[0]} cannot be opened by hand")
@@ -222,10 +226,16 @@ def check(design):
     def around(at):
         return ((at[0] + a, at[1] + b, at[2] + c) for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1) if a or b or c)
 
-    for floating in groups([at for at in blocks if blocks[at] != "air"], around):
+    for floating in groups([at for at in blocks if blocks[at] not in ("air", "water") and not blocks[at].startswith("life:")], around):
         if min(y for _, y, _ in floating) > 1 and not (design.type == "ceiling" and max(y for _, y, _ in floating) == top):
             print(f"WARNING: {len(floating)} blocks float, around {min(floating)}: {blocks[min(floating)]}")
 
+    if design.world == "deep":
+        errors = check_water(design, where)
+        if errors:
+            return errors
+        report(design, where, top)
+        return 0
     if design.type == "ceiling":
         print(f"{len(where)} different blocks, {top + 1} layers high; layer {top} touches the rock")
         return 0
@@ -256,6 +266,87 @@ def check(design):
         xs, ys, zs = zip(*found)
         print(f"  not reached: {len(found)} places, x {min(xs)}-{max(xs)}, z {min(zs)}-{max(zs)}, standing on layer {min(ys) / 2 - 1:g}" + (f" to {max(ys) / 2 - 1:g}" if max(ys) > min(ys) else ""))
 
+    report(design, where, top)
+    return 0
+
+
+def check_water(design, where):
+    """The rules of the sunken city: air stays in, nothing washes away, and a swimmer can get everywhere."""
+    blocks, size, errors = design.blocks, design.size, 0
+    leaks = [at for at in where["air"] if any(design.is_wet(beside) for beside in neighbours(at)[:5])]
+    if leaks:
+        errors += 1
+        print(f"ERROR: water would flow into {len(leaks)} places with air, such as {leaks[:4]}. Seal the sides and the top of a dry room with full blocks, glass or doors")
+    washed = [at for at, block in blocks.items() if WASHES.search(split(block)[0]) and any(design.is_wet(beside) for beside in neighbours(at))]
+    if washed:
+        errors += 1
+        print(f"ERROR: water would wash away {len(washed)} things, such as " + ", ".join(f"{split(blocks[at])[0]} at {at}" for at in washed[:4]))
+    lit = [at for at, block in blocks.items() if re.search(r"candle$|campfire$", split(block)[0]) and "lit=true" in block and "waterlogged=true" in block]
+    if lit:
+        errors += 1
+        print(f"ERROR: {len(lit)} flames burn under water, such as at {lit[0]}")
+    if errors:
+        return errors
+    rich = {name: len(places) for name, places in where.items() if PRECIOUS.search(split(name)[0]) or name == "gold_block" and len(places) > 12}
+    if rich:
+        print(f"NOTE: players will mine these: {rich}")
+
+    walker = Walker(design)
+    top = max(y for _, y, _ in blocks)
+    low = min(0, min(y for _, y, _ in blocks))
+    inside = lambda x, y, z: -1 <= x <= size and -1 <= z <= size and low <= y <= top + 1
+
+    def open_at(at):
+        block = blocks.get(at)
+        return at[1] > 0 or not (0 <= at[0] < size and 0 <= at[2] < size) and at[1] > 0 if block is None else walker.height(block) == 0
+
+    @functools.lru_cache(None)
+    def carried(at):
+        """True if a player can stay at this height: in water, on a ladder or on something."""
+        below = (at[0], at[1] - 1, at[2])
+        return design.is_wet(at) or design.is_wet(below) or not open_at(below) or walker.climbs(*at)
+
+    seen = {(-1, top + 1, -1)}
+    queue = collections.deque(seen)
+    while queue:
+        at = queue.popleft()
+        x, y, z = at
+        steps = [(x, y - 1, z)]
+        if carried(at):
+            steps += [(x + 1, y, z), (x - 1, y, z), (x, y, z + 1), (x, y, z - 1), (x, y + 1, z)]
+        elif carried((x, y - 1, z)):
+            # The top of a jump
+            steps += [(x + 1, y, z), (x - 1, y, z), (x, y, z + 1), (x, y, z - 1)]
+        for to in steps:
+            if to not in seen and inside(*to) and open_at(to):
+                seen.add(to)
+                queue.append(to)
+    roofs = collections.defaultdict(lambda: -99)
+    for (x, y, z), block in blocks.items():
+        if walker.height(block):
+            roofs[x, z] = max(roofs[x, z], y)
+    covered = {(x, y, z) for (x, z), roof in roofs.items() for y in range(low, roof) if open_at((x, y, z))}
+    missed = [found for found in groups(covered - seen, neighbours) if len(found) >= 12]
+    total = len(covered & seen) + sum(map(len, missed))
+    share = len(covered & seen) / max(1, total)
+    print(f"Swimming in reaches {share:.0%} of {total} covered places" + ("" if share > 0.85 else "  <-- too little"))
+    for found in sorted(missed, key=len, reverse=True)[:8]:
+        xs, ys, zs = zip(*found)
+        print(f"  not reached: {len(found)} places, x {min(xs)}-{max(xs)}, y {min(ys)}-{max(ys)}, z {min(zs)}-{max(zs)}")
+    shut = [at for at, block in blocks.items() if block.startswith("loot:") and not any(beside in seen for beside in neighbours(at))]
+    if shut:
+        print(f"WARNING: nobody can get to the chests at {shut}")
+    stuck = [at for at, block in blocks.items() if re.match("life:(elder_)?guardian", block) and any(not open_at(beside) for beside in neighbours(at))]
+    if stuck:
+        print(f"WARNING: the guardians at {stuck} need open water on every side")
+    dry = len(where["air"])
+    print(f"{dry} places hold air" if dry else "No air in here")
+    return 0
+
+
+def report(design, where, top):
+    """What the outside is made of, who lives here and what there is to find."""
+    blocks = design.blocks
     air = outside(design, top)
     seen = collections.Counter()
     fixed = collections.Counter()
@@ -275,4 +366,3 @@ def check(design):
         beds = sum(1 for block in blocks.values() if "_bed[" in block and "part=head" in block)
         print(f"Lives here: {dict(alive)}, with {beds} beds")
     print(f"{chests} chests, {len(where)} different blocks, highest layer {top}")
-    return 0

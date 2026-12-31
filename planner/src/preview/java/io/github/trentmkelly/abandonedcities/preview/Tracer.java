@@ -6,7 +6,7 @@ import java.util.stream.IntStream;
 /** A small ray tracer for blocks, with sunlight, shadows and haze. */
 public final class Tracer {
 
-    private static final double FAR = 420;
+    private static final double FAR = Integer.getInteger("far", 420);
     private static final int[] SUN = {52, 80, 34};
 
     public interface World {

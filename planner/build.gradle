@@ -77,7 +77,7 @@ tasks.register('renderRegionMaps', JavaExec) {
 
 tasks.register('renderScene', JavaExec) {
     group = 'planner'
-    description = 'Takes pictures of a generated city. Options: -Pclient=JAR -Pseed=N -Pcity=NAME -Pintact=true -Pnether=true -Pcameras="name:x,height,z,yaw,pitch ..."'
+    description = 'Takes pictures of a generated city. Options: -Pclient=JAR -Pseed=N -Pcity=NAME -Pintact=true -Pnether=true -Pdrained=true -Pcameras="name:x,height,z,yaw,pitch ..."'
     classpath = sourceSets.preview.runtimeClasspath
     mainClass = 'io.github.trentmkelly.abandonedcities.preview.RenderScene'
     maxHeapSize = '2g'
@@ -85,6 +85,7 @@ tasks.register('renderScene', JavaExec) {
     javaLauncher = javaToolchains.launcherFor(java.toolchain)
     systemProperty('intact', findProperty('intact') ?: 'false')
     systemProperty('nether', findProperty('nether') ?: 'false')
+    systemProperty('drained', findProperty('drained') ?: 'false')
     args(rootProject.file('maps').absolutePath, findProperty('client') ?: 'client.jar', findProperty('seed') ?: '1', findProperty('city') ?: '?')
     args((findProperty('cameras') ?: '').tokenize())
 }

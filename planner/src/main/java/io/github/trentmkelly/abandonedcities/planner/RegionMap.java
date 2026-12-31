@@ -82,6 +82,10 @@ public final class RegionMap {
             plate.fill(column(town.x()), row(town.z()), 2, 2, Ink.TOWER);
         }
         List<int[]> taken = new ArrayList<>();
+        for (SunkenCity city : planner.sunkenTouching(minX, minZ, minX + sheet.width(), minZ + sheet.width())) {
+            sign(plate, column(city.x()), row(city.z()));
+            taken.add(new int[]{column(city.x()) - 4, row(city.z()) - 4, 9, 9});
+        }
         // Also those whose middle is beyond the edge
         for (City city : planner.citiesTouching(minX, minZ, minX + sheet.width(), minZ + sheet.width())) {
             int reach = Math.max(2, Math.round((float) city.radius() / block));
@@ -120,6 +124,18 @@ public final class RegionMap {
             plate.turnToLava();
         }
         return plate.pixels();
+    }
+
+    /** Two rings out at sea, and not a word about them. */
+    private static void sign(Plate plate, int x, int z) {
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                double distance = Math.hypot(dx, dz);
+                if ((distance < 0.5 || Math.abs(distance - 2) < 0.5 || Math.abs(distance - 4) < 0.45) && Plate.isWet(plate.at(x + dx, z + dz))) {
+                    plate.set(x + dx, z + dz, Ink.SHORE);
+                }
+            }
+        }
     }
 
     private int column(int x) {

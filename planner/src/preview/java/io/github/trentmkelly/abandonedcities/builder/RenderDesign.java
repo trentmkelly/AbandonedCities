@@ -24,18 +24,22 @@ import java.util.zip.ZipFile;
 /** Takes pictures of one design on an empty street, new or ruined. */
 public final class RenderDesign {
 
-    private static final int BOTTOM = -8;
+    private static final String DEEP = "deep/";
+    private static final int BOTTOM = -14;
     private static final int TOP = 130;
 
     private final Realm realm;
+    /** On the bed of the sea, but shown without the water. */
+    private final boolean deep;
     private final Design design;
     private final Skin skin;
     /** Null shows the building as it was drawn. */
     private final Designed ruin;
     private final Blocks blocks;
 
-    private RenderDesign(Realm realm, Design design, Skin skin, Designed ruin, Blocks blocks) {
+    private RenderDesign(Realm realm, boolean deep, Design design, Skin skin, Designed ruin, Blocks blocks) {
         this.realm = realm;
+        this.deep = deep;
         this.design = design;
         this.skin = skin;
         this.ruin = ruin;
@@ -54,7 +58,8 @@ public final class RenderDesign {
             design = Design.read(file.getFileName().toString().replace(".json", ""), reader);
         }
         Realm realm = Palette.all(Realm.NETHER).containsKey(args[3]) ? Realm.NETHER : Realm.OVERWORLD;
-        Palette palette = Palette.all(realm).get(args[3]);
+        boolean deep = Palette.in(DEEP).containsKey(args[3]);
+        Palette palette = (deep ? Palette.in(DEEP) : Palette.all(realm)).get(args[3]);
         Skin skin = new Skin(palette, Skin.walls(palette, Integer.parseInt(args[4])));
         Designed ruin = null;
         if (!args[5].equals("new")) {
@@ -70,7 +75,7 @@ public final class RenderDesign {
         Graphics2D g = sheet.createGraphics();
         g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
         try (ZipFile client = new ZipFile(args[0])) {
-            RenderDesign render = new RenderDesign(realm, design, skin, ruin, new Blocks(client));
+            RenderDesign render = new RenderDesign(realm, deep, design, skin, ruin, new Blocks(client));
             for (int i = 0; i < shots.length; i++) {
                 String title = shots[i].substring(0, shots[i].indexOf(':'));
                 double[] v = Arrays.stream(shots[i].substring(title.length() + 1).split(",")).mapToDouble(Double::parseDouble).toArray();
@@ -109,7 +114,7 @@ public final class RenderDesign {
         String drawn = !plot ? null : ruin != null ? ruin.blockAt(x, y, z) : design.at(x, y, z, 0);
         if (drawn != null) {
             String block = ruin != null ? drawn : skin.block(drawn);
-            return block.startsWith(Building.LOOT) ? "chest" : block.startsWith(Design.LIFE) ? "air" : block;
+            return block.startsWith(Building.LOOT) ? "chest" : block.startsWith(Design.LIFE) || block.equals("water") && deep ? "air" : block;
         }
         if (design.type.equals("ceiling")) {
             // Hangs from the rock
@@ -117,6 +122,9 @@ public final class RenderDesign {
         }
         if (y > 0) {
             return "air";
+        }
+        if (deep) {
+            return y == 0 ? "prismarine_bricks" : "prismarine";
         }
         int street = z - design.size;
         return y < 0 ? realm == Realm.NETHER ? "netherrack" : "dirt" : street >= 0 && street < 3 ? skin.block("paving") : street >= 3 && street < 10 ? skin.block("road") : skin.block("grass");

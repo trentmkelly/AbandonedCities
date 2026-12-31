@@ -45,7 +45,8 @@ public final class CityItems {
     }
 
     public static void register(Registrar registrar) {
-        for (String rule : List.of("ruined_cities", "city_spacing", "towns", "villager_outposts", "pillager_outposts", "vanilla_villages", "nether_cities", "nether_city_spacing", "nether_city_size")) {
+        for (String rule : List.of("ruined_cities", "city_spacing", "towns", "villager_outposts", "pillager_outposts", "vanilla_villages", "nether_cities", "nether_city_spacing", "nether_city_size",
+                "sunken_cities", "sunken_city_spacing")) {
             registrar.add(Registries.GAME_RULE, id(rule), () -> CityRules.ALL.get(rule));
         }
         registrar.add(Registries.DATA_COMPONENT_TYPE, id("open_sheet"), () -> OPEN_SHEET);

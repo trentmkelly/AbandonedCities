@@ -1,0 +1,78 @@
+{
+  "smooth_quartz": [
+    "calcite",
+    "diorite"
+  ],
+  "quartz_bricks": [
+    "calcite",
+    "prismarine"
+  ],
+  "white_concrete": [
+    "calcite",
+    "light_gray_concrete"
+  ],
+  "calcite": [
+    "diorite",
+    "prismarine"
+  ],
+  "polished_calcite": [
+    "calcite",
+    "diorite"
+  ],
+  "polished_blackstone": [
+    "blackstone",
+    "cracked_polished_blackstone_bricks"
+  ],
+  "polished_blackstone_bricks": [
+    "cracked_polished_blackstone_bricks",
+    "blackstone"
+  ],
+  "deepslate_tiles": [
+    "cracked_deepslate_tiles",
+    "cobbled_deepslate"
+  ],
+  "polished_deepslate": [
+    "cobbled_deepslate",
+    "deepslate"
+  ],
+  "black_concrete": [
+    "blackstone",
+    "polished_blackstone"
+  ],
+  "red_nether_bricks": [
+    "nether_bricks",
+    "fire_coral_block"
+  ],
+  "prismarine_bricks": [
+    "prismarine",
+    "dark_prismarine"
+  ],
+  "dark_prismarine": [
+    "prismarine",
+    "prismarine_bricks"
+  ],
+  "light_gray_concrete": [
+    "andesite",
+    "dead_tube_coral_block"
+  ],
+  "smooth_stone": [
+    "andesite",
+    "stone"
+  ],
+  "waxed_cut_copper": [
+    "waxed_exposed_cut_copper",
+    "waxed_weathered_cut_copper"
+  ],
+  "waxed_copper_block": [
+    "waxed_exposed_copper",
+    "waxed_weathered_copper"
+  ],
+  "waxed_exposed_cut_copper": [
+    "waxed_weathered_cut_copper",
+    "waxed_oxidized_cut_copper"
+  ],
+  "red_terracotta": [
+    "terracotta",
+    "fire_coral_block"
+  ]
+}

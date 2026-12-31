@@ -18,6 +18,10 @@
   "gamerule.abandonedcities.nether_city_spacing.description": "Average distance in blocks, measured in the Nether. Decided when the world is created; changing it later does nothing.",
   "gamerule.abandonedcities.nether_city_size": "Largest Nether city",
   "gamerule.abandonedcities.nether_city_size.description": "The most blocks from the middle of a Nether city to its edge. Most are smaller. Decided when the world is created; changing it later does nothing.",
+  "gamerule.abandonedcities.sunken_cities": "Sunken cities",
+  "gamerule.abandonedcities.sunken_cities.description": "Whether something very old lies on the bed of the deep sea, far from any land. Decided when the world is first opened; changing it later does nothing.",
+  "gamerule.abandonedcities.sunken_city_spacing": "Distance between sunken cities",
+  "gamerule.abandonedcities.sunken_city_spacing.description": "Average distance in blocks, where the sea is large enough. Decided when the world is first opened; changing it later does nothing.",
   "item.abandonedcities.city_map": "City Map",
   "item.abandonedcities.city_map.of": "Map of %s",
   "item.abandonedcities.region_map": "Regional Map",
@@ -30,5 +34,6 @@
   "abandonedcities.map.reading": "Unfolding the map…",
   "abandonedcities.map.here": "At: %s",
   "abandonedcities.map.away": "%s %s %s",
-  "biome.abandonedcities.infernal_city": "Infernal City"
+  "biome.abandonedcities.infernal_city": "Infernal City",
+  "biome.abandonedcities.sunken_city": "Sunken City"
 }

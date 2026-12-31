@@ -24,6 +24,8 @@ public final class CityRules {
     static final int MOST_SPACING = 30000;
     static final int LEAST_SIZE = 120;
     static final int MOST_SIZE = 600;
+    static final int LEAST_SUNKEN_SPACING = 4000;
+    static final int MOST_SUNKEN_SPACING = 60000;
 
     private static final GameRuleCategory CATEGORY = GameRuleCategory.register(Identifier.fromNamespaceAndPath(AbandonedCities.MOD_ID, "cities"));
     private static final SavedOptions.Defaults DEFAULTS = SavedOptions.defaults();
@@ -45,10 +47,15 @@ public final class CityRules {
     /** Radius of the largest city in the Nether, in blocks. */
     static final GameRule<Integer> NETHER_CITY_SIZE = number(DEFAULTS.netherCitySize(), LEAST_SIZE, MOST_SIZE);
 
+    /** Whether there are cities on the bed of the deep sea. */
+    static final GameRule<Boolean> SUNKEN_CITIES = yesOrNo(DEFAULTS.sunkenCities());
+    static final GameRule<Integer> SUNKEN_CITY_SPACING = number(DEFAULTS.sunkenCitySpacing(), LEAST_SUNKEN_SPACING, MOST_SUNKEN_SPACING);
+
     /** Every rule under the name it is registered with. */
-    public static final Map<String, GameRule<?>> ALL = Map.of("ruined_cities", RUINED_CITIES, "city_spacing", CITY_SPACING, "towns", TOWNS,
-            "villager_outposts", VILLAGER_OUTPOSTS, "pillager_outposts", PILLAGER_OUTPOSTS, "vanilla_villages", VANILLA_VILLAGES,
-            "nether_cities", NETHER_CITIES, "nether_city_spacing", NETHER_CITY_SPACING, "nether_city_size", NETHER_CITY_SIZE);
+    public static final Map<String, GameRule<?>> ALL = Map.ofEntries(Map.entry("ruined_cities", RUINED_CITIES), Map.entry("city_spacing", CITY_SPACING), Map.entry("towns", TOWNS),
+            Map.entry("villager_outposts", VILLAGER_OUTPOSTS), Map.entry("pillager_outposts", PILLAGER_OUTPOSTS), Map.entry("vanilla_villages", VANILLA_VILLAGES),
+            Map.entry("nether_cities", NETHER_CITIES), Map.entry("nether_city_spacing", NETHER_CITY_SPACING), Map.entry("nether_city_size", NETHER_CITY_SIZE),
+            Map.entry("sunken_cities", SUNKEN_CITIES), Map.entry("sunken_city_spacing", SUNKEN_CITY_SPACING));
 
     private CityRules() {
     }

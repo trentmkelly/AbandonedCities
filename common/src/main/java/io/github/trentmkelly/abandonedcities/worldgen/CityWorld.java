@@ -9,6 +9,7 @@ import io.github.trentmkelly.abandonedcities.planner.CityPlan;
 import io.github.trentmkelly.abandonedcities.planner.NetherTerrain;
 import io.github.trentmkelly.abandonedcities.planner.Planner;
 import io.github.trentmkelly.abandonedcities.planner.Realm;
+import io.github.trentmkelly.abandonedcities.planner.SunkenCity;
 import io.github.trentmkelly.abandonedcities.planner.WorldOptions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -46,8 +47,12 @@ public final class CityWorld {
     private static final CityWorld NONE = new CityWorld(0, null, null, null, null);
     private static final ResourceKey<Biome> INFERNAL_CITY = ResourceKey.create(Registries.BIOME,
             Identifier.fromNamespaceAndPath(AbandonedCities.MOD_ID, "infernal_city"));
+    private static final ResourceKey<Biome> SUNKEN_CITY = ResourceKey.create(Registries.BIOME,
+            Identifier.fromNamespaceAndPath(AbandonedCities.MOD_ID, "sunken_city"));
     /** How open a cavern has to be to belong to the biome of its city, so that its rim is still that of the land around. */
     private static final double SETTLED = 0.35;
+    /** Width of the outer slope of a sunken city that still belongs to the sea around it. */
+    private static final int SHORE = 40;
     /** How far a village would have to stay from the outskirts, in blocks. */
     private static final int ELBOW_ROOM = 80;
     /** The same in the Nether, where fortresses sprawl much further. */
@@ -59,7 +64,7 @@ public final class CityWorld {
     private final long seed;
     private final Planner planner;
     private final WorldBuilder builder;
-    /** What cities are in biome maps, or null if they leave the land's own biomes alone. */
+    /** What cities of the Nether are in biome maps, or what sunken ones are in the Overworld. The others leave the land's own biomes alone. */
     private final Holder<Biome> biome;
     private final Supplier<GameRules> rules;
 
@@ -112,7 +117,8 @@ public final class CityWorld {
         }
         WorldOptions options = SavedOptions.load(level, Realm.OVERWORLD);
         Planner planner = new Planner(level.getSeed(), terrain, options, Catalog.builtIn());
-        return new CityWorld(level.getSeed(), planner, new WorldBuilder(level.getSeed(), planner, terrain.seaLevel()), null, level::getGameRules);
+        return new CityWorld(level.getSeed(), planner, new WorldBuilder(level.getSeed(), planner, terrain.seaLevel()),
+                level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(SUNKEN_CITY), level::getGameRules);
     }
 
     private static CityWorld createNether(ServerLevel level, NoiseGeneratorSettings settings) {
@@ -142,7 +148,13 @@ public final class CityWorld {
     public NoiseBiomeResolver settle(NoiseBiomeResolver biomes, ChunkPos pos) {
         int x = pos.getMinBlockX();
         int z = pos.getMinBlockZ();
-        List<City> near = biome == null ? List.of() : planner.citiesTouching(x, z, x + 15, z + 15);
+        if (realm() == Realm.OVERWORLD) {
+            List<SunkenCity> sunken = planner.sunkenTouching(x, z, x + 15, z + 15);
+            return sunken.isEmpty() ? biomes : (quartX, quartY, quartZ) -> sunken.stream().anyMatch(city ->
+                    Math.hypot(QuartPos.toBlock(quartX) + 2 - city.x(), QuartPos.toBlock(quartZ) + 2 - city.z()) < SunkenCity.REACH - SHORE)
+                    ? biome : biomes.getNoiseBiome(quartX, quartY, quartZ);
+        }
+        List<City> near = planner.citiesTouching(x, z, x + 15, z + 15);
         if (near.isEmpty()) {
             return biomes;
         }
@@ -177,6 +189,13 @@ public final class CityWorld {
     /** True if a city or town, or the land right around it, covers this chunk. */
     public boolean isBuiltUp(ChunkPos pos) {
         return isCityWithin(pos.getMinBlockX() + 8, pos.getMinBlockZ() + 8, realm() == Realm.NETHER ? NETHER_ELBOW_ROOM : ELBOW_ROOM);
+    }
+
+    /** True if a sunken city, or whatever could reach into it from here, covers this chunk. */
+    public boolean isSunken(ChunkPos pos) {
+        int x = pos.getMinBlockX() + 8;
+        int z = pos.getMinBlockZ() + 8;
+        return !planner.sunkenTouching(x - ELBOW_ROOM, z - ELBOW_ROOM, x + ELBOW_ROOM, z + ELBOW_ROOM).isEmpty();
     }
 
     /** True if something the size of a lake would cut into a city, a town or a road here. */

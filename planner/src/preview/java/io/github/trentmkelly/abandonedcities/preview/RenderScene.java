@@ -10,6 +10,7 @@ import io.github.trentmkelly.abandonedcities.planner.NetherTerrain;
 import io.github.trentmkelly.abandonedcities.planner.Realm;
 import io.github.trentmkelly.abandonedcities.planner.Planner;
 import io.github.trentmkelly.abandonedcities.planner.Rand;
+import io.github.trentmkelly.abandonedcities.planner.SunkenCity;
 import io.github.trentmkelly.abandonedcities.planner.Terrain;
 import io.github.trentmkelly.abandonedcities.planner.WorldOptions;
 
@@ -32,6 +33,8 @@ public final class RenderScene {
     private static final boolean INTACT = Boolean.getBoolean("intact");
     /** Shows cities of the Nether. */
     private static final boolean NETHER = Boolean.getBoolean("nether");
+    /** Leaves out all water, to see what lies under it. */
+    private static final boolean DRAINED = Boolean.getBoolean("drained");
     private static final FakeNether CAVES = new FakeNether(5);
 
     private final Terrain terrain;
@@ -51,7 +54,7 @@ public final class RenderScene {
     }
 
     /**
-     * Arguments: output folder, client jar, seed, city name (or a part of it, or a place as {@code @x,z}), then any number of cameras as
+     * Arguments: output folder, client jar, seed, city name (or a part of it, or a place as {@code @x,z}, or {@code sunken} for the first city below the sea), then any number of cameras as
      * {@code name:x,height,z,yaw,pitch}, with x and z relative to the city centre and height above its ground.
      * Yaw 0 looks south and 90 looks west, as in the game.
      *
@@ -73,6 +76,17 @@ public final class RenderScene {
         Terrain terrain = NETHER ? new NetherTerrain(seed) : new FakeTerrain(seed);
         Planner planner = new Planner(seed, terrain, NETHER ? WorldOptions.forNether(2400, 420) : WorldOptions.DEFAULT,
                 Catalog.of(NETHER ? Realm.NETHER : Realm.OVERWORLD));
+        if (args[3].equals("sunken")) {
+            for (int reach = 8000; reach < 100000; reach *= 2) {
+                List<SunkenCity> found = planner.sunkenTouching(-reach, -reach, reach, reach);
+                if (!found.isEmpty()) {
+                    System.out.println("At " + found.getFirst().x() + ", " + found.getFirst().z());
+                    shoot(args, terrain, new WorldBuilder(seed, planner, terrain.seaLevel()), found.getFirst().x(), found.getFirst().z());
+                    return;
+                }
+            }
+            throw new IOException("No sunken city near the origin of this world");
+        }
         if (args[3].startsWith("@")) {
             String[] place = args[3].substring(1).split(",");
             shoot(args, terrain, new WorldBuilder(seed, planner, terrain.seaLevel()), Integer.parseInt(place[0]), Integer.parseInt(place[1]));
@@ -192,7 +206,8 @@ public final class RenderScene {
 
         @Override
         public short at(int x, int y, int z) {
-            return y < BOTTOM || y >= TOP ? 0 : cells[(x & 15) + (z & 15) * 16 + (y - BOTTOM) * 256];
+            short id = y < BOTTOM || y >= TOP ? 0 : cells[(x & 15) + (z & 15) * 16 + (y - BOTTOM) * 256];
+            return DRAINED && id == blocks.water ? 0 : id;
         }
     }
 

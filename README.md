@@ -4,7 +4,7 @@ A Minecraft mod about ruined cities that were built for a reason, fit the land a
 still read from what is left. For Minecraft 26.4.1 on Fabric and NeoForge.
 
 **Status:** early, but cities generate, in the Overworld and in the Nether: streets, buildings with rooms and stairs, 62 kinds
-of specialty buildings, monuments, subways, highways between cities, small towns beside them, and here and there somebody who still lives there. The End has no cities.
+of specialty buildings, monuments, subways, highways between cities, small towns beside them, and here and there somebody who still lives there. Far out at sea there is something older. The End has no cities.
 
 ## Towns and highways
 
@@ -41,7 +41,7 @@ A **regional map** shows the land for thousands of blocks around: cities with th
 hold it, it names the closest cities and points the way. It turns up in cities and in ordinary chests of the game, such as shipwrecks, and
 in the homes of village cartographers, who also sell both kinds of map.
 
-`/abandonedcities` (for operators) lists the nearest cities, towns and outposts of the dimension you are in.
+`/abandonedcities` (for operators) lists the nearest cities, towns, outposts and sunken cities of the dimension you are in.
 
 ## Cities in the Nether
 
@@ -51,6 +51,20 @@ sounds and mobs. Lava runs in the canals. Towers grow down from the ceiling; if 
 ladder in it. Highways between cities cut through rock and cross lava seas on viaducts. Fortresses and bastions keep away.
 
 In a world that already exists, Nether cities appear in chunks that have not been generated yet.
+
+## Sunken cities
+
+Very rarely, on the bed of a deep ocean and at least 640 blocks from any land, lies a city that nobody on land could have built. Rings of land
+and water surround an island, and whatever stands on it still shines. Every one is built in white, black or red stone, and is a biome of its own
+(`abandonedcities:sunken_city`) with its own mobs.
+
+It is meant to be hard. It is dark, it is far from the surface, and it is guarded. Bring a way to breathe. A few rooms still
+hold air, mostly entered from below, and so do the columns of bubbles, though some of those pull you down. The chests are much better than
+anywhere on land, and the best one in each large building is hidden.
+
+No highway leads there and no city map shows it. Ocean monuments, shipwrecks and other structures of the game stay out of it.
+
+Existing worlds get sunken cities too, in chunks that have not been generated yet.
 
 ## Settings
 
@@ -64,12 +78,14 @@ These are game rules, on the Create World screen under *More > Game Rules*:
 | `abandonedcities:villager_outposts` | true | Whether villagers live on some bridges, at some roadblocks and in some towns. |
 | `abandonedcities:pillager_outposts` | true | Whether pillagers hold some bridges and roads. |
 | `abandonedcities:vanilla_villages` | true | Whether the game's own villages are there too. |
+| `abandonedcities:sunken_cities` | true | Whether there are sunken cities in the deep sea. |
+| `abandonedcities:sunken_city_spacing` | 16000 | Average distance between sunken cities, in blocks. Where no sea is deep and wide enough, there is none. |
 | `abandonedcities:nether_cities` | true | Whether the Nether has cities. |
 | `abandonedcities:nether_city_spacing` | 2400 | Average distance between Nether cities, in Nether blocks. |
 | `abandonedcities:nether_city_size` | 420 | Radius of the largest Nether city, in blocks. |
 
 Where cities are is decided when a world is first opened, and kept in `abandonedcities.json` in the world's folder, since
-changing it would move every city. Worlds made before a rule existed keep going without what it adds. `config/abandonedcities.json` sets what these rules start with in new worlds.
+changing it would move every city. Worlds made before a rule existed keep going without what it adds, except for cities in the Nether and in the sea, which get in nobody's way. `config/abandonedcities.json` sets what these rules start with in new worlds.
 
 ## Cities without damage
 
@@ -96,6 +112,7 @@ specialty building drew into it, such as a survivors' camp, stays.
 - A town is planned as a very small city (`Town` holds one), with a planner of its own for streets and landmarks. Highways never depend on
   towns: they are drawn first, and towns settle beside them.
 - Outposts (`OutpostPlanner`) come after both: they settle on highways and never move them.
+- Sunken cities (`SunkenPlanner`) depend on nothing but the sea: each cell of a wide grid takes its loneliest deep spot, if it is lonely enough.
 - `CityMap` and `RegionMap` draw the maps players find. They use the same plan as the builder, so a map is right even where nobody has been.
 - No specialty building is guaranteed. Each has a chance, a place it wants to be, and traits that make it more or less
   likely. The tests check that every type can appear and that none always does.
@@ -115,6 +132,8 @@ specialty building drew into it, such as a survivors' camp, stays.
 - Highways keep their gentle grade right up to the city's streets, on a viaduct or in a tunnel if they must.
 - The builder thinks in ordinary blocks and an open sky. In the Nether, `Underworld` first hollows out the cavern and lays the ground, then
   turns those blocks into what the Nether has instead. Only hand-drawn buildings name blocks of the Nether themselves.
+- Sunken cities have a builder of their own (`SunkenSite`), measured in rings from the middle (`Basin`). There, no block means water, and air has to be drawn.
+  A test looks for leaks and swims to every chest.
 - Damage comes from how the city ended and follows from the structure: corners give way, floors sag, panes break whole.
 
 ## Commands
@@ -136,7 +155,7 @@ Each city gets an overview and a `-streets` map at one pixel per block, with str
 It uses a made-up landscape, not real Minecraft terrain.
 
 `renderScene` takes pictures of blocks without starting the game. `-Pcity=?` lists the cities and towns of `-Pseed`. Then give part of a
-name and one or more cameras (and `-Pintact=true` for a city without damage, or `-Pnether=true` for a city of the Nether): `-Pcity=merstead -Pcameras=air:-250,130,250,-135,28`, meaning name:x,height,z,yaw,pitch from
+name and one or more cameras (and `-Pintact=true` for a city without damage, or `-Pnether=true` for a city of the Nether; `-Pcity=sunken` is the closest sunken city, and `-Pdrained=true` lets the water out of it): `-Pcity=merstead -Pcameras=air:-250,130,250,-135,28`, meaning name:x,height,z,yaw,pitch from
 the centre. It reads textures from your own copy of the client, which Loom keeps in `~/.gradle/caches/fabric-loom`. To
 photograph a real world, use `-Pseed=saved -Pcity=path/to/region/folder` with in-game coordinates.
 

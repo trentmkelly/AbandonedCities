@@ -1,0 +1,33 @@
+{
+  "landmarks": [
+    "airship_hangar",
+    "crystal_house",
+    "crystal_works",
+    "great_pyramid",
+    "grove",
+    "hall_of_records",
+    "healing_temple",
+    "home_court",
+    "home_domes",
+    "home_low",
+    "home_ring",
+    "home_shell",
+    "home_terraces",
+    "home_twins",
+    "house_of_ten",
+    "life_works",
+    "power_relay",
+    "sea_temple",
+    "star_tower",
+    "tower_crystal",
+    "tower_fins",
+    "tower_needle",
+    "two_springs",
+    "undersea_dock"
+  ],
+  "monuments": [
+    "open_hands",
+    "ring_sign",
+    "winged_horses"
+  ]
+}

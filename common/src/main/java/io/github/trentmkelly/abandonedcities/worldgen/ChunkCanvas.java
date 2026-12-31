@@ -46,12 +46,13 @@ final class ChunkCanvas implements Canvas {
      * A parsed block.
      *
      * @param connects  true if it must look at its neighbours before it has its final shape
+     * @param bubbles   true if water above it turns into a column of bubbles
      * @param sought    true if villagers look for it, such as beds and workplaces
      */
-    private record Entry(BlockState state, boolean connects, boolean sought) {
+    private record Entry(BlockState state, boolean connects, boolean bubbles, boolean sought) {
 
         Entry(BlockState state, boolean connects) {
-            this(state, connects, PoiTypes.hasPoi(state));
+            this(state, connects, state.is(Blocks.MAGMA_BLOCK) || state.is(Blocks.SOUL_SAND), PoiTypes.hasPoi(state));
         }
     }
 
@@ -74,6 +75,8 @@ final class ChunkCanvas implements Canvas {
     /** Whatever villagers will want to know about. */
     private final Map<BlockPos, BlockState> sought = new HashMap<>();
     private final List<Life> lives = new ArrayList<>();
+    /** Places right above something that makes water bubble. */
+    private final List<BlockPos> bubbling = new ArrayList<>();
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
     ChunkCanvas(ChunkAccess chunk, long seed) {
@@ -130,6 +133,9 @@ final class ChunkCanvas implements Canvas {
             if (entry.connects) {
                 chunk.markPosForPostProcessing(pos.set(x, y, z));
             }
+            if (entry.bubbles) {
+                bubbling.add(new BlockPos(x, y + 1, z));
+            }
             if (!special.isEmpty() && special.remove(pos.set(x, y, z))) {
                 chunk.removeBlockEntity(pos);
             }
@@ -146,9 +152,14 @@ final class ChunkCanvas implements Canvas {
 
     /**
      * Once everything is built, lets people move in, and tells the game where their beds and workplaces are. It only
-     * notices those by itself when a world is loaded again.
+     * notices those by itself when a world is loaded again. Water does not start to bubble by itself either.
      */
     void settle(ServerLevel level) {
+        for (BlockPos at : bubbling) {
+            if (isInside(at.getX(), at.getY(), at.getZ()) && chunk.getBlockState(at).is(Blocks.WATER)) {
+                chunk.markPosForPostProcessing(at);
+            }
+        }
         sought.forEach((at, state) -> level.updatePOIOnBlockStateChange(at, Blocks.AIR.defaultBlockState(), state));
         if (chunk instanceof ProtoChunk proto) {
             for (Life one : lives) {
@@ -259,7 +270,7 @@ final class ChunkCanvas implements Canvas {
         try {
             BlockState state = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, "minecraft:" + block, false).blockState();
             boolean shaped = state.getBlock() instanceof CrossCollisionBlock || state.getBlock() instanceof WallBlock;
-            return new Entry(state, shaped && !block.contains("["));
+            return new Entry(state, shaped && (!block.contains("[") || block.endsWith("[waterlogged=true]")));
         } catch (CommandSyntaxException e) {
             AbandonedCities.LOG.error("Not a block: {}", block, e);
             return new Entry(Blocks.AIR.defaultBlockState(), false);

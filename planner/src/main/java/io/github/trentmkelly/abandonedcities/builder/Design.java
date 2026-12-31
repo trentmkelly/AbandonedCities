@@ -87,8 +87,13 @@ final class Design {
 
     /** Every design that ships with the mod: buildings by the kind of landmark, monuments by the place they are meant for. */
     static Map<String, List<Design>> all(Realm realm) {
+        return in(realm.hasTowns ? List.of(realm.folder, "town/", "outpost/") : List.of(realm.folder));
+    }
+
+    /** Everything in these folders, each of which ends with a slash. */
+    static Map<String, List<Design>> in(List<String> folders) {
         Map<String, List<Design>> result = new HashMap<>();
-        for (String folder : realm.hasTowns ? List.of(realm.folder, "town/", "outpost/") : List.of(realm.folder)) {
+        for (String folder : folders) {
             Index index = load(folder, "index", reader -> new Gson().fromJson(reader, Index.class));
             for (List<String> ids : List.of(index.landmarks, index.monuments)) {
                 for (String id : ids) {

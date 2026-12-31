@@ -8,6 +8,7 @@ import io.github.trentmkelly.abandonedcities.planner.Planner;
 import io.github.trentmkelly.abandonedcities.planner.Rand;
 import io.github.trentmkelly.abandonedcities.planner.Realm;
 import io.github.trentmkelly.abandonedcities.planner.Road;
+import io.github.trentmkelly.abandonedcities.planner.SunkenCity;
 import io.github.trentmkelly.abandonedcities.planner.Town;
 
 import java.util.ArrayList;
@@ -28,6 +29,10 @@ public final class WorldBuilder {
 
     private static final Memo<Realm, Stock> STOCKS = new Memo<>(Realm.values().length + 1);
 
+    private static final String DEEP = "deep/";
+    /** What sunken cities are made of. They are so rare that most worlds never load it. */
+    private static final Memo<String, SunkenSite.Stock> SUNKEN_STOCK = new Memo<>(2);
+
     /** Cities and highways hold a lot of data, so they are remembered by where they are. */
     private record Place(int cellX, int cellZ, boolean town, boolean intact) {
 
@@ -39,12 +44,16 @@ public final class WorldBuilder {
     private record Link(Place from, Place to) {
     }
 
+    private record SunkenPlace(SunkenCity city, boolean intact) {
+    }
+
     private final long seed;
     private final Planner planner;
     private final int sea;
     private final Stock stock;
     private final Memo<Place, Site> sites = new Memo<>(12);
     private final Memo<Place, Site> towns = new Memo<>(12);
+    private final Memo<SunkenPlace, SunkenSite> sunken = new Memo<>(8);
     private final Memo<Link, RoadBuilder> highways = new Memo<>(64);
     private final Memo<Place, RoadBuilder> countryRoads = new Memo<>(64);
 
@@ -70,10 +79,14 @@ public final class WorldBuilder {
                 cities.add(site(town, intact));
             }
         }
-        if (cities.isEmpty() && roads.isEmpty() && towns.isEmpty()) {
+        List<SunkenCity> deep = planner.sunkenTouching(minX, minZ, minX + 15, minZ + 15);
+        if (cities.isEmpty() && roads.isEmpty() && towns.isEmpty() && deep.isEmpty()) {
             return;
         }
         Canvas canvas = chunk.get();
+        for (SunkenCity city : deep) {
+            sunken(city, intact).build(canvas);
+        }
         Underworld under = planner.realm() == Realm.NETHER ? new Underworld(canvas, planner) : null;
         if (under != null) {
             canvas = under;
@@ -116,6 +129,11 @@ public final class WorldBuilder {
             city.props.build(canvas);
             city.subway.build(canvas);
         }
+    }
+
+    SunkenSite sunken(SunkenCity city, boolean intact) {
+        SunkenSite.Stock stock = SUNKEN_STOCK.get(DEEP, () -> new SunkenSite.Stock(Palette.in(DEEP), Palette.wornIn(DEEP), Design.in(List.of(DEEP))));
+        return sunken.get(new SunkenPlace(city, intact), () -> new SunkenSite(city, stock, sea, intact));
     }
 
     RoadBuilder highway(Highway road, boolean intact) {

@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Keeps villages, temples and the like from landing on top of a city. Whatever is underground may stay, except in the
- * Nether, where everything is. Also leaves out villages altogether for players who do not want them.
+ * Nether, where everything is, and below a city on the sea bed, which only strongholds may cross. Also leaves out villages altogether for players who do not want them.
  */
 @Mixin(StructureSet.class)
 abstract class StructureSetMixin {
@@ -29,7 +29,9 @@ abstract class StructureSetMixin {
                 .anyMatch(entry -> entry.structure().value().step() == GenerationStep.Decoration.SURFACE_STRUCTURES));
         boolean unwanted = surface && !cities.allowsVillages() && ((StructureSet) (Object) this).structures().stream()
                 .anyMatch(entry -> entry.structure().is(StructureTags.VILLAGE));
-        if (unwanted || surface && cities.isBuiltUp(pos)) {
+        boolean stronghold = ((StructureSet) (Object) this).structures().stream()
+                .allMatch(entry -> entry.structure().value().step() == GenerationStep.Decoration.STRONGHOLDS);
+        if (unwanted || cities != null && !stronghold && cities.isSunken(pos) || surface && cities.isBuiltUp(pos)) {
             info.setReturnValue(null);
         }
     }
