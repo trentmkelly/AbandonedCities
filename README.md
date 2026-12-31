@@ -6,6 +6,10 @@ still read from what is left. For Minecraft 26.4.1 on Fabric and NeoForge.
 **Status:** early, but cities generate, in the Overworld, the Nether and the End: streets, buildings with rooms and stairs, more than 70 kinds
 of specialty buildings, monuments, subways, highways between cities, small towns beside them, and here and there somebody who still lives there. Far out at sea there is something older.
 
+[![A city in the outer End](gallery/end-needle.jpg)](GALLERY.md)
+
+**[See the gallery](GALLERY.md)** for pictures of the cities, the buildings and the places in between.
+
 ## Towns and highways
 
 Small towns stand along the highways of the Overworld, each for a reason: a farm town with its barns, a mining camp, a fishing village,
