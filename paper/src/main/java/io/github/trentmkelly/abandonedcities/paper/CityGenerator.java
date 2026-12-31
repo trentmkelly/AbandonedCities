@@ -1,5 +1,6 @@
 package io.github.trentmkelly.abandonedcities.paper;
 
+import io.github.trentmkelly.abandonedcities.planner.Memo;
 import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
 import io.github.trentmkelly.abandonedcities.worldgen.SavedOptions;
 import net.minecraft.core.QuartPos;
@@ -17,7 +18,6 @@ import org.bukkit.generator.WorldInfo;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-import java.util.concurrent.ConcurrentHashMap;
 
 /** One instance per world. The callback owns the chunk only until it returns. */
 final class CityGenerator extends ChunkGenerator implements CityWorld.Keeper {
@@ -61,7 +61,7 @@ final class CityGenerator extends ChunkGenerator implements CityWorld.Keeper {
         BiomeProvider vanilla = info.vanillaBiomeProvider();
         return new BiomeProvider() {
             // Each resolver answers all the biome samples in one chunk. Never load nearby chunks.
-            private final ConcurrentHashMap<ChunkPos, NoiseBiomeResolver> recent = new ConcurrentHashMap<>();
+            private final Memo<ChunkPos, NoiseBiomeResolver> recent = new Memo<>(1024);
             private final NoiseBiomeResolver land = (x, y, z) -> CraftBiome.bukkitToMinecraftHolder(
                     vanilla.getBiome(info, QuartPos.toBlock(x), QuartPos.toBlock(y), QuartPos.toBlock(z)));
 
@@ -74,10 +74,8 @@ final class CityGenerator extends ChunkGenerator implements CityWorld.Keeper {
                 if (plan == null) {
                     return vanilla.getBiome(info, x, y, z);
                 }
-                if (recent.size() > 1024) {
-                    recent.clear();
-                }
-                var resolver = recent.computeIfAbsent(new ChunkPos(x >> 4, z >> 4), pos -> plan.settle(land, pos));
+                var pos = new ChunkPos(x >> 4, z >> 4);
+                var resolver = recent.get(pos, () -> plan.settle(land, pos));
                 return CraftBiome.minecraftHolderToBukkit(resolver.getNoiseBiome(x >> 2, y >> 2, z >> 2));
             }
 
@@ -85,7 +83,16 @@ final class CityGenerator extends ChunkGenerator implements CityWorld.Keeper {
             public List<Biome> getBiomes(WorldInfo world) {
                 var result = new ArrayList<>(vanilla.getBiomes(info));
                 for (Biome biome : Registry.BIOME) {
-                    if (biome.getKey().getNamespace().equals("abandonedcities")) {
+                    if (!biome.getKey().getNamespace().equals("abandonedcities")) {
+                        continue;
+                    }
+                    boolean possible = switch (biome.getKey().getKey()) {
+                        case "infernal_city" -> info.getEnvironment() == org.bukkit.World.Environment.NETHER;
+                        case "hidden_city", "hidden_city_dark", "sunken_city" -> info.getEnvironment() == org.bukkit.World.Environment.NORMAL;
+                        case "broken_city", "mended_city" -> info.getEnvironment() == org.bukkit.World.Environment.THE_END;
+                        default -> false;
+                    };
+                    if (possible) {
                         result.add(biome);
                     }
                 }

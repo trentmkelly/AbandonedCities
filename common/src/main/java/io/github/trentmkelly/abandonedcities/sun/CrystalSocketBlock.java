@@ -1,6 +1,7 @@
 package io.github.trentmkelly.abandonedcities.sun;
 
 import io.github.trentmkelly.abandonedcities.mend.Mending;
+import io.github.trentmkelly.abandonedcities.worldgen.BlockName;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -36,15 +37,17 @@ public final class CrystalSocketBlock extends Block {
         if (!stack.is(SunItems.crystal()) || state.getValue(FILLED)) {
             return InteractionResult.TRY_WITH_EMPTY_HAND;
         }
-        if (level instanceof ServerLevel server) {
-            if (!Suns.accept(server, pos) && !Mending.accept(server, pos)) {
-                // It does not hold: either this is only an old piece of metal, or nothing may be repaired in this world
-                server.playSound(null, pos, SoundEvents.COPPER_BULB_TURN_OFF, SoundSource.BLOCKS, 1, 0.6F);
-                return InteractionResult.SUCCESS_SERVER;
-            }
-            server.setBlockAndUpdate(pos, state.setValue(FILLED, true));
-            stack.consume(1, player);
+        return level instanceof ServerLevel server ? insert(server, pos, player, stack) : InteractionResult.SUCCESS;
+    }
+
+    public static InteractionResult insert(ServerLevel server, BlockPos pos, Player player, ItemStack stack) {
+        if (!Suns.accept(server, pos) && !Mending.accept(server, pos)) {
+            // It does not hold: either this is only an old piece of metal, or nothing may be repaired in this world
+            server.playSound(null, pos, SoundEvents.COPPER_BULB_TURN_OFF, SoundSource.BLOCKS, 1, 0.6F);
+            return InteractionResult.SUCCESS_SERVER;
         }
+        server.setBlockAndUpdate(pos, BlockName.of("abandonedcities:crystal_socket[filled=true]").state());
+        stack.consume(1, player);
         return InteractionResult.SUCCESS;
     }
 }

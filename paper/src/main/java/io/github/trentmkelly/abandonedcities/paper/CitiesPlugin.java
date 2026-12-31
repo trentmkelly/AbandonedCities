@@ -4,6 +4,7 @@ import com.destroystokyo.paper.event.entity.EndermanAttackPlayerEvent;
 import io.github.trentmkelly.abandonedcities.AbandonedCities;
 import io.github.trentmkelly.abandonedcities.CityCommand;
 import io.github.trentmkelly.abandonedcities.mend.Mending;
+import io.github.trentmkelly.abandonedcities.platform.Platform;
 import io.github.trentmkelly.abandonedcities.sun.Suns;
 import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
 import io.github.trentmkelly.abandonedcities.worldgen.SavedOptions;
@@ -33,6 +34,7 @@ public final class CitiesPlugin extends JavaPlugin implements Listener {
         settings = SavedOptions.defaults();
         AbandonedCities.init();
         getServer().getPluginManager().registerEvents(this, this);
+        getServer().getPluginManager().registerEvents(new CityItemsListener(), this);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> event.registrar().register(
                 Commands.literal(AbandonedCities.MOD_ID)
                         .requires(source -> source.getSender().hasPermission("abandonedcities.locate"))
@@ -57,6 +59,7 @@ public final class CitiesPlugin extends JavaPlugin implements Listener {
                     var level = ((CraftWorld) world).getHandle();
                     Suns.tick(level);
                     Mending.tick(level);
+                    level.players().forEach(((PaperPlatform) Platform.INSTANCE)::tick);
                 }
             }
         }, 1, 1);

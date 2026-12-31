@@ -42,7 +42,7 @@ def pack = tasks.register('cityPack') {
     outputs.dir target
     doLast {
         def data = target.get().asFile
-        project.delete(data)
+        data.deleteDir()
         def items = [
             city_map: ['filled_map', 'City Map'],
             region_map: ['filled_map', 'Regional Map'],
@@ -77,6 +77,14 @@ def pack = tasks.register('cityPack') {
             def output = new File(data, details.relativePath.pathString)
             output.parentFile.mkdirs()
             def json = new groovy.json.JsonSlurper().parse(details.file)
+            // Fabric overlays the biome field after choosing carvers. Bukkit asks the
+            // provider for both, so use each dimension's stock 26.4.1 carvers here.
+            if (details.path.contains('/worldgen/biome/') && !details.path.contains('/tags/')) {
+                if (details.name == 'infernal_city.json') json.carvers = 'minecraft:nether_cave'
+                if (details.name in ['hidden_city.json', 'hidden_city_dark.json', 'sunken_city.json']) {
+                    json.carvers = ['minecraft:cave', 'minecraft:cave_extra_underground', 'minecraft:canyon']
+                }
+            }
             if (details.path.contains('/loot_table/') || details.path.contains('/villager_trade/')) adapt(json)
             output.setText(groovy.json.JsonOutput.toJson(json), 'UTF-8')
         }
@@ -85,4 +93,8 @@ def pack = tasks.register('cityPack') {
 
 processResources {
     from(pack) { into 'pack/data' }
+
+    from('../common/src/main/resources') {
+        include 'assets/abandonedcities/lang/en_us.json', 'assets/abandonedcities/textures/map/decorations/*'
+    }
 }

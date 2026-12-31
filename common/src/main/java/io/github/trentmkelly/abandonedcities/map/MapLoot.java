@@ -28,11 +28,15 @@ public final class MapLoot {
     private MapLoot() {
     }
 
+    public static int chance(Identifier table) {
+        String path = table.getPath();
+        return table.getNamespace().equals("minecraft") && path.startsWith("chests/") ? CHANCES.getOrDefault(path.substring("chests/".length()), 0) : 0;
+    }
+
     /** What to add to a loot table, if anything. */
     public static Optional<LootPool.Builder> extra(Identifier table) {
-        String path = table.getPath();
-        Integer chance = table.getNamespace().equals("minecraft") && path.startsWith("chests/") ? CHANCES.get(path.substring("chests/".length())) : null;
-        return chance == null ? Optional.empty() : Optional.of(LootPool.lootPool()
+        int chance = chance(table);
+        return chance == 0 ? Optional.empty() : Optional.of(LootPool.lootPool()
                 .add(LootItem.lootTableItem(CityItems.regionMap()).setWeight(chance))
                 .add(EmptyLootItem.emptyItem().setWeight(100 - chance)));
     }

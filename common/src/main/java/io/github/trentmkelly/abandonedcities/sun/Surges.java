@@ -2,6 +2,8 @@ package io.github.trentmkelly.abandonedcities.sun;
 
 import io.github.trentmkelly.abandonedcities.builder.HiddenSite;
 import io.github.trentmkelly.abandonedcities.planner.HiddenCity;
+import io.github.trentmkelly.abandonedcities.platform.Platform;
+import io.github.trentmkelly.abandonedcities.worldgen.BlockName;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -23,7 +25,6 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.AmethystClusterBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -227,9 +228,9 @@ final class Surges {
         if (socket != null) {
             BlockPos pos = new BlockPos(socket[0], socket[1], socket[2]);
             BlockState state = level.getBlockState(pos);
-            if (state.getBlock() instanceof CrystalSocketBlock && state.getValue(CrystalSocketBlock.FILLED)) {
-                level.setBlockAndUpdate(pos, state.setValue(CrystalSocketBlock.FILLED, false));
-                Block.popResource(level, pos.above(), new ItemStack(SunItems.crystal()));
+            if (state == BlockName.of("abandonedcities:crystal_socket[filled=true]").state()) {
+                level.setBlockAndUpdate(pos, BlockName.of("abandonedcities:crystal_socket[filled=false]").state());
+                Block.popResource(level, pos.above(), Platform.INSTANCE.warmCrystal());
             }
         }
     }

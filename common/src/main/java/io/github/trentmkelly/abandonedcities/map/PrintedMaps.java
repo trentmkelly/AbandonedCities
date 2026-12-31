@@ -4,9 +4,10 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.trentmkelly.abandonedcities.AbandonedCities;
 import io.github.trentmkelly.abandonedcities.planner.City;
-import io.github.trentmkelly.abandonedcities.planner.CityMap;
 import io.github.trentmkelly.abandonedcities.planner.CityMap.Ink;
+import io.github.trentmkelly.abandonedcities.planner.CityMap;
 import io.github.trentmkelly.abandonedcities.planner.Planner;
+import io.github.trentmkelly.abandonedcities.platform.Platform;
 import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
@@ -19,7 +20,6 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -74,12 +74,18 @@ final class PrintedMaps extends SavedData {
     }
 
     /** The game's number for a sheet, or null if it is still being drawn. */
-    MapId print(ServerLevel level, OpenSheet open, Supplier<Ink[]> picture) {
+    MapId print(ServerLevel level, OpenSheet open, CityMap city, Supplier<Ink[]> picture) {
         MapId id = printed.get(open);
         if (id != null && level.getMapData(id) != null) {
             return id;
         }
-        byte[] colours = finished(drawing, open, () -> colour(picture.get()));
+        byte[] colours = finished(drawing, open, () -> {
+            byte[] pixels = colour(picture.get());
+            if (city != null) {
+                Platform.INSTANCE.printIcons(pixels, city, open.sheet());
+            }
+            return pixels;
+        });
         if (colours == null) {
             return null;
         }
@@ -134,21 +140,33 @@ final class PrintedMaps extends SavedData {
     private static byte[] colours() {
         byte[] colours = new byte[Ink.values().length];
         for (Ink ink : Ink.values()) {
-            int least = Integer.MAX_VALUE;
-            for (int id = 1; id < 64; id++) {
-                MapColor colour = MapColor.byId(id);
-                for (MapColor.Brightness brightness : colour == MapColor.NONE ? new MapColor.Brightness[0] : MapColor.Brightness.values()) {
-                    int rgb = colour.calculateARGBColor(brightness);
-                    int off = Arrays.stream(new int[]{16, 8, 0}).map(shift -> (rgb >> shift & 255) - (ink.rgb >> shift & 255))
-                            .map(d -> d * d).sum();
-                    if (off < least) {
-                        least = off;
-                        colours[ink.ordinal()] = colour.getPackedId(brightness);
-                    }
+            colours[ink.ordinal()] = closest(ink.rgb);
+        }
+        return colours;
+    }
+
+    static byte closest(int target) {
+        int least = Integer.MAX_VALUE;
+        byte best = 0;
+        for (int id = 1; id < 64; id++) {
+            MapColor colour = MapColor.byId(id);
+            if (colour == MapColor.NONE) {
+                continue;
+            }
+            for (MapColor.Brightness brightness : MapColor.Brightness.values()) {
+                int rgb = colour.calculateARGBColor(brightness);
+                int off = 0;
+                for (int shift = 0; shift <= 16; shift += 8) {
+                    int delta = (rgb >> shift & 255) - (target >> shift & 255);
+                    off += delta * delta;
+                }
+                if (off < least) {
+                    least = off;
+                    best = colour.getPackedId(brightness);
                 }
             }
         }
-        return colours;
+        return best;
     }
 
     /** The closest city, or null if there is none for a long way. */

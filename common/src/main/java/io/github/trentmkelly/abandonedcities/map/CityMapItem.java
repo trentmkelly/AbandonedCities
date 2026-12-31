@@ -1,11 +1,12 @@
 package io.github.trentmkelly.abandonedcities.map;
 
 import io.github.trentmkelly.abandonedcities.planner.City;
-import io.github.trentmkelly.abandonedcities.planner.CityMap;
 import io.github.trentmkelly.abandonedcities.planner.CityMap.Place;
 import io.github.trentmkelly.abandonedcities.planner.CityMap.Sheet;
 import io.github.trentmkelly.abandonedcities.planner.CityMap.Style;
+import io.github.trentmkelly.abandonedcities.planner.CityMap;
 import io.github.trentmkelly.abandonedcities.planner.Street;
+import io.github.trentmkelly.abandonedcities.platform.Platform;
 import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
@@ -45,6 +46,10 @@ final class CityMapItem extends MapItem {
     @Override
     public void inventoryTick(ItemStack stack, ServerLevel level, Entity owner, EquipmentSlot slot) {
         super.inventoryTick(stack, level, owner, slot);
+        read(stack, level, owner, slot);
+    }
+
+    static void read(ItemStack stack, ServerLevel level, Entity owner, EquipmentSlot slot) {
         boolean held = slot == EquipmentSlot.MAINHAND || slot == EquipmentSlot.OFFHAND;
         boolean blank = !stack.has(DataComponents.MAP_ID);
         boolean look = (owner.tickCount + owner.getId()) % TICKS_PER_LOOK == 0;
@@ -57,7 +62,7 @@ final class CityMapItem extends MapItem {
         if (map == null) {
             return;
         }
-        OpenSheet open = stack.get(CityItems.OPEN_SHEET);
+        OpenSheet open = Platform.INSTANCE.openSheet(stack);
         if (open == null) {
             open = new OpenSheet(city.x(), city.z(), map.sheet(Style.CITY, player.getX(), player.getZ(), null));
             name(stack, map);
@@ -73,6 +78,10 @@ final class CityMapItem extends MapItem {
     /** Turns the map over to its next sheet. */
     @Override
     public InteractionResult use(Level level, Player player, InteractionHand hand) {
+        return turn(level, player, hand);
+    }
+
+    static InteractionResult turn(Level level, Player player, InteractionHand hand) {
         if (!(level instanceof ServerLevel server) || !(player instanceof ServerPlayer reader)) {
             return InteractionResult.SUCCESS;
         }
@@ -80,13 +89,13 @@ final class CityMapItem extends MapItem {
         CityWorld cities = CityWorld.of(server);
         City city = cities == null ? null : cityOf(stack, cities, player, true);
         if (city == null) {
-            reader.sendOverlayMessage(Component.translatable("abandonedcities.map.nowhere"));
+            reader.sendOverlayMessage(MapText.text("abandonedcities.map.nowhere"));
             return InteractionResult.FAIL;
         }
         CityMap map = PrintedMaps.of(server).survey(cities.planner(), city);
-        OpenSheet open = stack.get(CityItems.OPEN_SHEET);
+        OpenSheet open = Platform.INSTANCE.openSheet(stack);
         if (map == null || open == null) {
-            reader.sendOverlayMessage(Component.translatable("abandonedcities.map.reading"));
+            reader.sendOverlayMessage(MapText.text("abandonedcities.map.reading"));
             return InteractionResult.SUCCESS;
         }
         Style next = switch (open.sheet().style()) {
@@ -100,7 +109,7 @@ final class CityMapItem extends MapItem {
 
     /** The city on the map, or the one around whoever unfolds it for the first time. */
     private static City cityOf(ItemStack stack, CityWorld cities, Player player, boolean search) {
-        OpenSheet open = stack.get(CityItems.OPEN_SHEET);
+        OpenSheet open = Platform.INSTANCE.openSheet(stack);
         if (open == null) {
             return search ? PrintedMaps.nearest(cities, player.getX(), player.getZ()) : null;
         }
@@ -109,18 +118,18 @@ final class CityMapItem extends MapItem {
     }
 
     private static void show(ItemStack stack, ServerLevel level, OpenSheet open, CityMap map) {
-        if (!open.equals(stack.get(CityItems.OPEN_SHEET))) {
-            stack.set(CityItems.OPEN_SHEET, open);
+        if (!open.equals(Platform.INSTANCE.openSheet(stack))) {
+            Platform.INSTANCE.openSheet(stack, open);
         }
         // Until the new sheet is ready, the old one stays in view
-        MapId id = PrintedMaps.of(level).print(level, open, () -> map.draw(open.sheet()));
+        MapId id = PrintedMaps.of(level).print(level, open, map, () -> map.draw(open.sheet()));
         if (id != null && !id.equals(stack.get(DataComponents.MAP_ID))) {
             stack.set(DataComponents.MAP_ID, id);
-            stack.set(DataComponents.MAP_DECORATIONS, icons(map, open.sheet()));
+            Platform.INSTANCE.markPlaces(stack, map, open.sheet());
         }
     }
 
-    private static MapDecorations icons(CityMap map, Sheet sheet) {
+    static void markPlaces(ItemStack stack, CityMap map, Sheet sheet) {
         List<Place> places = map.placesOn(sheet);
         List<Street.Vec> spots = map.iconsOn(sheet);
         Map<String, MapDecorations.Entry> icons = new LinkedHashMap<>();
@@ -128,20 +137,20 @@ final class CityMapItem extends MapItem {
             // Icons are upside down unless turned around
             icons.put("place" + i, new MapDecorations.Entry(CityItems.icon(places.get(i).id()), spots.get(i).x(), spots.get(i).z(), 180));
         }
-        return new MapDecorations(icons);
+        stack.set(DataComponents.MAP_DECORATIONS, new MapDecorations(icons));
     }
 
     private static void name(ItemStack stack, CityMap map) {
         City city = map.city();
-        stack.set(DataComponents.ITEM_NAME, Component.translatable("item.abandonedcities.city_map.of", city.name()));
+        stack.set(DataComponents.ITEM_NAME, MapText.text("item.abandonedcities.city_map.of", city.name()));
         List<Component> lines = new ArrayList<>();
         lines.add(line(Component.literal(city.identity().purpose().name()), ChatFormatting.GRAY));
-        lines.add(line(Component.translatable("abandonedcities.map.landmarks"), ChatFormatting.GRAY));
+        lines.add(line(MapText.text("abandonedcities.map.landmarks"), ChatFormatting.GRAY));
         Map<String, Integer> counts = new LinkedHashMap<>();
         map.landmarks().stream().filter(place -> !place.id().equals("square")).forEach(place -> counts.merge(place.name(), 1, Integer::sum));
         counts.forEach((name, count) -> lines.add(line(Component.literal(" ").append(count == 1 ? Component.literal(name)
-                : Component.translatable("abandonedcities.map.several", name, count)), ChatFormatting.DARK_AQUA)));
-        lines.add(line(Component.translatable("abandonedcities.map.hint"), ChatFormatting.DARK_GRAY));
+                : MapText.text("abandonedcities.map.several", name, count)), ChatFormatting.DARK_AQUA)));
+        lines.add(line(MapText.text("abandonedcities.map.hint"), ChatFormatting.DARK_GRAY));
         stack.set(DataComponents.LORE, new ItemLore(lines));
     }
 

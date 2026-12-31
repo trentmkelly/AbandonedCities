@@ -4,6 +4,7 @@ import io.github.trentmkelly.abandonedcities.planner.City;
 import io.github.trentmkelly.abandonedcities.planner.CityMap.Sheet;
 import io.github.trentmkelly.abandonedcities.planner.Planner;
 import io.github.trentmkelly.abandonedcities.planner.RegionMap;
+import io.github.trentmkelly.abandonedcities.platform.Platform;
 import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
@@ -31,6 +32,10 @@ final class RegionMapItem extends MapItem {
     @Override
     public void inventoryTick(ItemStack stack, ServerLevel level, Entity owner, EquipmentSlot slot) {
         super.inventoryTick(stack, level, owner, slot);
+        read(stack, level, owner, slot);
+    }
+
+    static void read(ItemStack stack, ServerLevel level, Entity owner, EquipmentSlot slot) {
         boolean held = slot == EquipmentSlot.MAINHAND || slot == EquipmentSlot.OFFHAND;
         boolean blank = !stack.has(DataComponents.MAP_ID);
         boolean look = (owner.tickCount + owner.getId()) % CityMapItem.TICKS_PER_LOOK == 0;
@@ -44,20 +49,20 @@ final class RegionMapItem extends MapItem {
             return;
         }
         Planner planner = cities.planner();
-        OpenSheet open = stack.get(CityItems.OPEN_SHEET);
+        OpenSheet open = Platform.INSTANCE.openSheet(stack);
         if (open == null) {
             Sheet sheet = RegionMap.sheet(planner, player.getX(), player.getZ());
             open = new OpenSheet(sheet.centreX(), sheet.centreZ(), sheet);
-            stack.set(CityItems.OPEN_SHEET, open);
+            Platform.INSTANCE.openSheet(stack, open);
         }
         Sheet sheet = open.sheet();
         if (data == null) {
-            MapId id = PrintedMaps.of(level).print(level, open, () -> RegionMap.of(planner, sheet).draw());
+            MapId id = PrintedMaps.of(level).print(level, open, null, () -> RegionMap.of(planner, sheet).draw());
             if (id != null) {
                 stack.set(DataComponents.MAP_ID, id);
                 describe(stack, citiesOn(planner, sheet));
             } else if (held) {
-                player.sendOverlayMessage(Component.translatable("abandonedcities.map.reading"));
+                player.sendOverlayMessage(MapText.text("abandonedcities.map.reading"));
             }
         } else if (held) {
             player.sendOverlayMessage(Guide.of(player).whereabouts(citiesOn(planner, sheet), player.getX(), player.getZ()));
@@ -70,7 +75,7 @@ final class RegionMapItem extends MapItem {
 
     private static void describe(ItemStack stack, List<City> cities) {
         cities.stream().max(Comparator.comparingInt(City::radius)).ifPresent(largest -> stack.set(DataComponents.LORE, new ItemLore(List.of(
-                CityMapItem.line(Component.translatable("abandonedcities.region_map.around", largest.name()), ChatFormatting.GRAY),
-                CityMapItem.line(Component.translatable("abandonedcities.region_map.cities", cities.size()), ChatFormatting.DARK_AQUA)))));
+                CityMapItem.line(MapText.text("abandonedcities.region_map.around", largest.name()), ChatFormatting.GRAY),
+                CityMapItem.line(MapText.text("abandonedcities.region_map.cities", cities.size()), ChatFormatting.DARK_AQUA)))));
     }
 }

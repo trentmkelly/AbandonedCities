@@ -2,20 +2,20 @@ package io.github.trentmkelly.abandonedcities.map;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import io.github.trentmkelly.abandonedcities.planner.CityMap;
 import io.github.trentmkelly.abandonedcities.planner.CityMap.Sheet;
 import io.github.trentmkelly.abandonedcities.planner.CityMap.Style;
+import io.github.trentmkelly.abandonedcities.planner.CityMap;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
 /** One sheet of the map of the city whose centre is at this position. For regional maps, that is the middle of the sheet. */
-record OpenSheet(int cityX, int cityZ, Sheet sheet) {
+public record OpenSheet(int cityX, int cityZ, Sheet sheet) {
 
     private static final Codec<Style> STYLE = Codec.intRange(0, Style.values().length - 1)
             .xmap(i -> Style.values()[i], Style::ordinal);
 
-    static final Codec<OpenSheet> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final Codec<OpenSheet> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("city_x").forGetter(OpenSheet::cityX),
             Codec.INT.fieldOf("city_z").forGetter(OpenSheet::cityZ),
             STYLE.fieldOf("style").forGetter(open -> open.sheet.style()),

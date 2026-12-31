@@ -3,6 +3,7 @@ package io.github.trentmkelly.abandonedcities.worldgen;
 import io.github.trentmkelly.abandonedcities.AbandonedCities;
 import io.github.trentmkelly.abandonedcities.builder.Canvas;
 import io.github.trentmkelly.abandonedcities.planner.Rand;
+import io.github.trentmkelly.abandonedcities.platform.Platform;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -104,6 +105,9 @@ final class ChunkCanvas implements Canvas {
         if (isInside(x, y, z)) {
             BlockName entry = BlockName.of(block);
             chunk.getSection(chunk.getSectionIndex(y)).setBlockState(x & 15, y & 15, z & 15, entry.state(), false);
+            if (block.startsWith("abandonedcities:crystal_socket")) {
+                Platform.INSTANCE.socket(chunk, new BlockPos(x, y, z));
+            }
             if (entry.connects()) {
                 chunk.markPosForPostProcessing(pos.set(x, y, z));
             }

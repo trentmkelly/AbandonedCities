@@ -1,10 +1,10 @@
 package io.github.trentmkelly.abandonedcities.map;
 
 import io.github.trentmkelly.abandonedcities.planner.City;
-import io.github.trentmkelly.abandonedcities.planner.CityMap;
 import io.github.trentmkelly.abandonedcities.planner.CityMap.Place;
 import io.github.trentmkelly.abandonedcities.planner.CityMap.Sheet;
 import io.github.trentmkelly.abandonedcities.planner.CityMap.Style;
+import io.github.trentmkelly.abandonedcities.planner.CityMap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -49,7 +49,7 @@ record Guide(boolean inInk) {
                 text.append(gap());
             }
             double distance = place.distanceTo(x, z);
-            text.append(distance < 1 ? paint(Component.translatable("abandonedcities.map.here", place.name()), ChatFormatting.GOLD, RED_INK)
+            text.append(distance < 1 ? paint(MapText.text("abandonedcities.map.here", place.name()), ChatFormatting.GOLD, RED_INK)
                     : away(place.name(), distance, place.directionFrom(x, z)));
         }
         return text;
@@ -64,7 +64,7 @@ record Guide(boolean inInk) {
                 text.append(gap());
             }
             double distance = PrintedMaps.beyond(city, x, z);
-            text.append(distance < 1 ? paint(Component.translatable("abandonedcities.map.here", city.name()), ChatFormatting.GOLD, RED_INK)
+            text.append(distance < 1 ? paint(MapText.text("abandonedcities.map.here", city.name()), ChatFormatting.GOLD, RED_INK)
                     : away(city.name(), distance, towards(city, x, z)));
         }
         return text;
@@ -79,7 +79,7 @@ record Guide(boolean inInk) {
     }
 
     private Component away(String name, double distance, int direction) {
-        return paint(Component.translatable("abandonedcities.map.away", name,
+        return paint(MapText.text("abandonedcities.map.away", name,
                 paint(Component.literal(ARROWS[direction]), ChatFormatting.GOLD, RED_INK),
                 paint(Component.literal(Integer.toString((int) distance)), ChatFormatting.GRAY, INK)), ChatFormatting.WHITE, INK);
     }
