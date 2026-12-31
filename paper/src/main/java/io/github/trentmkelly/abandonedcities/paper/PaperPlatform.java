@@ -11,7 +11,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
@@ -67,6 +69,11 @@ public final class PaperPlatform extends PaperMaps implements Platform {
         ItemStack stack = new ItemStack(item);
         stack.set(DataComponents.ITEM_NAME, Component.literal(name));
         stack.set(DataComponents.MAX_STACK_SIZE, stackSize);
+        if (item == Items.AMETHYST_SHARD) {
+            stack.set(DataComponents.RARITY, Rarity.UNCOMMON);
+        } else {
+            stack.set(DataComponents.TOOLTIP_DISPLAY, TooltipDisplay.DEFAULT.withHidden(DataComponents.MAP_ID, true));
+        }
         CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putString("abandonedcities", kind));
         return stack;
     }

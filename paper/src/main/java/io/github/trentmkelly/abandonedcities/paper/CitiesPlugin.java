@@ -19,6 +19,7 @@ import org.bukkit.craftbukkit.entity.CraftEnderman;
 import org.bukkit.craftbukkit.generator.structure.CraftStructure;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.server.ServerLoadEvent;
 import org.bukkit.event.world.AsyncStructureSpawnEvent;
 import org.bukkit.event.world.WorldInitEvent;
 import org.bukkit.generator.ChunkGenerator;
@@ -68,6 +69,13 @@ public final class CitiesPlugin extends JavaPlugin implements Listener {
     @Override
     public ChunkGenerator getDefaultWorldGenerator(String worldName, String id) {
         return new CityGenerator(settings);
+    }
+
+    @EventHandler
+    public void checkSetup(ServerLoadEvent event) {
+        if (getServer().getWorlds().stream().noneMatch(world -> world.getGenerator() instanceof CityGenerator)) {
+            getLogger().warning("No world uses AbandonedCities. Set the generator under world-generators in config/paper-global.yml and restart.");
+        }
     }
 
     @EventHandler

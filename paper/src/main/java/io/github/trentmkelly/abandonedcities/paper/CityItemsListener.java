@@ -61,7 +61,7 @@ final class CityItemsListener implements Listener {
             var pos = new BlockPos(block.getX(), block.getY(), block.getZ());
             event.setCancelled(true);
             CrystalSocketBlock.insert(player.level(), pos, player, stack);
-        } else if (PaperMaps.turn(player, hand)) {
+        } else if ((block == null || player.isShiftKeyDown() || !block.getType().isInteractable()) && PaperMaps.turn(player, hand)) {
             event.setCancelled(true);
         }
     }

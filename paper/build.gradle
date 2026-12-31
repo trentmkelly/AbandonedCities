@@ -28,7 +28,7 @@ processResources {
 }
 
 jar {
-    archiveBaseName = 'abandonedcities-paper'
+    archiveBaseName = "abandonedcities-paper-${minecraft_version}"
     from project(':planner').sourceSets.main.output
     from rootProject.file('LICENSE')
 }
@@ -38,16 +38,15 @@ jar {
 def pack = tasks.register('cityPack') {
     def source = rootProject.file('common/src/main/resources/data')
     def target = layout.buildDirectory.dir('generated/pack/data')
+    def language = rootProject.file('common/src/main/resources/assets/abandonedcities/lang/en_us.json')
+    inputs.file language
     inputs.dir source
     outputs.dir target
     doLast {
         def data = target.get().asFile
         data.deleteDir()
-        def items = [
-            city_map: ['filled_map', 'City Map'],
-            region_map: ['filled_map', 'Regional Map'],
-            warm_crystal: ['amethyst_shard', 'Warm Crystal']
-        ]
+        def names = new groovy.json.JsonSlurper().parse(language)
+        def items = [city_map: 'filled_map', region_map: 'filled_map', warm_crystal: 'amethyst_shard']
         def adapt
         adapt = { node ->
             if (node instanceof List) {
@@ -60,10 +59,15 @@ def pack = tasks.register('cityPack') {
                     def kind = id.substring('abandonedcities:'.length())
                     def item = items[kind]
                     if (!item) throw new GradleException("No vanilla item for $id")
-                    node[key] = 'minecraft:' + item[0]
+                    node[key] = 'minecraft:' + item
                     def components = ['minecraft:custom_data': [abandonedcities: kind],
-                                      'minecraft:item_name': [text: item[1]],
+                                      'minecraft:item_name': [text: names["item.abandonedcities.$kind"]],
                                       'minecraft:max_stack_size': kind == 'warm_crystal' ? 16 : 1]
+                    if (kind == 'warm_crystal') {
+                        components['minecraft:rarity'] = 'uncommon'
+                    } else {
+                        components['minecraft:tooltip_display'] = [hidden_components: ['minecraft:map_id']]
+                    }
                     if (key == 'name') {
                         node.functions = (node.functions ?: []) + [[function: 'minecraft:set_components', components: components]]
                     } else {
