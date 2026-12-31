@@ -2,7 +2,7 @@ package io.github.trentmkelly.abandonedcities.sun;
 
 import io.github.trentmkelly.abandonedcities.builder.HiddenSite;
 import io.github.trentmkelly.abandonedcities.planner.HiddenCity;
-import io.github.trentmkelly.abandonedcities.worldgen.CityRules;
+import io.github.trentmkelly.abandonedcities.platform.Platform;
 import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -42,9 +42,9 @@ public final class Suns {
     }
 
     /** Somebody put a crystal into this socket. False if nothing comes of it. */
-    static boolean accept(ServerLevel level, BlockPos pos) {
+    public static boolean accept(ServerLevel level, BlockPos pos) {
         CityWorld cities = CityWorld.of(level);
-        HiddenCity city = cities == null || !level.getGameRules().get(CityRules.REPAIRABLE_SUN) ? null : cities.hiddenAt(pos);
+        HiddenCity city = cities == null || !Platform.INSTANCE.settings(level).repairableSun() ? null : cities.hiddenAt(pos);
         if (city == null) {
             return false;
         }

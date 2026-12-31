@@ -26,7 +26,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.gamerules.GameRules;
+import io.github.trentmkelly.abandonedcities.platform.Platform;
 import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
@@ -88,9 +88,9 @@ public final class CityWorld {
     /** The biomes of hidden cities, with and without their sun, or in the End the one of cities that are whole. Null in the Nether. */
     private final Holder<Biome> lit;
     private final Holder<Biome> dark;
-    private final Supplier<GameRules> rules;
+    private final Supplier<SavedOptions.Settings> rules;
 
-    private CityWorld(long seed, Planner planner, WorldBuilder builder, Holder<Biome> biome, Holder<Biome> lit, Holder<Biome> dark, Supplier<GameRules> rules) {
+    private CityWorld(long seed, Planner planner, WorldBuilder builder, Holder<Biome> biome, Holder<Biome> lit, Holder<Biome> dark, Supplier<SavedOptions.Settings> rules) {
         this.seed = seed;
         this.planner = planner;
         this.builder = builder;
@@ -103,7 +103,10 @@ public final class CityWorld {
     /** Null if this dimension has no cities. */
     public static CityWorld of(ServerLevel level) {
         RandomState random = level.getChunkSource().randomState();
-        Keeper keeper = (Keeper) (Object) random;
+        Keeper keeper = Platform.INSTANCE.keeper(level, random);
+        if (keeper == null) {
+            return null;
+        }
         CityWorld cities = keeper.abandonedcities$get();
         if (cities == null) {
             synchronized (random) {
@@ -124,7 +127,7 @@ public final class CityWorld {
     }
 
     private static CityWorld create(ServerLevel level, RandomState random) {
-        if (!(level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator generator)) {
+        if (!(Platform.INSTANCE.terrainGenerator(level) instanceof NoiseBasedChunkGenerator generator)) {
             return NONE;
         }
         NoiseGeneratorSettings settings = generator.generatorSettings().value();
@@ -146,7 +149,7 @@ public final class CityWorld {
         Planner planner = new Planner(level.getSeed(), terrain, options, Catalog.builtIn());
         return new CityWorld(level.getSeed(), planner, new WorldBuilder(level.getSeed(), planner, terrain.seaLevel()),
                 level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(SUNKEN_CITY), level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(HIDDEN_CITY),
-                level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(HIDDEN_CITY_DARK), level::getGameRules);
+                level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(HIDDEN_CITY_DARK), () -> Platform.INSTANCE.settings(level));
     }
 
     private static CityWorld createNether(ServerLevel level, NoiseGeneratorSettings settings) {
@@ -160,7 +163,7 @@ public final class CityWorld {
         }
         Planner planner = new Planner(level.getSeed(), new NetherTerrain(level.getSeed()), options, Catalog.of(Realm.NETHER));
         return new CityWorld(level.getSeed(), planner, new WorldBuilder(level.getSeed(), planner, NetherTerrain.SEA),
-                level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(INFERNAL_CITY), null, null, level::getGameRules);
+                level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(INFERNAL_CITY), null, null, () -> Platform.INSTANCE.settings(level));
     }
 
     private static CityWorld createEnd(ServerLevel level, RandomState random, NoiseGeneratorSettings settings) {
@@ -174,7 +177,7 @@ public final class CityWorld {
         }
         Planner planner = new Planner(level.getSeed(), new VanillaIslands(random, settings), options, Catalog.of(Realm.END));
         return new CityWorld(level.getSeed(), planner, new WorldBuilder(level.getSeed(), planner, 0), level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(BROKEN_CITY),
-                level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(MENDED_CITY), null, level::getGameRules);
+                level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(MENDED_CITY), null, () -> Platform.INSTANCE.settings(level));
     }
 
     public Realm realm() {
@@ -183,12 +186,12 @@ public final class CityWorld {
 
     /** Whether the game may still build villages of its own. */
     public boolean allowsVillages() {
-        return rules.get().get(CityRules.VANILLA_VILLAGES);
+        return rules.get().vanillaVillages();
     }
 
     /** Whether the game may still build end cities of its own. */
     public boolean allowsEndCities() {
-        return rules.get().get(CityRules.VANILLA_END_CITIES);
+        return rules.get().vanillaEndCities();
     }
 
     /** Puts the biome of cities where they are, on top of the ones the land would have. */
@@ -241,7 +244,8 @@ public final class CityWorld {
     }
 
     private Mood mood() {
-        return new Mood(!rules.get().get(CityRules.RUINED_CITIES), rules.get().get(CityRules.JUST_LEFT));
+        SavedOptions.Settings settings = rules.get();
+        return new Mood(!settings.ruinedCities(), settings.hiddenCitiesJustLeft());
     }
 
     /** The hidden city whose cavern is at or below this place, or null. */
@@ -285,6 +289,15 @@ public final class CityWorld {
             AbandonedCities.LOG.error("Could not build the city at chunk {}", pos, e);
             throw new IllegalStateException("Could not build the city at chunk " + pos, e);
         }
+    }
+
+    /** Same exclusion distances and stronghold exception on all platforms. */
+    public boolean excludes(ChunkPos pos, boolean surface, boolean stronghold, boolean village, boolean endCity) {
+        surface |= realm() == Realm.NETHER;
+        return surface && ((!allowsVillages() && village)
+                || realm() == Realm.END && (isAmongIslands(pos) || !allowsEndCities() && endCity)
+                || isBuiltUp(pos))
+                || !stronghold && (isSunken(pos) || !surface && isAboveHidden(pos));
     }
 
     /** True if a city or town, or the land right around it, covers this chunk. */

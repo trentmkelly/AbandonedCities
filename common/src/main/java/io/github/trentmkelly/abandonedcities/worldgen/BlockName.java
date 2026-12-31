@@ -1,6 +1,7 @@
 package io.github.trentmkelly.abandonedcities.worldgen;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import io.github.trentmkelly.abandonedcities.platform.Platform;
 import io.github.trentmkelly.abandonedcities.AbandonedCities;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -42,6 +43,7 @@ public record BlockName(BlockState state, boolean connects, boolean bubbles, boo
     /** A block the game does not know is left out: an error here would leave the whole world waiting for this chunk. */
     private static BlockName parse(String block) {
         try {
+            block = Platform.INSTANCE.block(block);
             BlockState state = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK, block.indexOf(':') < 0 ? "minecraft:" + block : block, false).blockState();
             boolean shaped = state.getBlock() instanceof CrossCollisionBlock || state.getBlock() instanceof WallBlock;
             return new BlockName(state, shaped && (!block.contains("[") || block.endsWith("[waterlogged=true]")));

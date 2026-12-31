@@ -13,6 +13,7 @@ import net.minecraft.network.chat.Component;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** {@code /abandonedcities} lists the nearest cities, towns and outposts, and what became of them. */
 public final class CityCommand {
@@ -34,47 +35,51 @@ public final class CityCommand {
             source.sendFailure(Component.literal("There are no cities in this dimension"));
             return 0;
         }
-        int x = (int) source.getPosition().x;
-        int z = (int) source.getPosition().z;
+        return describe(cities, (int) source.getPosition().x, (int) source.getPosition().z,
+                line -> source.sendSuccess(() -> Component.literal(line), false));
+    }
+
+    /** Shared by Brigadier and Paper. No live chunk or player access is needed for the search. */
+    public static int describe(CityWorld cities, int x, int z, Consumer<String> output) {
         List<City> near = List.of();
         for (int reach = 6000; reach <= 48000 && near.size() < SHOWN; reach *= 2) {
             near = cities.planner().citiesIn(x - reach, z - reach, x + reach, z + reach);
         }
         near.stream().sorted(Comparator.comparingDouble(city -> distance(city, x, z))).limit(SHOWN).forEach(city -> {
             Identity identity = city.identity();
-            source.sendSuccess(() -> Component.literal("%s at %d, %d (%d blocks away): %s. %s, %s. %s.".formatted(identity.name(),
+            output.accept("%s at %d, %d (%d blocks away): %s. %s, %s. %s.".formatted(identity.name(),
                     city.x(), city.z(), (int) distance(city, x, z), identity.purpose().name(), identity.material().name(),
-                    identity.quirk().name(), identity.ending().name())), false);
+                    identity.quirk().name(), identity.ending().name()));
         });
         cities.planner().townsIn(x - 3000, z - 3000, x + 3000, z + 3000).stream()
                 .sorted(Comparator.comparingDouble(town -> distance(town.place(), x, z))).limit(SHOWN).forEach(town -> {
                     Identity identity = town.place().identity();
                     Road.Point join = town.access().highway() == null ? null : town.access().highway().road().points().get(town.access().point());
-                    source.sendSuccess(() -> Component.literal("Town: %s at %d, %d (%d blocks away): %s. %s.%s".formatted(identity.name(),
+                    output.accept("Town: %s at %d, %d (%d blocks away): %s. %s.%s".formatted(identity.name(),
                             town.x(), town.z(), (int) distance(town.place(), x, z), identity.purpose().name(), identity.ending().name(),
-                            join == null ? "" : " Its road leaves the highway at %d, %d.".formatted(join.x(), join.z()))), false);
+                            join == null ? "" : " Its road leaves the highway at %d, %d.".formatted(join.x(), join.z())));
                 });
         cities.planner().highwaysNear(x - 3000, z - 3000, x + 3000, z + 3000).stream().flatMap(highway -> cities.planner().outpostsOn(highway).stream())
                 .sorted(Comparator.comparingDouble(outpost -> distance(outpost, x, z))).limit(SHOWN)
-                .forEach(outpost -> source.sendSuccess(() -> Component.literal("%s at %d, %d (%d blocks away): %s.".formatted(
+                .forEach(outpost -> output.accept("%s at %d, %d (%d blocks away): %s.".formatted(
                         outpost.kind() == Outpost.Kind.BRIDGE ? "Bridge" : "Roadblock", outpost.x(), outpost.z(), (int) distance(outpost, x, z),
                         switch (outpost.holder()) {
                             case VILLAGERS -> "Villagers";
                             case PILLAGERS -> "Pillagers";
                             case NOBODY -> "Nobody";
-                        })), false));
+                        })));
         cities.planner().sunkenTouching(x - 16000, z - 16000, x + 16000, z + 16000).stream()
                 .sorted(Comparator.comparingDouble(city -> Math.hypot((double) city.x() - x, (double) city.z() - z))).limit(2)
-                .forEach(city -> source.sendSuccess(() -> Component.literal("Sunken city at %d, %d (%d blocks away).".formatted(city.x(), city.z(),
-                        (int) Math.hypot((double) city.x() - x, (double) city.z() - z))), false));
+                .forEach(city -> output.accept("Sunken city at %d, %d (%d blocks away).".formatted(city.x(), city.z(),
+                        (int) Math.hypot((double) city.x() - x, (double) city.z() - z))));
         cities.planner().hiddenTouching(x - 12000, z - 12000, x + 12000, z + 12000).stream()
                 .sorted(Comparator.comparingDouble(city -> Math.hypot((double) city.x() - x, (double) city.z() - z))).limit(2)
-                .forEach(city -> source.sendSuccess(() -> Component.literal("Hidden city below %d, %d (%d blocks away), linked to %s.".formatted(city.x(), city.z(),
-                        (int) Math.hypot((double) city.x() - x, (double) city.z() - z), city.host().name())), false));
+                .forEach(city -> output.accept("Hidden city below %d, %d (%d blocks away), linked to %s.".formatted(city.x(), city.z(),
+                        (int) Math.hypot((double) city.x() - x, (double) city.z() - z), city.host().name())));
         cities.planner().brokenTouching(x - 9000, z - 9000, x + 9000, z + 9000).stream()
                 .sorted(Comparator.comparingDouble(city -> Math.hypot((double) city.x() - x, (double) city.z() - z))).limit(SHOWN)
-                .forEach(city -> source.sendSuccess(() -> Component.literal("Broken city at %d, %d (%d blocks away).".formatted(city.x(), city.z(),
-                        (int) Math.hypot((double) city.x() - x, (double) city.z() - z))), false));
+                .forEach(city -> output.accept("Broken city at %d, %d (%d blocks away).".formatted(city.x(), city.z(),
+                        (int) Math.hypot((double) city.x() - x, (double) city.z() - z))));
         return near.size();
     }
 

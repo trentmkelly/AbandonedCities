@@ -30,10 +30,10 @@ public final class CityRules {
     static final int LEAST_END_SPACING = 2500;
 
     private static final GameRuleCategory CATEGORY = GameRuleCategory.register(Identifier.fromNamespaceAndPath(AbandonedCities.MOD_ID, "cities"));
-    private static final SavedOptions.Defaults DEFAULTS = SavedOptions.defaults();
+    private static final SavedOptions.Settings DEFAULTS = SavedOptions.defaults();
 
     /** Whether cities are ruined, or look as they did before their end. Only matters while a chunk is generated. */
-    public static final GameRule<Boolean> RUINED_CITIES = yesOrNo(true);
+    public static final GameRule<Boolean> RUINED_CITIES = yesOrNo(DEFAULTS.ruinedCities());
     /** Average distance between cities, in blocks. */
     static final GameRule<Integer> CITY_SPACING = number(DEFAULTS.citySpacing(), LEAST_SPACING, MOST_SPACING);
     /** Whether there are small towns along the highways of the Overworld. */

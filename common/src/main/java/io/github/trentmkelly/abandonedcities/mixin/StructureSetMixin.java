@@ -1,7 +1,6 @@
 package io.github.trentmkelly.abandonedcities.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
-import io.github.trentmkelly.abandonedcities.planner.Realm;
 import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
 import net.minecraft.tags.StructureTags;
 import net.minecraft.world.level.ChunkPos;
@@ -27,15 +26,15 @@ abstract class StructureSetMixin {
     private void abandonedcities$skip(CallbackInfoReturnable<StructureStart> info,
                                       @Local(argsOnly = true) ChunkGeneratorStructureState state, @Local(argsOnly = true) ChunkPos pos) {
         CityWorld cities = CityWorld.known(state.randomState());
-        boolean surface = cities != null && (cities.realm() == Realm.NETHER || ((StructureSet) (Object) this).structures().stream()
-                .anyMatch(entry -> entry.structure().value().step() == GenerationStep.Decoration.SURFACE_STRUCTURES));
-        boolean unwanted = surface && !cities.allowsVillages() && ((StructureSet) (Object) this).structures().stream()
-                .anyMatch(entry -> entry.structure().is(StructureTags.VILLAGE));
-        unwanted |= surface && cities.realm() == Realm.END && (cities.isAmongIslands(pos) || !cities.allowsEndCities() && ((StructureSet) (Object) this).structures().stream()
-                .anyMatch(entry -> entry.structure().is(BuiltinStructures.END_CITY)));
-        boolean stronghold = ((StructureSet) (Object) this).structures().stream()
-                .allMatch(entry -> entry.structure().value().step() == GenerationStep.Decoration.STRONGHOLDS);
-        if (unwanted || cities != null && !stronghold && (cities.isSunken(pos) || !surface && cities.isAboveHidden(pos)) || surface && cities.isBuiltUp(pos)) {
+        if (cities == null) {
+            return;
+        }
+        var structures = ((StructureSet) (Object) this).structures();
+        if (cities.excludes(pos,
+                structures.stream().anyMatch(entry -> entry.structure().value().step() == GenerationStep.Decoration.SURFACE_STRUCTURES),
+                structures.stream().allMatch(entry -> entry.structure().value().step() == GenerationStep.Decoration.STRONGHOLDS),
+                structures.stream().anyMatch(entry -> entry.structure().is(StructureTags.VILLAGE)),
+                structures.stream().anyMatch(entry -> entry.structure().is(BuiltinStructures.END_CITY)))) {
             info.setReturnValue(null);
         }
     }

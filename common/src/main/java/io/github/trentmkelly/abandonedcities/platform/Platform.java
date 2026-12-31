@@ -1,5 +1,12 @@
 package io.github.trentmkelly.abandonedcities.platform;
 
+import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
+import io.github.trentmkelly.abandonedcities.worldgen.SavedOptions;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.storage.LevelResource;
+
 import java.nio.file.Path;
 import java.util.ServiceLoader;
 
@@ -15,4 +22,25 @@ public interface Platform {
     boolean isModLoaded(String modId);
 
     Path configFolder();
+
+    default Path worldFolder(ServerLevel level) {
+        return level.getServer().getWorldPath(LevelResource.ROOT);
+    }
+
+    /** One cache per dimension. Returning null opts a world out entirely. */
+    default CityWorld.Keeper keeper(ServerLevel level, RandomState random) {
+        return (CityWorld.Keeper) (Object) random;
+    }
+
+    default ChunkGenerator terrainGenerator(ServerLevel level) {
+        return level.getChunkSource().getGenerator();
+    }
+
+    default SavedOptions.Settings settings(ServerLevel level) {
+        return SavedOptions.fromRules(level.getGameRules());
+    }
+
+    default String block(String name) {
+        return name;
+    }
 }

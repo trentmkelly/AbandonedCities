@@ -4,7 +4,7 @@ import io.github.trentmkelly.abandonedcities.builder.BrokenSite;
 import io.github.trentmkelly.abandonedcities.mend.MendState.Mended;
 import io.github.trentmkelly.abandonedcities.mend.MendState.Wait;
 import io.github.trentmkelly.abandonedcities.planner.BrokenCity;
-import io.github.trentmkelly.abandonedcities.worldgen.CityRules;
+import io.github.trentmkelly.abandonedcities.platform.Platform;
 import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -27,7 +27,7 @@ public final class Mending {
     /** Somebody put a crystal into this socket. False if nothing comes of it. */
     public static boolean accept(ServerLevel level, BlockPos pos) {
         CityWorld cities = CityWorld.of(level);
-        BrokenCity place = cities == null || !level.getGameRules().get(CityRules.MENDABLE_END_CITIES) ? null : cities.brokenAt(pos.getX(), pos.getZ());
+        BrokenCity place = cities == null || !Platform.INSTANCE.settings(level).mendableEndCities() ? null : cities.brokenAt(pos.getX(), pos.getZ());
         if (place == null) {
             return false;
         }
