@@ -1,6 +1,8 @@
 # Megastructures
 
-Design notes for a future Overworld expansion. None of these sites generate yet.
+Design notes for the great sites of the Overworld. Eleven kinds generate now: a power station, a mine, an observatory, a laboratory, a launch site, an
+amusement park, greenhouses, a drill, a mountain resort, wrecks on a shore and a platform at sea. What is still missing is the dam, which needs a real valley.
+The rest of this page is how it was imagined before any of it was built.
 
 Imagine following a line of broken pylons out of a city. The road beside them starts to climb. At the top of the pass the river disappears behind a dam, and a church steeple pokes out of the reservoir. From the crest you can trace the power lines all the way back to the skyline.
 

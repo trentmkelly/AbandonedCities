@@ -281,7 +281,8 @@ final class GreatWorks {
 
     private void grade(Canvas canvas, int x, int z, int natural, int level, boolean dug) {
         String top = plan.beach && level <= sea + 3 ? "sand" : canvas.topBlock(x, z);
-        for (int y = level; y < natural; y++) {
+        // A river that used to be here would otherwise stand in the air
+        for (int y = level; y < (dug ? Math.max(natural, sea) : natural); y++) {
             canvas.set(x, y, z, AIR);
         }
         for (int y = natural - 1; y < level && level > natural; y++) {

@@ -6,6 +6,7 @@ import io.github.trentmkelly.abandonedcities.planner.FakeTerrain;
 import io.github.trentmkelly.abandonedcities.planner.GreatSite;
 import io.github.trentmkelly.abandonedcities.planner.Planner;
 import io.github.trentmkelly.abandonedcities.planner.Realm;
+import io.github.trentmkelly.abandonedcities.planner.Terrain;
 import io.github.trentmkelly.abandonedcities.planner.WorldOptions;
 import org.junit.jupiter.api.Test;
 
@@ -122,6 +123,54 @@ class GreatSiteTest {
                 }
             }
         }
+    }
+
+    /** Water that stands beside air would pour into the pit as soon as somebody comes close. */
+    @Test
+    void riversDoNotHangAboveMines() {
+        Place place = Place.of(1);
+        GreatSite site = place.any(GreatSite.Kind.MINE);
+        // A river nobody knew about while this was planned
+        Terrain river = new Terrain() {
+            @Override
+            public double height(int x, int z) {
+                double bank = Math.abs(x - site.x() - 30 + 12 * Math.sin(z / 30.0)) - 9;
+                return Math.min(place.terrain.height(x, z), SEA - 6 + Math.max(0, bank));
+            }
+
+            @Override
+            public double temperature(int x, int z) {
+                return place.terrain.temperature(x, z);
+            }
+
+            @Override
+            public double moisture(int x, int z) {
+                return place.terrain.moisture(x, z);
+            }
+
+            @Override
+            public int seaLevel() {
+                return SEA;
+            }
+        };
+        TestWorld world = new TestWorld(river, new WorldBuilder(7, place.planner, SEA), site.x(), site.z(), 6, new Mood(Mood.RUINED, false));
+        int open = 0;
+        int water = 0;
+        for (int x = world.minX + 1; x < world.minX + world.size - 1; x++) {
+            for (int z = world.minZ + 1; z < world.minZ + world.size - 1; z++) {
+                for (int y = 20; y < SEA; y++) {
+                    if (!world.at(x, y, z).equals("water")) {
+                        continue;
+                    }
+                    water++;
+                    if (List.of(world.at(x + 1, y, z), world.at(x - 1, y, z), world.at(x, y, z + 1), world.at(x, y, z - 1), world.at(x, y - 1, z)).contains("air")) {
+                        open++;
+                    }
+                }
+            }
+        }
+        System.out.println(open + " of " + water + " blocks of water stand beside air");
+        assertTrue(open < 20, open + " blocks of water stand beside air");
     }
 
     /** Starts on the road or deck in front, and looks for every chest. */

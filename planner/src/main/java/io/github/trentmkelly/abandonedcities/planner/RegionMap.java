@@ -82,6 +82,9 @@ public final class RegionMap {
             plate.fill(column(town.x()), row(town.z()), 2, 2, Ink.TOWER);
         }
         List<int[]> taken = new ArrayList<>();
+        for (GreatSite site : planner.sitesTouching(minX, minZ, minX + sheet.width(), minZ + sheet.width())) {
+            symbol(plate, site, taken);
+        }
         for (SunkenCity city : planner.sunkenTouching(minX, minZ, minX + sheet.width(), minZ + sheet.width())) {
             sign(plate, column(city.x()), row(city.z()));
             taken.add(new int[]{column(city.x()) - 4, row(city.z()) - 4, 9, 9});
@@ -124,6 +127,47 @@ public final class RegionMap {
             plate.turnToLava();
         }
         return plate.pixels();
+    }
+
+    private void symbol(Plate plate, GreatSite site, List<int[]> taken) {
+        String[] symbol = symbol(site.kind());
+        if (symbol == null) {
+            return;
+        }
+        int last = Integer.MIN_VALUE;
+        for (GreatSite.Mast mast : site.masts()) {
+            int[] at = site.world(mast.x(), mast.z());
+            int pixel = column(at[0]) + row(at[1]) * 2;
+            if (Math.abs(pixel - last) >= 2) {
+                last = pixel;
+                plate.set(column(at[0]), row(at[1]), Ink.TOWER);
+            }
+        }
+        int width = symbol[0].length();
+        int x = column(site.x()) - width / 2;
+        int z = row(site.z()) - symbol.length / 2;
+        for (int i = 0; i < width * symbol.length; i++) {
+            if (symbol[i / width].charAt(i % width) == '#') {
+                plate.set(x + i % width, z + i / width, Ink.FRAME);
+            }
+        }
+        taken.add(new int[]{x - 1, z - 1, width + 2, symbol.length + 2});
+    }
+
+    /** Null for what the people who printed the map did not know about. */
+    private static String[] symbol(GreatSite.Kind kind) {
+        return switch (kind) {
+            case POWER_STATION -> new String[]{"###.###", ".#...#.", ".#...#.", "###.###"};
+            case MINE -> new String[]{"##.##", "##.##", "..#..", ".#.#.", "#...#"};
+            case OBSERVATORY -> new String[]{"#...#", "#.#.#", ".###.", "..#..", ".###."};
+            case LAUNCH_SITE -> new String[]{"..#..", ".###.", ".###.", ".###.", "#.#.#"};
+            case PARK -> new String[]{".###.", "#.#.#", "#####", "#.#.#", ".###.", "#...#"};
+            case GLASSHOUSES -> new String[]{"..#..", ".#.#.", "#.#.#", "#####"};
+            case DRILL -> new String[]{"..#..", "..#..", ".#.#.", ".###.", "#...#"};
+            case RESORT -> new String[]{"...#...", "..###..", ".#...#.", "#..#..#"};
+            case SEA_PLATFORM -> new String[]{"..#..", ".###.", "#####", "#...#", "#...#"};
+            case LABORATORY, WRECKS -> null;
+        };
     }
 
     /** Two rings out at sea, and not a word about them. */

@@ -39,6 +39,17 @@ Nobody lives in the cities. But a few people get by elsewhere, along the highway
 They are ordinary villagers and pillagers, so they trade, work, sleep and breed like any others, also with other mods. Pillagers who are
 defeated do not come back. Game rules turn either off, and another one turns off the game's own villages.
 
+## Far from anywhere
+
+Not everything people built stood in a city. Out in the country, usually a long way from any road, there are things so large that you see them before you
+know what they are: cooling towers, a mine with a road spiralling down into it, big wheels against the sky, dishes in a quiet valley, a platform out at
+sea, lifts up the side of a mountain. There are eleven kinds, each with somewhere to go in and something at the end of it. Follow a line of pylons, and it
+will take you there.
+
+They are about 2800 blocks apart. Very bad [damage](#damage) leaves them standing, so that there is always a way in.
+
+Worlds made before they existed stay without them.
+
 ## City maps
 
 Chests in a city may hold a **city map**, most often in libraries and shops. Unfold it to see the streets, the landmarks
@@ -48,11 +59,11 @@ table copies it.
 
 A city map found in a town shows the closest city.
 
-A **regional map** shows the land for thousands of blocks around: cities with their names, towns, highways, coasts and mountains. While you
+A **regional map** shows the land for thousands of blocks around: cities with their names, towns, highways, coasts and mountains, and a few small symbols. While you
 hold it, it names the closest cities and points the way. It turns up in cities and in ordinary chests of the game, such as shipwrecks, and
 in the homes of village cartographers, who also sell both kinds of map.
 
-`/abandonedcities` (for operators) lists the nearest cities, towns, outposts, sunken, hidden and broken cities of the dimension you are in.
+`/abandonedcities` (for operators) lists the nearest cities, towns, outposts, [enormous things](#far-from-anywhere), sunken, hidden and broken cities of the dimension you are in.
 
 ## Cities in the Nether
 
@@ -120,6 +131,8 @@ On [Paper](paper/README.md#settings), use the same names without the namespace i
 | `abandonedcities:villager_outposts` | true | Whether villagers live on some bridges, at some roadblocks and in some towns. |
 | `abandonedcities:pillager_outposts` | true | Whether pillagers hold some bridges and roads. |
 | `abandonedcities:vanilla_villages` | true | Whether the game's own villages are there too. |
+| `abandonedcities:megastructures` | true | Whether there are enormous things [far from anywhere](#far-from-anywhere). |
+| `abandonedcities:megastructure_spacing` | 2800 | Average distance between them, in blocks. 1000 is the least. |
 | `abandonedcities:sunken_cities` | true | Whether there are sunken cities in the deep sea. |
 | `abandonedcities:sunken_city_spacing` | 16000 | Average distance between sunken cities, in blocks. Where no sea is deep and wide enough, there is none. |
 | `abandonedcities:hidden_cities` | true | Whether there are hidden cities. |
@@ -189,6 +202,8 @@ Older versions had a game rule `ruined_cities` instead, which was on or off. Wor
 - Outposts (`OutpostPlanner`) come after both: they settle on highways and never move them.
 - Sunken cities (`SunkenPlanner`) depend on nothing but the sea: each cell of a wide grid takes its loneliest deep spot, if it is lonely enough.
 - Hidden cities (`HiddenPlanner`) each belong to an ordinary city that wanted a subway, and lie beside it, never below any city, where the land is high enough everywhere.
+- Great sites (`GreatSitePlanner`) come after everything else on land, and move nothing. Each cell of a grid is looked at from afar for the kind of land each of them needs, and only the most promising
+  places get a closer look. `LinePlanner` then leads a power line from a power station to its city.
 - Cities in the End (`BrokenPlanner`) look for the largest island with many others close by. They read the same density the game makes its islands from (`Islands`), without generating a chunk.
 - `CityMap` and `RegionMap` draw the maps players find. They use the same plan as the builder, so a map is right even where nobody has been.
 - No specialty building is guaranteed. Each has a chance, a place it wants to be, and traits that make it more or less
@@ -220,6 +235,8 @@ Older versions had a game rule `ruined_cities` instead, which was on or off. Wor
   cuts parts of it into pieces and moves them. A test walks the whole city and into every house, and another one goes from the ruin to every place that is needed to mend it.
 - Each third of such a city can be whole or not. `Mending` in `core` asks the same functions for both states and changes only what differs, so a mended city is the same, block for block, as one that never broke.
   It leaves alone whatever players changed.
+- Great sites are made of many designs. `GreatPlan` says which of them stand where, and what joins them: lanes, rails, pipes, wires. `GreatWorks` shapes the land below them, and eases it back into what was there.
+  A pipe or a conveyor belt goes on from a design as whatever was drawn at its edge. Tests walk to the chests, and check that the land around a site is left alone.
 - Damage comes from how the city ended and follows from the structure: corners give way, floors sag, panes break whole.
 
 ## Commands
