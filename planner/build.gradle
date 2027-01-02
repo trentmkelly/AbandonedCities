@@ -39,13 +39,13 @@ dependencies {
 test {
     useJUnitPlatform()
     // Some tests build whole neighbourhoods, block by block
-    maxHeapSize = '2g'
+    maxHeapSize = '4g'
     testLogging.showStandardStreams = true
     // The tests share nothing that can change, so they can overlap
     systemProperty('junit.jupiter.execution.parallel.enabled', 'true')
     systemProperty('junit.jupiter.execution.parallel.mode.default', 'concurrent')
     systemProperty('junit.jupiter.execution.parallel.config.strategy', 'fixed')
-    systemProperty('junit.jupiter.execution.parallel.config.fixed.parallelism', '4')
+    systemProperty('junit.jupiter.execution.parallel.config.fixed.parallelism', '8')
 }
 
 tasks.register('renderMaps', JavaExec) {
