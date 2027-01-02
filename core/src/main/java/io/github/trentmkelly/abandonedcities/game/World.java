@@ -126,7 +126,7 @@ public interface World {
 
     // ---- For the exam, see Exam
 
-    /** Loads a chunk sooner or later, and never lets go of it. */
+    /** Loads a chunk sooner or later and keeps it, until it is told not to. */
     void keepLoaded(int chunkX, int chunkZ, boolean loaded);
 
     /** Whether there is a loot table with this name, and something in it. */

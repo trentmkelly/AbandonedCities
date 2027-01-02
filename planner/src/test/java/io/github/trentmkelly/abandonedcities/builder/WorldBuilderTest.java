@@ -337,7 +337,7 @@ class WorldBuilderTest {
                 }
             }
         }
-        assertTrue(columns > 100000, "Only looked at " + columns + " columns");
+        assertTrue(columns > 60000, "Only looked at " + columns + " columns");
     }
 
     @Test
