@@ -49,6 +49,15 @@ final class Designed implements Structure {
 
     /** @param palette  what its rubble is mixed with, or null for something that never falls into a heap */
     Designed(long seed, Design design, Skin skin, Decay decay, Palette palette, int minX, int minZ, int floor, int turns, int walk) {
+        this(seed, design, skin, decay, palette, minX, minZ, floor, turns, walk, false);
+    }
+
+    /** Something that years wear down, but that is too big to fall over, and too deep in the water to run dry. */
+    static Designed lasting(long seed, Design design, Skin skin, Decay decay, int minX, int minZ, int floor, int turns) {
+        return new Designed(seed, design, skin, decay, null, minX, minZ, floor, turns, 0, true);
+    }
+
+    private Designed(long seed, Design design, Skin skin, Decay decay, Palette palette, int minX, int minZ, int floor, int turns, int walk, boolean lasting) {
         this.design = design;
         this.skin = skin;
         this.decay = decay;
@@ -59,9 +68,9 @@ final class Designed implements Structure {
         this.walk = walk;
         Rand rand = Rand.at(seed, "design", minX, minZ);
         this.luck = rand.nextInt(1 << 20);
-        this.dry = rand.chance(0.5) && !decay.intact;
+        this.dry = rand.chance(0.5) && !decay.intact && !lasting;
         double severity = rand.nextDouble() * (0.6 + 0.8 * decay.area(minX, minZ));
-        this.ruined = severity > 1.02 - decay.collapse * 1.1;
+        this.ruined = severity > 1.02 - decay.collapse * 1.1 && !lasting;
         this.cutX = minX + (rand.chance(0.5) ? 0 : design.size);
         this.cutZ = minZ + (rand.chance(0.5) ? 0 : design.size);
         this.cutBase = 2 + design.top * rand.between(0, 0.5);

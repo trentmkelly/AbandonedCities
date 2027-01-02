@@ -50,6 +50,7 @@ public final class Planner {
     private final Memo<Cell, Road> townRoads = new Memo<>(2048);
     private final Memo<Cell, SunkenCity> sunken = new Memo<>(256);
     private final Memo<Cell, HiddenCity> hidden = new Memo<>(256);
+    private final Memo<Cell, GreatSite> greatSites = new Memo<>(1024);
     private final Memo<Cell, BrokenCity> broken = new Memo<>(256);
     private final Memo<Cell, CityPlan> plans = new Memo<>(32);
     private final Memo<Cell, Cavern> caverns = new Memo<>(32);
@@ -127,6 +128,27 @@ public final class Planner {
                 SunkenCity city = sunken.get(new Cell(cx, cz), () -> new SunkenPlanner(seed, terrain, size).find(cellX, cellZ));
                 if (city != null && city.touches(minX, minZ, maxX, maxZ)) {
                     found.add(city);
+                }
+            }
+        }
+        return found;
+    }
+
+    /** All great sites of which some part could lie in the area, with the land that was shaped for them. */
+    public List<GreatSite> sitesTouching(int minX, int minZ, int maxX, int maxZ) {
+        int size = options.siteSpacing();
+        if (size == 0 || realm() != Realm.OVERWORLD) {
+            return List.of();
+        }
+        int reach = GreatSite.furthest();
+        List<GreatSite> found = new ArrayList<>();
+        for (int cx = Math.floorDiv(minX - reach, size); cx <= Math.floorDiv(maxX + reach, size); cx++) {
+            for (int cz = Math.floorDiv(minZ - reach, size); cz <= Math.floorDiv(maxZ + reach, size); cz++) {
+                int cellX = cx;
+                int cellZ = cz;
+                GreatSite site = greatSites.get(new Cell(cx, cz), () -> new GreatSitePlanner(seed, terrain, this, catalog, size).find(cellX, cellZ));
+                if (site != null && site.touches(minX, minZ, maxX, maxZ)) {
+                    found.add(site);
                 }
             }
         }

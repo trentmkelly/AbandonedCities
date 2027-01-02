@@ -2,6 +2,7 @@ package io.github.trentmkelly.abandonedcities.builder;
 
 import io.github.trentmkelly.abandonedcities.planner.BrokenCity;
 import io.github.trentmkelly.abandonedcities.planner.City;
+import io.github.trentmkelly.abandonedcities.planner.GreatSite;
 import io.github.trentmkelly.abandonedcities.planner.HiddenCity;
 import io.github.trentmkelly.abandonedcities.planner.Highway;
 import io.github.trentmkelly.abandonedcities.planner.Memo;
@@ -41,6 +42,9 @@ public final class WorldBuilder {
     private static final String END = "end/";
     private static final Memo<String, BrokenLayout.Stock> BROKEN_STOCK = new Memo<>(2);
 
+    private static final String SITE = "site/";
+    private static final Memo<String, GreatWorks.Stock> SITE_STOCK = new Memo<>(2);
+
     /** Cities and highways hold a lot of data, so they are remembered by where they are. */
     private record Place(int cellX, int cellZ, boolean town, int damage) {
 
@@ -55,6 +59,9 @@ public final class WorldBuilder {
     private record SunkenPlace(SunkenCity city, int damage) {
     }
 
+    private record SitePlace(int x, int z, int damage) {
+    }
+
     private record HiddenPlace(HiddenCity city, Mood mood) {
     }
 
@@ -67,6 +74,7 @@ public final class WorldBuilder {
     private final Memo<SunkenPlace, SunkenSite> sunken = new Memo<>(8);
     private final Memo<HiddenPlace, HiddenSite> hidden = new Memo<>(8);
     private final Memo<HiddenPlace, HiddenRail> links = new Memo<>(8);
+    private final Memo<SitePlace, GreatWorks> works = new Memo<>(8);
     private final Memo<BrokenCity, BrokenSite> broken = new Memo<>(4);
     private final Memo<Link, RoadBuilder> highways = new Memo<>(64);
     private final Memo<Place, RoadBuilder> countryRoads = new Memo<>(64);
@@ -107,7 +115,8 @@ public final class WorldBuilder {
                 links.add(link);
             }
         }
-        if (cities.isEmpty() && roads.isEmpty() && towns.isEmpty() && deep.isEmpty() && below.isEmpty() && links.isEmpty()) {
+        List<GreatSite> great = planner.sitesTouching(minX, minZ, minX + 15, minZ + 15);
+        if (great.isEmpty() && cities.isEmpty() && roads.isEmpty() && towns.isEmpty() && deep.isEmpty() && below.isEmpty() && links.isEmpty()) {
             return;
         }
         Canvas canvas = chunk.get();
@@ -116,6 +125,9 @@ public final class WorldBuilder {
         }
         for (HiddenCity city : below) {
             hidden(city, mood).build(canvas);
+        }
+        for (GreatSite site : great) {
+            works(site, damage).build(canvas);
         }
         Underworld under = planner.realm() == Realm.NETHER ? new Underworld(canvas, planner) : null;
         if (under != null) {
@@ -162,6 +174,11 @@ public final class WorldBuilder {
         for (HiddenRail link : links) {
             link.build(canvas);
         }
+    }
+
+    private GreatWorks works(GreatSite site, int damage) {
+        GreatWorks.Stock shared = SITE_STOCK.get(SITE, () -> GreatWorks.Stock.of(stock.palettes, stock.worn));
+        return works.get(new SitePlace(site.x(), site.z(), damage), () -> new GreatWorks(site, shared, (x, z) -> (int) Math.round(planner.heightAt(x, z)) + 1, sea, damage));
     }
 
     private static SunkenSite.Stock sunkenStock() {

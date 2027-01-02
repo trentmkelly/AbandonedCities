@@ -26,6 +26,9 @@ public enum Rule {
     NETHER_CITY_SPACING(2400, 800, 30000),
     /** Radius of the largest city in the Nether, in blocks. */
     NETHER_CITY_SIZE(420, 120, 600),
+    /** Whether enormous things that cities once depended on stand far away from them. */
+    MEGASTRUCTURES(true),
+    MEGASTRUCTURE_SPACING(WorldOptions.SITE_SPACING, WorldOptions.LEAST_SITE_SPACING, 30000),
     /** Whether there are cities on the bed of the deep sea. */
     SUNKEN_CITIES(true),
     SUNKEN_CITY_SPACING(WorldOptions.SUNKEN_SPACING, 4000, 60000),

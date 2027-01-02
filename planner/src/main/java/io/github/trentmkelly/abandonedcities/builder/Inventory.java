@@ -8,7 +8,7 @@ import java.util.TreeSet;
 /** Everything that is named in the drawings and palettes, for finding out whether a version of the game has it all. */
 public final class Inventory {
 
-    private static final List<String> FOLDERS = List.of("", "town/", "outpost/", "nether/", "deep/", "hidden/", "end/");
+    private static final List<String> FOLDERS = List.of("", "town/", "outpost/", "nether/", "deep/", "hidden/", "end/", "site/");
     private static final List<String> PALETTES = List.of("", "nether/", "deep/", "hidden/", "end/");
 
     /**
@@ -28,7 +28,7 @@ public final class Inventory {
         for (String folder : PALETTES) {
             Set<String> drawn = new TreeSet<>();
             for (String part : FOLDERS) {
-                // Towns and outposts are painted with the palettes of the Overworld
+                // Towns, outposts and great sites are painted with the palettes of the Overworld
                 if (!part.equals(folder) && !(folder.isEmpty() && !PALETTES.contains(part))) {
                     continue;
                 }

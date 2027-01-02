@@ -16,6 +16,7 @@ import io.github.trentmkelly.abandonedcities.map.OpenSheet;
 import io.github.trentmkelly.abandonedcities.map.RegionMaps;
 import io.github.trentmkelly.abandonedcities.planner.City;
 import io.github.trentmkelly.abandonedcities.planner.CityMap;
+import io.github.trentmkelly.abandonedcities.planner.GreatSite;
 import io.github.trentmkelly.abandonedcities.planner.HiddenCity;
 import io.github.trentmkelly.abandonedcities.planner.Realm;
 import io.github.trentmkelly.abandonedcities.sun.Sockets;
@@ -26,13 +27,17 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * Tries out what a version of the game has to provide for the mod: names, maps, and the repair of a sun and of a city in the End.
@@ -140,6 +145,7 @@ final class Exam {
         }
         maps();
         if (world.realm() == Realm.OVERWORLD) {
+            sites();
             sun();
         }
     }
@@ -213,6 +219,41 @@ final class Exam {
             }
         }
         throw new IllegalStateException("Nothing within 64000 blocks");
+    }
+
+    // ---- Great sites
+
+    /** Loads the middle of the closest one, or all of one of each kind, to take pictures of. */
+    private void sites() {
+        boolean all = Boolean.getBoolean("abandonedcities.exam.sites");
+        List<GreatSite> chosen = new ArrayList<>();
+        step("finding great sites", () -> null, () -> {
+            long start = System.nanoTime();
+            List<GreatSite> found = new ArrayList<>(cities.planner().sitesTouching(-12000, -12000, 12000, 12000));
+            long took = (System.nanoTime() - start) / 1000000;
+            found.sort(Comparator.comparingDouble(site -> Math.hypot(site.x(), site.z())));
+            for (GreatSite site : found) {
+                if (chosen.isEmpty() || all && chosen.stream().noneMatch(other -> other.kind() == site.kind())) {
+                    chosen.add(site);
+                }
+            }
+            report(!found.isEmpty(), "great sites", found.stream().collect(Collectors.groupingBy(GreatSite::kind, TreeMap::new, Collectors.counting())) + " in " + took + " ms");
+            chosen.forEach(site -> load(site.x() >> 4, site.z() >> 4, all ? site.reach() / 16 + 2 : ROOM));
+        });
+        step("loading great sites", this::unloaded, () -> {
+            for (GreatSite site : chosen) {
+                int made = 0;
+                for (int x = site.x() - 64; x < site.x() + 64; x += 2) {
+                    for (int z = site.z() - 64; z < site.z() + 64; z += 2) {
+                        for (int y = site.floor() - 31; y < site.floor() + 60; y++) {
+                            String name = world.at(x, y, z).name();
+                            made += name.endsWith("concrete") || name.contains("brick") || name.contains("iron_") && !name.endsWith("ore") ? 1 : 0;
+                        }
+                    }
+                }
+                report(made > 400, site.kind().title.toLowerCase(Locale.ROOT), made + " blocks at " + site.x() + ", " + site.floor() + ", " + site.z() + ", turned " + site.turns());
+            }
+        });
     }
 
     // ---- Repairs

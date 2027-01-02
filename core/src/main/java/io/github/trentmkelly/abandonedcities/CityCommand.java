@@ -14,7 +14,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
-/** {@code /abandonedcities} lists the nearest cities, towns and outposts, and what became of them. */
+/** {@code /abandonedcities} lists the nearest cities, towns, outposts and great sites, and what became of them. */
 public final class CityCommand {
 
     private static final int SHOWN = 5;
@@ -70,6 +70,10 @@ public final class CityCommand {
                             case PILLAGERS -> "Pillagers";
                             case NOBODY -> "Nobody";
                         })));
+        cities.planner().sitesTouching(x - 6000, z - 6000, x + 6000, z + 6000).stream()
+                .sorted(Comparator.comparingDouble(site -> Math.hypot((double) site.x() - x, (double) site.z() - z))).limit(SHOWN)
+                .forEach(site -> lines.add("%s at %d, %d (%d blocks away).".formatted(site.kind().title, site.x(), site.z(),
+                        (int) Math.hypot((double) site.x() - x, (double) site.z() - z))));
         cities.planner().sunkenTouching(x - 16000, z - 16000, x + 16000, z + 16000).stream()
                 .sorted(Comparator.comparingDouble(city -> Math.hypot((double) city.x() - x, (double) city.z() - z))).limit(2)
                 .forEach(city -> lines.add("Sunken city at %d, %d (%d blocks away).".formatted(city.x(), city.z(),

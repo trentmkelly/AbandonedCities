@@ -39,9 +39,10 @@ final class SavedOptions {
                 if (!is(rules, Rule.TOWNS)) {
                     options = options.withoutTowns();
                 }
-                // Worlds from before there were outposts have neither in their file, and stay without them
+                // Worlds from before there were outposts or megastructures have neither in their file, and stay without them
                 options = options.withOutposts(is(rules, Rule.VILLAGER_OUTPOSTS), is(rules, Rule.PILLAGER_OUTPOSTS))
-                        .withSunken(spacing(rules, Rule.SUNKEN_CITIES, Rule.SUNKEN_CITY_SPACING)).withHidden(spacing(rules, Rule.HIDDEN_CITIES, Rule.HIDDEN_CITY_SPACING));
+                        .withSunken(spacing(rules, Rule.SUNKEN_CITIES, Rule.SUNKEN_CITY_SPACING)).withHidden(spacing(rules, Rule.HIDDEN_CITIES, Rule.HIDDEN_CITY_SPACING))
+                        .withSites(spacing(rules, Rule.MEGASTRUCTURES, Rule.MEGASTRUCTURE_SPACING));
                 saved = GSON.toJsonTree(options).getAsJsonObject();
                 Config.write(file, saved);
                 AbandonedCities.LOG.info("New world: cities about {} blocks apart, {} towns", options.citySpacing(), options.townChance() > 0 ? "with" : "without");

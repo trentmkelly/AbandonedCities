@@ -202,13 +202,20 @@ public final class CityWorld {
         surface |= realm() == Realm.NETHER;
         return surface && ((!allowsVillages() && village)
                 || realm() == Realm.END && (isAmongIslands(chunkX, chunkZ) || !allowsEndCities() && endCity)
-                || isBuiltUp(chunkX, chunkZ))
+                || isBuiltUp(chunkX, chunkZ) || isGreatSite(chunkX, chunkZ))
                 || !stronghold && (isSunken(chunkX, chunkZ) || !surface && isAboveHidden(chunkX, chunkZ));
     }
 
     /** True if a city or town, or the land right around it, covers this chunk. */
     private boolean isBuiltUp(int chunkX, int chunkZ) {
         return isCityWithin((chunkX << 4) + 8, (chunkZ << 4) + 8, realm() == Realm.NETHER ? NETHER_ELBOW_ROOM : ELBOW_ROOM);
+    }
+
+    /** True if something that stands on the ground here could reach into one of the great sites. */
+    private boolean isGreatSite(int chunkX, int chunkZ) {
+        int x = (chunkX << 4) + 8;
+        int z = (chunkZ << 4) + 8;
+        return !planner.sitesTouching(x - ELBOW_ROOM, z - ELBOW_ROOM, x + ELBOW_ROOM, z + ELBOW_ROOM).isEmpty();
     }
 
     /** True if something the size of an end city could reach from here into a city of the End. */
@@ -234,7 +241,7 @@ public final class CityWorld {
 
     /** True if something the size of a lake would cut into a city, a town or a road here. */
     public boolean isInTheWay(int x, int y, int z) {
-        return isBesideHidden(x, y, z) || isCityWithin(x, z, LAKE) || planner.isRoadWithin(x, z, LAKE);
+        return isBesideHidden(x, y, z) || !planner.sitesTouching(x - LAKE, z - LAKE, x + LAKE, z + LAKE).isEmpty() || isCityWithin(x, z, LAKE) || planner.isRoadWithin(x, z, LAKE);
     }
 
     /** True if something the size of a lake would cut into a hidden city here, or into the way to one. */

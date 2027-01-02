@@ -9,6 +9,7 @@ import io.github.trentmkelly.abandonedcities.planner.City;
 import io.github.trentmkelly.abandonedcities.planner.FakeEnd;
 import io.github.trentmkelly.abandonedcities.planner.FakeNether;
 import io.github.trentmkelly.abandonedcities.planner.FakeTerrain;
+import io.github.trentmkelly.abandonedcities.planner.GreatSite;
 import io.github.trentmkelly.abandonedcities.planner.HiddenCity;
 import io.github.trentmkelly.abandonedcities.planner.NetherTerrain;
 import io.github.trentmkelly.abandonedcities.planner.Realm;
@@ -62,7 +63,7 @@ public final class RenderScene {
     }
 
     /**
-     * Arguments: output folder, client jar, seed, city name (or a part of it, or a place as {@code @x,z}, {@code sunken} for the first city below the sea, or {@code hidden} for the first one below the ground), then any number of cameras as
+     * Arguments: output folder, client jar, seed, city name (or a part of it, or a place as {@code @x,z}, {@code sunken} for the first city below the sea, {@code hidden} for the first one below the ground, or {@code site:} and the kind of a great site), then any number of cameras as
      * {@code name:x,height,z,yaw,pitch}, with x and z relative to the city centre and height above its ground.
      * Yaw 0 looks south and 90 looks west, as in the game.
      *
@@ -116,6 +117,31 @@ public final class RenderScene {
                 }
             }
             throw new IOException("No hidden city near the origin of this world");
+        }
+        if (args[3].startsWith("site:")) {
+            GreatSite.Kind kind = GreatSite.Kind.valueOf(args[3].substring(5).toUpperCase(Locale.ROOT));
+            for (int reach = 6000; reach < 100000; reach *= 2) {
+                for (GreatSite site : planner.sitesTouching(-reach, -reach, reach, reach)) {
+                    if (site.kind() == kind) {
+                        System.out.printf("At %d, %d, height %d, turned %d times%n", site.x(), site.z(), site.floor(), site.turns());
+                        // Cameras are placed as if its front were in the south
+                        for (int i = 4; i < args.length; i++) {
+                            String[] camera = args[i].split("[:,]");
+                            double x = Double.parseDouble(camera[1]);
+                            double z = Double.parseDouble(camera[3]);
+                            for (int n = 0; n < site.turns(); n++) {
+                                double old = x;
+                                x = -z;
+                                z = old;
+                            }
+                            args[i] = camera[0] + ":" + x + "," + camera[2] + "," + z + "," + (Double.parseDouble(camera[4]) + site.turns() * 90) + "," + camera[5];
+                        }
+                        shoot(args, terrain, new WorldBuilder(seed, planner, terrain.seaLevel()), site.x(), site.z());
+                        return;
+                    }
+                }
+            }
+            throw new IOException("No such site near the origin of this world");
         }
         if (args[3].startsWith("@")) {
             String[] place = args[3].substring(1).split(",");
