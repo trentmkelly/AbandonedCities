@@ -2,7 +2,7 @@ package io.github.trentmkelly.abandonedcities.vanilla;
 
 import io.github.trentmkelly.abandonedcities.game.Lettering;
 import io.github.trentmkelly.abandonedcities.game.Resident;
-import net.minecraft.core.QuartPos;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.FloatTag;
@@ -41,7 +41,7 @@ final class Tags {
         switch (resident.kind()) {
             case "villager" -> {
                 CompoundTag data = new CompoundTag();
-                data.putString("type", VillagerType.byBiome(chunk.getBiome(quart(resident.x()), quart(resident.y()), quart(resident.z()))).identifier().toString());
+                data.putString("type", VillagerType.byBiome(chunk.getBiome(BlockPos.containing(resident.x(), resident.y(), resident.z()))).identifier().toString());
                 data.putString("profession", "minecraft:" + resident.job());
                 data.putInt("level", 1);
                 mob.put("VillagerData", data);
@@ -55,10 +55,6 @@ final class Tags {
             }
         }
         return mob;
-    }
-
-    private static int quart(double at) {
-        return QuartPos.fromBlock((int) Math.floor(at));
     }
 
     /** A text display. */
