@@ -30,7 +30,7 @@ public final class CitiesPlugin extends JavaPlugin implements Listener {
     public void onEnable() {
         AbandonedCities.init();
         // Writes the file if there is none yet, so that it can be changed before there is a world
-        Config.of(Rule.RUINED_CITIES);
+        Config.of(Rule.DAMAGE);
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(new CityItemsListener(), this);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> event.registrar().register(

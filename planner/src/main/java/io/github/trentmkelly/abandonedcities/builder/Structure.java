@@ -12,6 +12,9 @@ interface Structure {
     /** True if there is a solid outer wall here. */
     boolean isWall(int x, int y, int z);
 
+    /** True if it came down altogether. */
+    boolean isHeap();
+
     /** True on the way from the street to the front door, outside the walls. */
     boolean isPath(int x, int z);
 

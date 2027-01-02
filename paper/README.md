@@ -50,19 +50,19 @@ will not work. Progress and maps are saved with the world.
 ## Settings
 
 Paper reads `plugins/AbandonedCities/abandonedcities.json` at startup. It fills in missing values with defaults.
-You can create this file yourself before the first start. For instance, this makes intact cities closer together.
+You can create this file yourself before the first start. For instance, this makes cities without any damage, closer together.
 
 ```json
 {
   "city_spacing": 2500,
-  "ruined_cities": false
+  "damage": 0
 }
 ```
 
 See [all settings and defaults](../README.md#settings). Drop the `abandonedcities:` prefix from each game rule
 when using JSON. The shared generator records placement choices in the world's `abandonedcities.json` on first use.
 Keep that file with the save. Editing spacing or toggling city types in the plugin file later will not move them.
-Changes to `ruined_cities`, `hidden_cities_just_left`, `vanilla_villages` and `vanilla_end_cities` apply to new chunks
+Changes to [`damage`](../README.md#damage), `hidden_cities_just_left`, `vanilla_villages` and `vanilla_end_cities` apply to new chunks
 after a restart. The repair switches `repairable_sun` and `mendable_end_cities` also take effect after restarting.
 
 ## What differs
@@ -109,7 +109,7 @@ unopened loot containers. It does not compare entities, opened loot, lighting, s
 The test covered nine groups of 25 chunks each. They include Port Calstead, a sunken city, a hidden city,
 Charmoor in the Nether, two parts of a broken End city including its repair site, Normarch Mill, a highway
 junction and a bridge. Both runs used the same 225 chunks, with 19,660,800 block positions per run.
-The second run used fresh worlds with `ruined_cities`, `hidden_cities_just_left` and `vanilla_villages` set to
+The second run used fresh worlds with `ruined_cities` (now `damage`), `hidden_cities_just_left` and `vanilla_villages` set to
 `false` on both loaders. These are measurements of those saves. Feature placement and updates can vary on a rerun.
 
 | Measure | Default settings | Intact cities |

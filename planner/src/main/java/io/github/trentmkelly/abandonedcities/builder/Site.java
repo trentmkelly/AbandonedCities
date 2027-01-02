@@ -40,14 +40,14 @@ final class Site {
     private final Map<Lot, Integer> numbers = new IdentityHashMap<>();
     private final AtomicReferenceArray<Structure> buildings;
 
-    Site(long worldSeed, CityLayout layout, Palette palette, Map<String, List<String>> worn, Map<String, List<Design>> designs, boolean intact) {
+    Site(long worldSeed, CityLayout layout, Palette palette, Map<String, List<String>> worn, Map<String, List<Design>> designs, int damage) {
         this.designs = designs;
         this.layout = layout;
         this.identity = layout.plan().city().identity();
         this.palette = palette;
         this.seed = Rand.hash(worldSeed, layout.plan().city().x(), layout.plan().city().z());
-        this.decay = new Decay(seed, identity.ending(), worn, intact);
-        this.ground = new Ground(layout.plan(), !intact && identity.has("flood"));
+        this.decay = new Decay(seed, identity.ending(), worn, damage);
+        this.ground = new Ground(layout.plan(), Ground.isSunk(identity, damage));
         for (Street street : layout.streets()) {
             double along = 0;
             for (int i = 1; i < street.points().size(); i++) {
@@ -117,7 +117,7 @@ final class Site {
                 Rand rand = Rand.at(seed, "landmark design", lot.minX(), lot.minZ());
                 Design design = choices.get(rand.nextInt(choices.size()));
                 Skin skin = new Skin(palette, Skin.walls(palette, rand.nextInt(1 << 20)));
-                return Designed.facingStreet(seed, design, skin, decay, minX, minZ, layout.lots(), ground);
+                return Designed.facingStreet(seed, design, skin, decay, palette, minX, minZ, layout.lots(), ground);
             }
         }
         return new Building(seed, layout.lots(), lot, ground, palette, decay, identity);
@@ -154,7 +154,7 @@ final class Site {
             int minX = middleX - design.size / 2;
             int minZ = middleZ - design.size / 2;
             Skin skin = new Skin(palette, Skin.walls(palette, rand.nextInt(1 << 20)));
-            Designed monument = new Designed(seed, design, skin, decay, minX, minZ,
+            Designed monument = new Designed(seed, design, skin, decay, palette, minX, minZ,
                     (int) Math.round(ground.level(middleX + 0.5, middleZ + 0.5)), rand.nextInt(4), 0);
             // One block to walk around it. The round square may cut the corners off the paving, but nothing else.
             if (plaza ? standsOn(lot, monument, minX, minZ) : isWhole(lot, minX - 1, minZ - 1, design.size + 2)) {

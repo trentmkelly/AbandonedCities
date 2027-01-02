@@ -53,7 +53,7 @@ public final class RenderDesign {
 
     /**
      * Arguments: client jar, design file, image to write, material of the city, number of the wall blocks to use, id of
-     * the city's ending, {@code intact} for a city without damage or {@code new} for the plain drawing, columns, width and height of each picture, then the pictures as
+     * the city's ending (with a {@link Mood#damage} behind it, as in {@code fire6}), {@code intact} for a city without damage or {@code new} for the plain drawing, columns, width and height of each picture, then the pictures as
      * {@code title:x,y,z,yaw,pitch,cut}. Positions are those of the drawing; layers from {@code cut} upwards are left out.
      */
     public static void main(String[] args) throws IOException {
@@ -71,8 +71,10 @@ public final class RenderDesign {
         Designed ruin = null;
         if (!args[5].equals("new")) {
             boolean intact = args[5].equals("intact");
-            Trait ending = Catalog.of(realm).endings().stream().filter(each -> intact || each.id().equals(args[5])).findFirst().orElseThrow();
-            ruin = new Designed(3, design, skin, new Decay(3, ending, Palette.worn(realm), intact), 0, 0, 1, 0, 0);
+            String id = args[5].replaceAll("\\d", "");
+            int damage = intact ? Mood.WHOLE : id.equals(args[5]) ? Mood.RUINED : Integer.parseInt(args[5].substring(id.length()));
+            Trait ending = Catalog.of(realm).endings().stream().filter(each -> intact || each.id().equals(id)).findFirst().orElseThrow();
+            ruin = new Designed(3, design, skin, new Decay(3, ending, Palette.worn(realm), damage), palette, 0, 0, 1, 0, 0);
         }
         int columns = Integer.parseInt(args[6]);
         int width = Integer.parseInt(args[7]);

@@ -1,9 +1,11 @@
 // Adds to the run 'exam' of a project, which is a server that tries out everything a version of the game has to provide for the mod:
 //   ./gradlew :fabric:runExam -Peula=true
 // It always starts with a new world, except with -Pagain, which shows whether the last one is remembered. See the class Exam.
+// -Pdamage=6 tries it with another damage than the usual one.
 def folder = layout.buildDirectory.dir('exam').get().asFile
 def eula = providers.gradleProperty('eula').getOrElse('false')
 def again = providers.gradleProperty('again').present
+def damage = providers.gradleProperty('damage').getOrElse('3')
 def port = 25800 + Math.floorMod(project.path.hashCode(), 100)
 
 tasks.matching { it.name == 'runExam' }.configureEach {
@@ -15,6 +17,9 @@ tasks.matching { it.name == 'runExam' }.configureEach {
             new File(folder, 'world').deleteDir()
         }
         folder.mkdirs()
+        def config = new File(folder, project.name == 'paper' ? 'plugins/AbandonedCities' : 'config')
+        config.mkdirs()
+        new File(config, 'abandonedcities.json').text = "{\"damage\": $damage}\n"
         new File(folder, 'world/exam.txt').delete()
         new File(folder, 'logs/latest.log').delete()
         new File(folder, 'eula.txt').text = 'eula=true\n'

@@ -8,6 +8,8 @@ final class Ruin {
 
     private static final double REACH = 46;
 
+    private final double reach;
+
     final Mood mood;
     /** The district it happened in, or -1. */
     final int district;
@@ -19,6 +21,7 @@ final class Ruin {
     Ruin(Hollow hollow, Mood mood, Rand rand) {
         this.hollow = hollow;
         this.mood = mood;
+        this.reach = REACH * Mood.at(mood.damage(), 0, 0.5, 0.75, 1, 1.2, 1.4, 1.6);
         // Never beside the gate, or nobody would get in
         int where = 2 + rand.nextInt(2);
         double angle = hollow.facing(where) + rand.between(-0.12, 0.12);
@@ -32,10 +35,10 @@ final class Ruin {
     /** From 0 where all is well to 1 where nothing is left. */
     double damage(int atX, int atZ) {
         double distance = Math.hypot(atX - x, atZ - z);
-        if (mood.intact() || distance > REACH * 1.4) {
+        if (mood.intact() || distance > reach * 1.4) {
             return 0;
         }
-        return Math.clamp((1.12 - distance / REACH + rough.fractal(atX / 15.0, atZ / 15.0, 2) * 0.45) * 1.3, 0, 1);
+        return Math.clamp((1.12 - distance / reach + rough.fractal(atX / 15.0, atZ / 15.0, 2) * 0.45) * 1.3, 0, 1);
     }
 
     /** Height of the rubble on the ground. */

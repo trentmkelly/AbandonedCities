@@ -117,15 +117,15 @@ final class StreetBuilder {
 
     private void street(int x, int z, Kind kind) {
         int surface = canvas.surface(x, z);
-        int crater = kind == null ? 0 : site.props.craterAt(canvas, x, z);
+        int crater = kind == null && decay.damage <= Mood.RUINED ? 0 : site.props.craterAt(canvas, x, z);
         int halves = site.ground.halves(x, z) + (kind == null ? 1 : 0) - crater * 2;
         boolean slab = Math.floorMod(halves, 2) == 1;
         int top = Math.floorDiv(halves, 2) - (slab ? 0 : 1);
         boolean bridge = plan.isWater(x, z) && surface < sea - 1;
 
         Lines.Hit<Street> line = site.streets.nearest(x + 0.5, z + 0.5);
-        String full = kind == null ? pavement(x, z) : crater > 0 ? "coarse_dirt" : road(x, z, kind, line);
-        String half = kind == null ? palette.pavingSlab() : slabOf(full);
+        String full = crater > 0 ? blasted(x, z) : kind == null ? pavement(x, z) : road(x, z, kind, line);
+        String half = kind == null && crater == 0 ? palette.pavingSlab() : slabOf(full);
         int under = slab ? top - 1 : top;
         if (bridge) {
             bridge(x, z, under, kind, line);
@@ -142,11 +142,26 @@ final class StreetBuilder {
         }
     }
 
+    /** Whether it is too early for anything to grow again. */
+    private boolean isBare() {
+        return decay.damage == Mood.RUBBLE;
+    }
+
+    /** Broken ground. The game would plant the trees of the land around the city on anything but mud. */
+    private String earth() {
+        return isBare() && site.layout.cavern() == null ? "packed_mud" : "coarse_dirt";
+    }
+
+    private String blasted(int x, int z) {
+        double roll = decay.damage > Mood.RUINED ? decay.roll(x, 31, z) : 0;
+        return roll < 0.55 ? earth() : roll < 0.8 || decay.damage < Mood.SHATTERED ? "gravel" : "blackstone";
+    }
+
     private String pavement(int x, int z) {
         List<String> paving = palette.paving();
         double roll = decay.roll(x, 0, z);
         if (decay.patch(x, z) < decay.plants * 0.35) {
-            return roll < 0.5 ? "grass_block" : "coarse_dirt";
+            return roll < 0.5 && !isBare() ? "grass_block" : earth();
         }
         return Math.floorMod(x, 4) == 0 || Math.floorMod(z, 4) == 0 ? paving.getLast() : decay.wear(paving.getFirst(), x, 0, z);
     }
@@ -154,8 +169,8 @@ final class StreetBuilder {
     private String road(int x, int z, Kind kind, Lines.Hit<Street> line) {
         double roll = decay.roll(x, 1, z);
         double patch = decay.patch(x + 500, z);
-        if (!decay.intact && patch < 0.12 + decay.plants * 0.22) {
-            return roll < decay.plants * 0.7 ? "grass_block" : roll < 0.8 ? "gravel" : "coarse_dirt";
+        if (!decay.intact && patch < 0.12 + decay.plants * 0.22 + Mood.at(decay.damage, 0, -0.06, -0.03, 0, 0.08, 0.16, 0.25)) {
+            return roll < decay.plants * 0.7 && !isBare() ? "grass_block" : roll < 0.8 ? "gravel" : earth();
         }
         boolean paved = !palette.road().equals("gray_concrete");
         boolean old = plan.districtAt(x, z) == CityPlan.District.OLD_CORE;
@@ -171,7 +186,7 @@ final class StreetBuilder {
         if (own && kind == Kind.GRAND_AVENUE && Math.abs(across) < 2.5) {
             return Math.abs(across) < 1.6 ? "grass_block" : palette.foundation();
         }
-        if (own && (decay.intact || roll > 0.18) && !crossing(x, z, line)) {
+        if (own && roll > Mood.at(decay.damage, -1, 0.04, 0.1, 0.18, 0.3, 0.5, 0.75) && !crossing(x, z, line)) {
             boolean dash = Math.floorMod((int) line.along(), 9) < 4;
             boolean wide = kind.width >= Kind.AVENUE.width;
             double middle = kind == Kind.GRAND_AVENUE ? 7 : wide ? 3 : 0;
@@ -184,6 +199,9 @@ final class StreetBuilder {
         }
         if (paved) {
             return decay.wear(palette.road(), x, 1, z);
+        }
+        if (decay.damage >= Mood.SHATTERED && roll >= 0.19) {
+            return decay.wear("gray_concrete", x, 1, z);
         }
         return decay.intact ? "gray_concrete" : roll < 0.10 ? "gray_concrete_powder" : roll < 0.16 ? "cyan_terracotta" : roll < 0.19 ? "tuff" : "gray_concrete";
     }
@@ -329,10 +347,11 @@ final class StreetBuilder {
         }
         double roll = decay.roll(x, y, z);
         double patch = decay.patch(x + y * 3, z - y * 2);
+        double less = Mood.at(decay.damage, 0, 0.35, 0.7, 1, 1, 1, 1);
         return switch (decay.ending) {
-            case "sand" -> patch > 0.6 && roll < 0.5 ? "sand" : AIR;
-            case "freeze" -> patch > 0.58 ? "snow[layers=" + (1 + (int) (roll * 3)) + "]" : AIR;
-            case "overgrown" -> patch > 0.55 && roll < 0.4 ? "moss_carpet" : AIR;
+            case "sand" -> patch > 0.6 && roll < 0.5 * less ? "sand" : AIR;
+            case "freeze" -> patch > 0.88 - 0.3 * less ? "snow[layers=" + (1 + (int) (roll * 3)) + "]" : AIR;
+            case "overgrown" -> patch > 0.55 && roll < 0.4 * less ? "moss_carpet" : AIR;
             default -> AIR;
         };
     }
@@ -356,7 +375,7 @@ final class StreetBuilder {
                 if (industrial || decay.patch(x, z) > 0.45) {
                     canvas.set(x, y - 1, z, roll < 0.5 ? "gravel" : roll < 0.8 ? "coarse_dirt" : palette.cobbles());
                 }
-                String fence = lot.use() == Lot.Use.YARD && (decay.intact || decay.patch(z, x) > 0.42)
+                String fence = lot.use() == Lot.Use.YARD && hasFence(x, z, 0.42)
                         ? fence(x, z, lot, industrial ? "iron_bars" : palette.wood() + "_fence") : null;
                 if (fence != null) {
                     canvas.set(x, y, z, fence);
@@ -370,7 +389,7 @@ final class StreetBuilder {
             }
             default -> {
                 Structure building = site.structure(lot);
-                String fence = lot.use() == Lot.Use.HOUSE && (decay.intact || decay.patch(z, x) > 0.4)
+                String fence = lot.use() == Lot.Use.HOUSE && hasFence(x, z, 0.4)
                         ? fence(x, z, lot, lot.minX() % 3 == 0 ? palette.wood() + "_leaves[persistent=true]" : palette.wood() + "_fence") : null;
                 if (building != null && building.isPath(x, z)) {
                     canvas.set(x, y - 1, z, lot.use() == Lot.Use.LANDMARK ? palette.paving().getFirst() : palette.cobbles());
@@ -386,7 +405,7 @@ final class StreetBuilder {
 
     /** Crops in rows, a pasture or an orchard, inside a fence. What grows there depends on the town and its climate. */
     private void field(int x, int z, int y, Lot lot, double roll) {
-        String fence = decay.intact || decay.patch(z, x) > 0.45 ? fence(x, z, lot, palette.wood() + "_fence") : null;
+        String fence = hasFence(x, z, 0.45) ? fence(x, z, lot, palette.wood() + "_fence") : null;
         if (fence != null) {
             canvas.set(x, y, z, fence);
             return;
@@ -432,7 +451,7 @@ final class StreetBuilder {
             }
             return;
         }
-        boolean gone = !decay.intact && roll > 0.72;
+        boolean gone = roll > Mood.at(decay.damage, 2, 0.9, 0.82, 0.72, 0.6, 0.45, 0.3);
         if (gone) {
             canvas.set(x, y - 1, z, "coarse_dirt");
             return;
@@ -504,6 +523,11 @@ final class StreetBuilder {
         settle(x, z, y, 0, 1.6);
     }
 
+    /** @param usual  how much of it is missing in an ordinary ruin, on the scale of {@link Decay#patch} */
+    private boolean hasFence(int x, int z, double usual) {
+        return decay.patch(z, x) > usual + Mood.at(decay.damage, -9, -0.2, -0.1, 0, 0.15, 0.3, 0.45);
+    }
+
     private boolean boundary(int x, int z, Lot lot) {
         for (int[] side : SIDES) {
             if (lots.lotAt(x + side[0], z + side[1]) != lot) {
@@ -558,6 +582,9 @@ final class StreetBuilder {
         if (y < sea || decay.intact) {
             return;
         }
+        if (decay.damage >= Mood.SHATTERED && (debris(x, z, y, raised) || raised == 0 && scorched(x, z, y, plants))) {
+            return;
+        }
         double roll = decay.roll(x, 6, z);
         double shelter = shelter(x, z);
         if (decay.drifts > 0) {
@@ -589,6 +616,48 @@ final class StreetBuilder {
         } else if (roll > 1 - 0.05 * (0.4 + shelter)) {
             canvas.set(x, y, z, roll > 0.99 ? palette.cobblesSlab() : "leaf_litter[segment_amount=" + (1 + (int) (roll * 10000) % 4) + "]");
         }
+    }
+
+    /** What rolled off the heaps beside this. Low enough to climb, and it never reaches the other side of a street. */
+    private boolean debris(int x, int z, int y, int raised) {
+        int reach = decay.damage == Mood.RUBBLE ? 3 : 2;
+        int closest = reach + 1;
+        for (int distance = 1; distance <= reach && closest > reach; distance++) {
+            for (int[] side : SIDES) {
+                int nx = x + side[0] * distance;
+                int nz = z + side[1] * distance;
+                if (lots.isBuilt(nx, nz) && site.structure(lots.lotAt(nx, nz)) instanceof Structure building && building.isHeap()) {
+                    closest = distance;
+                    break;
+                }
+            }
+        }
+        double height = (1 - (closest - 1.0) / reach) * (0.3 + decay.patch(x * 1.5 - 40, z * 1.5 + 75) * 3) - 0.35 + decay.roll(x, 32, z) * 0.5;
+        int halves = closest > reach ? 0 : (int) Math.round(Math.min(2, height) * 2);
+        if (halves <= 0) {
+            return false;
+        }
+        if (raised == 1) {
+            canvas.set(x, y - 1, z, palette.cobbles());
+        }
+        for (int i = 0; i < halves / 2; i++) {
+            double roll = decay.roll(x, 33 + i, z);
+            canvas.set(x, y + i, z, decay.wear(roll < 0.45 ? "gravel" : roll < 0.75 ? palette.cobbles() : palette.foundation(), x, y + i, z));
+        }
+        if (halves % 2 == 1) {
+            canvas.set(x, y + halves / 2, z, decay.roll(x, 35, z) < 0.6 ? palette.cobblesSlab() : "blackstone_slab");
+        }
+        return true;
+    }
+
+    /** Burned earth, on which nothing has grown again yet. */
+    private boolean scorched(int x, int z, int y, double plants) {
+        if (plants < 1 || decay.drifts > 0 || decay.patch(x * 0.7 + 300, z * 0.7) < (decay.damage == Mood.RUBBLE ? 0.25 : 0.58)) {
+            return false;
+        }
+        double roll = decay.roll(x, 34, z);
+        canvas.set(x, y - 1, z, roll < 0.55 ? earth() : roll < 0.75 ? "gravel" : roll < 0.9 ? "blackstone" : "coal_block");
+        return true;
     }
 
     /** From 0 in the open to 1 right beside a building. */

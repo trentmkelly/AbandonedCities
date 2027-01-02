@@ -48,8 +48,8 @@ final class SunkenSite {
     /** The middle of a round piece that is missing, together with half a house, or null. */
     private final int[] bite;
 
-    SunkenSite(SunkenCity city, Stock stock, int sea, boolean intact) {
-        this.basin = new Basin(city, intact);
+    SunkenSite(SunkenCity city, Stock stock, int sea, int damage) {
+        this.basin = new Basin(city, damage);
         this.sea = sea;
         this.stock = stock;
         this.walls = List.of(new SunkenWall(basin, 48, 16, 9, "waxed_cut_copper", "waxed_chiseled_copper"),

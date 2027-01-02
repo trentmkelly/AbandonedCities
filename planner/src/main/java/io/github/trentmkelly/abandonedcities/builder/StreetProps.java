@@ -15,11 +15,13 @@ import java.util.Map;
 final class StreetProps {
 
     private static final int REACH = 5;
+    /** The same for the widest craters. */
+    private static final int BLAST_REACH = 8;
     private static final String[] PAINT = {"white", "light_gray", "gray", "black", "red", "blue", "yellow", "green", "brown", "orange"};
 
     private static final String[] DARK_PAINT = {"black", "red", "gray", "black", "brown", "purple", "red", "orange"};
 
-    enum Type { LAMP, CAR, TREE, BENCH, BARRICADE, CRATER }
+    enum Type { LAMP, CAR, TREE, BENCH, BARRICADE, CRATER, BLAST }
 
     /** @param side  the direction it faces: north, east, south, west */
     record Prop(Type type, int x, int z, int side, int variant) {
@@ -27,15 +29,51 @@ final class StreetProps {
 
     private final Site site;
     private final Map<Long, List<Prop>> byChunk = new HashMap<>();
+    /** Craters that no ending made, but the {@link Mood}. */
+    private final List<Prop> blasts = new ArrayList<>();
 
     StreetProps(Site site) {
         this.site = site;
+        if (site.decay.damage > Mood.RUINED) {
+            blast(Rand.at(site.seed, "blasts", 0, 0));
+        }
         Rand rand = Rand.at(site.seed, "props", 0, 0);
         for (Street street : site.layout.streets()) {
             if (street.kind() != Kind.CANAL && street.kind() != Kind.LANE) {
                 line(rand, street);
             }
         }
+    }
+
+    /** Apart from everything else, so that all of that stands where it does in a city with less damage. */
+    private void blast(Rand rand) {
+        double spacing = Mood.at(site.decay.damage, 0, 0, 0, 0, 52, 32, 22);
+        for (Street street : site.layout.streets()) {
+            if (street.kind() == Kind.CANAL) {
+                continue;
+            }
+            double next = rand.between(4, spacing);
+            double along = 0;
+            for (int i = 1; i < street.points().size(); i++) {
+                Vec a = street.points().get(i - 1);
+                Vec b = street.points().get(i);
+                double length = Math.hypot(b.x() - a.x(), b.z() - a.z());
+                for (; next < along + length; next += rand.between(0.5, 1.5) * spacing) {
+                    double t = (next - along) / length;
+                    Prop blast = new Prop(Type.BLAST, (int) Math.floor(a.x() + (b.x() - a.x()) * t + rand.between(-9, 9)),
+                            (int) Math.floor(a.z() + (b.z() - a.z()) * t + rand.between(-9, 9)), 0, rand.nextInt(1000));
+                    if (!site.layout.plan().isWater(blast.x, blast.z)) {
+                        blasts.add(blast);
+                        add(blast);
+                    }
+                }
+                along += length;
+            }
+        }
+    }
+
+    private static double radius(Prop crater) {
+        return crater.type == Type.BLAST ? 3 + crater.variant % 4 : 2.5 + crater.variant % 3;
     }
 
     private void line(Rand rand, Street street) {
@@ -91,8 +129,15 @@ final class StreetProps {
         if (site.decay.intact && (prop.type == Type.BARRICADE || prop.type == Type.CRATER)) {
             return;
         }
-        for (int cx = prop.x - REACH >> 4; cx <= prop.x + REACH >> 4; cx++) {
-            for (int cz = prop.z - REACH >> 4; cz <= prop.z + REACH >> 4; cz++) {
+        for (Prop blast : blasts) {
+            // Nothing floats above the holes
+            if (prop.type != Type.CRATER && prop.type != Type.BLAST && Math.hypot(prop.x - blast.x, prop.z - blast.z) < radius(blast) + (prop.type == Type.CAR ? 2.5 : 1)) {
+                return;
+            }
+        }
+        int reach = prop.type == Type.BLAST ? BLAST_REACH : REACH;
+        for (int cx = prop.x - reach >> 4; cx <= prop.x + reach >> 4; cx++) {
+            for (int cz = prop.z - reach >> 4; cz <= prop.z + reach >> 4; cz++) {
                 byChunk.computeIfAbsent(((long) cx << 32) ^ (cz & 0xffffffffL), k -> new ArrayList<>()).add(prop);
             }
         }
@@ -109,6 +154,9 @@ final class StreetProps {
             switch (prop.type) {
                 case LAMP -> lamp(canvas, prop, Math.ceilDiv(halves + 1, 2));
                 case BENCH -> {
+                    if (prop.variant % 2 < site.decay.damage - Mood.BATTERED) {
+                        continue;
+                    }
                     int y = Math.ceilDiv(halves + 1, 2);
                     canvas.set(prop.x, y, prop.z, site.palette.wood() + "_stairs[facing=" + NAMES[(prop.side + 2) % 4] + "]");
                     clear(canvas, prop.x, y + 1, prop.z);
@@ -116,7 +164,7 @@ final class StreetProps {
                 case TREE -> tree(canvas, prop, Math.ceilDiv(halves + 1, 2));
                 case CAR -> car(canvas, prop, lots);
                 case BARRICADE -> barricade(canvas, prop, lots);
-                case CRATER -> {
+                case CRATER, BLAST -> {
                     // Dug by the street itself, since it changes the ground
                 }
             }
@@ -130,10 +178,9 @@ final class StreetProps {
         }
         double deepest = 0;
         for (Prop prop : byChunk.getOrDefault(((long) (canvas.minX() >> 4) << 32) ^ ((canvas.minZ() >> 4) & 0xffffffffL), List.of())) {
-            if (prop.type == Type.CRATER) {
-                double radius = 2.5 + prop.variant % 3;
+            if (prop.type == Type.CRATER || prop.type == Type.BLAST) {
                 double distance = Math.hypot(x - prop.x, z - prop.z) + site.decay.patch(x * 2, z * 2) - 0.5;
-                deepest = Math.max(deepest, Math.min(4, (radius - distance) * 1.1));
+                deepest = Math.max(deepest, prop.type == Type.BLAST ? Math.min(5, radius(prop) - distance) : Math.min(4, (radius(prop) - distance) * 1.1));
             }
         }
         return (int) Math.round(deepest);
@@ -143,8 +190,7 @@ final class StreetProps {
     private static final int[][] SIDES = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
 
     private void lamp(Canvas canvas, Prop prop, int y) {
-        boolean intact = site.decay.intact;
-        int height = !intact && prop.variant % 7 == 0 ? 1 + prop.variant % 3 : 5;
+        int height = prop.variant % 28 < Mood.at(site.decay.damage, 0, 1, 2, 0, 12, 20, 25) || site.decay.damage >= Mood.RUINED && prop.variant % 7 == 0 ? 1 + prop.variant % 3 : 5;
         for (int i = 0; i < height; i++) {
             canvas.set(prop.x, y + i, prop.z, i == 0 ? "polished_blackstone_wall" : "iron_bars");
         }
@@ -161,13 +207,15 @@ final class StreetProps {
 
     private void tree(Canvas canvas, Prop prop, int y) {
         String wood = site.palette.wood();
-        boolean alive = site.decay.intact || site.decay.plants > 0.3;
-        int height = 4 + prop.variant % 3;
+        int damage = site.decay.damage;
+        boolean alive = damage <= Mood.DESERTED || damage <= Mood.BATTERED && site.identity.ending().value("plants", 0.1) > 0.3;
+        boolean stump = prop.variant % 3 < damage - Mood.BATTERED || damage == Mood.RUBBLE;
+        int height = stump ? 1 + prop.variant % 3 : 4 + prop.variant % 3;
         canvas.set(prop.x, y - 1, prop.z, "rooted_dirt");
         for (int i = 0; i < height; i++) {
             canvas.set(prop.x, y + i, prop.z, alive ? wood + "_log" : "stripped_" + wood + "_log");
         }
-        for (int dx = -2; dx <= 2; dx++) {
+        for (int dx = -2; dx <= 2 && !stump; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
                 for (int dy = -1; dy <= 2; dy++) {
                     int px = prop.x + dx;
@@ -201,8 +249,8 @@ final class StreetProps {
             }
         }
         int y = Math.ceilDiv(site.ground.halves(prop.x, prop.z), 2);
-        wreck(canvas, prop.x, prop.z, prop.side, prop.variant, y, site.layout.cavern() == null ? PAINT : DARK_PAINT, site.decay.intact,
-                site.decay.soot > 0.5 || prop.variant % 11 == 0, site.decay::roll);
+        wreck(canvas, prop.x, prop.z, prop.side, prop.variant, y, site.layout.cavern() == null ? PAINT : DARK_PAINT, site.decay.damage <= Mood.DESERTED,
+                site.decay.soot > 0.5 || prop.variant % 11 < Mood.at(site.decay.damage, 0, 0, 1, 1, 3, 7, 11), site.decay::roll);
     }
 
     interface Dice {

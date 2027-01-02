@@ -24,8 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BrokenTest {
 
-    private static final Mood WHOLE = new Mood(true, false);
-    private static final Mood BROKEN = new Mood(false, false);
+    private static final Mood WHOLE = new Mood(Mood.WHOLE, false);
+    private static final Mood BROKEN = new Mood(Mood.RUINED, false);
     /** A chest is close enough to open from this far away. */
     private static final int ARM = 3;
     /** In chunks, enough for the whole city. */
@@ -283,9 +283,9 @@ class BrokenTest {
                 continue;
             }
             WorldBuilder builder = new WorldBuilder(seed, planner, 63);
-            int[] bite = builder.sunken(cities.getFirst(), false).bite();
+            int[] bite = builder.sunken(cities.getFirst(), Mood.RUINED).bite();
             assertTrue(bite != null, "Nothing is missing from " + cities.getFirst());
-            assertTrue(builder.sunken(cities.getFirst(), true).bite() == null);
+            assertTrue(builder.sunken(cities.getFirst(), Mood.WHOLE).bite() == null);
             TestWorld below = new TestWorld(sea, builder, bite[0], bite[2], 1, BROKEN);
             Place place = Place.of(seed);
             BrokenLayout.Landing landing = place.layout().landing;

@@ -3,6 +3,9 @@ package io.github.trentmkelly.abandonedcities.builder;
 import io.github.trentmkelly.abandonedcities.planner.LotMap;
 import io.github.trentmkelly.abandonedcities.planner.Rand;
 
+import java.util.Arrays;
+import java.util.Comparator;
+
 import static io.github.trentmkelly.abandonedcities.builder.Decay.AIR;
 
 /** A {@link Design} on its plot in a city: turned to face the street, in local materials, and ruined. */
@@ -27,6 +30,13 @@ final class Designed implements Structure {
     private final int cutZ;
     private final double cutBase;
     private final double cutSlope;
+    /** These are null unless it came down altogether. */
+    private final Rubble rubble;
+    private final Palette palette;
+    /** How much stood on each column, smoothed, and which chest was in it. */
+    private double[] weight;
+    private String[] chests;
+    private int[] filled;
 
     /**
      * @param minX   the plot's lowest corner
@@ -34,6 +44,11 @@ final class Designed implements Structure {
      * @param walk   blocks between the plot and the street
      */
     Designed(long seed, Design design, Skin skin, Decay decay, int minX, int minZ, int floor, int turns, int walk) {
+        this(seed, design, skin, decay, null, minX, minZ, floor, turns, walk);
+    }
+
+    /** @param palette  what its rubble is mixed with, or null for something that never falls into a heap */
+    Designed(long seed, Design design, Skin skin, Decay decay, Palette palette, int minX, int minZ, int floor, int turns, int walk) {
         this.design = design;
         this.skin = skin;
         this.decay = decay;
@@ -51,10 +66,66 @@ final class Designed implements Structure {
         this.cutZ = minZ + (rand.chance(0.5) ? 0 : design.size);
         this.cutBase = 2 + design.top * rand.between(0, 0.5);
         this.cutSlope = rand.between(0.5, 2.2);
+        this.palette = palette;
+        this.rubble = palette != null && severity > decay.razed ? fall(rand) : null;
+    }
+
+    private Rubble fall(Rand rand) {
+        int size = design.size;
+        filled = new int[size * size];
+        chests = new String[size * size];
+        for (int i = 0; i < filled.length; i++) {
+            for (int y = floor; y < floor - 1 + design.top; y++) {
+                String drawn = drawn(minX + i % size, y, minZ + i / size);
+                if (drawn != null && drawn.startsWith(Building.LOOT)) {
+                    chests[i] = drawn;
+                }
+                filled[i] += drawn == null || drawn.equals("water") ? 0 : 1;
+            }
+        }
+        weight = new double[filled.length];
+        for (int i = 0; i < filled.length; i++) {
+            int total = 0;
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    int x = i % size + dx;
+                    int z = i / size + dz;
+                    total += x < 0 || z < 0 || x >= size || z >= size ? 0 : filled[x + z * size];
+                }
+            }
+            // Hedges and benches are not worth a heap
+            weight[i] = Math.min(9, Math.max(0, total / 25.0 - 0.8) * 0.45);
+        }
+        // What was strongest is what still stands
+        int[] order = new int[24];
+        for (int i = 0; i < order.length; i++) {
+            order[i] = rand.nextInt(filled.length);
+        }
+        int[][] places = Arrays.stream(order).boxed().sorted(Comparator.comparingInt(i -> -filled[i])).map(i -> new int[]{minX + i % size, minZ + i / size}).toArray(int[][]::new);
+        int[][] middles = Arrays.stream(order).filter(i -> weight[i] > 1.4).mapToObj(i -> new int[]{minX + i % size, minZ + i / size}).limit(2).toArray(int[][]::new);
+        return new Rubble(decay, rand, places, middles, design.top);
+    }
+
+    private String fallen(String drawn, int x, int y, int z, int layer) {
+        int i = x - minX + (z - minZ) * design.size;
+        int up = layer - 1;
+        int heap = weight[i] <= 0 ? 0 : rubble.heap(x, z, weight[i]);
+        String chest = chests[i];
+        if (chest != null && up == Math.max(0, heap - 1)) {
+            return chest;
+        }
+        boolean wall = drawn != null && Skin.wears(drawn);
+        boolean small = weight[i] <= 0 && filled[i] <= 3;
+        if (drawn != null && !(drawn.equals(AIR) && up < heap) && !drawn.startsWith(Building.LOOT) && !drawn.startsWith(Design.LIFE) && !drawn.contains("_door[") && !drawn.contains("_bed[") && !drawn.contains("lantern")
+                && !drawn.equals("water") && (small && up < 3 || up < rubble.standing(x, z, wall)) && !isGone(drawn, x, y, z, layer)) {
+            String block = skin.block(drawn);
+            return wall ? decay.wear(block, x, y, z) : block;
+        }
+        return up < heap ? rubble.block(x, y, z, up, heap, palette, skin.block("wall"), skin.block("trim")) : AIR;
     }
 
     /** Turns the front towards the nearest street and puts the floor level with its pavement. */
-    static Designed facingStreet(long seed, Design design, Skin skin, Decay decay, int minX, int minZ, LotMap lots, Ground ground) {
+    static Designed facingStreet(long seed, Design design, Skin skin, Decay decay, Palette palette, int minX, int minZ, LotMap lots, Ground ground) {
         double best = Double.MAX_VALUE;
         int turns = 0;
         int walk = 0;
@@ -79,7 +150,7 @@ final class Designed implements Structure {
                 floor = level;
             }
         }
-        return new Designed(seed, design, skin, decay, minX, minZ, floor, turns, walk);
+        return new Designed(seed, design, skin, decay, palette, minX, minZ, floor, turns, walk);
     }
 
     private static int doorX(Design design, int minX, int turns) {
@@ -123,7 +194,7 @@ final class Designed implements Structure {
 
     @Override
     public int top() {
-        return floor - 1 + design.top;
+        return floor - 1 + (rubble == null ? design.top : rubble.top(9));
     }
 
     @Override
@@ -148,6 +219,11 @@ final class Designed implements Structure {
     }
 
     @Override
+    public boolean isHeap() {
+        return rubble != null;
+    }
+
+    @Override
     public boolean isWall(int x, int y, int z) {
         String drawn = y < floor ? null : drawn(x, y, z);
         return drawn != null && Skin.wears(drawn) && !blockAt(x, y, z).equals(AIR);
@@ -159,7 +235,7 @@ final class Designed implements Structure {
 
     /** True if nothing was built on this spot, so that it is open ground. */
     boolean isOpen(int x, int z) {
-        for (int y = floor; y < top(); y++) {
+        for (int y = floor; y < floor - 1 + design.top; y++) {
             if (drawn(x, y, z) != null) {
                 return false;
             }
@@ -171,6 +247,9 @@ final class Designed implements Structure {
     String blockAt(int x, int y, int z) {
         String drawn = drawn(x, y, z);
         int layer = y - floor + 1;
+        if (rubble != null && layer > 0 && covers(x, z)) {
+            return fallen(drawn, x, y, z, layer);
+        }
         if (drawn == null) {
             return layer <= 0 ? null : AIR;
         }
@@ -216,7 +295,7 @@ final class Designed implements Structure {
         }
         if (drawn.contains("_door[") && !decay.intact) {
             int lower = drawn.contains("half=upper") ? y - 1 : y;
-            return Rand.roll(luck, x, lower, z) < 0.6;
+            return Rand.roll(luck, x, lower, z) < (decay.damage == Mood.DESERTED ? 0.15 : decay.damage == Mood.WEATHERED ? 0.4 : 0.6);
         }
         if (drawn.equals("floor") || drawn.equals("flat_roof")) {
             boolean hole = decay.patch(x + layer * 31, z - layer * 17) < decay.holes * 0.8;

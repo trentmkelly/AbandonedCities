@@ -115,8 +115,8 @@ class TownTest {
                     continue;
                 }
                 roads++;
-                RoadBuilder highway = RoadBuilder.highway(7, place.terrain().seaLevel(), place.planner(), town.access().highway(), true, null);
-                double[] heights = RoadBuilder.country(7, place.terrain().seaLevel(), place.planner(), town, road, highway, true).heights();
+                RoadBuilder highway = RoadBuilder.highway(7, place.terrain().seaLevel(), place.planner(), town.access().highway(), Mood.WHOLE, null);
+                double[] heights = RoadBuilder.country(7, place.terrain().seaLevel(), place.planner(), town, road, highway, Mood.WHOLE).heights();
                 List<Road.Point> points = road.points();
                 Road.Point join = points.getLast();
                 String name = town.name() + " (seed " + seed + ")";

@@ -13,6 +13,7 @@ import java.util.EnumMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -54,6 +55,20 @@ class SettingsTest {
         expected.put(Rule.NETHER_CITY_SIZE, Rule.NETHER_CITY_SIZE.most);
         assertEquals(expected, Config.load(file()));
         assertTrue(Files.readString(file()).contains("\"end_cities\": true"));
+    }
+
+    @Test
+    void citiesWithoutDamageStayThatWay() throws IOException {
+        Files.writeString(file(), "{\"ruined_cities\": false}");
+        Map<Rule, Integer> expected = usual();
+        expected.put(Rule.DAMAGE, 0);
+        assertEquals(expected, Config.load(file()));
+        assertFalse(Files.readString(file()).contains("ruined_cities"));
+        assertEquals(expected, Config.load(file()));
+        Files.writeString(file(), "{\"ruined_cities\": true}");
+        assertEquals(usual(), Config.load(file()));
+        Files.writeString(file(), "{\"ruined_cities\": false, \"damage\": 17}");
+        assertEquals(6, Config.load(file()).get(Rule.DAMAGE));
     }
 
     @Test

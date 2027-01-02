@@ -55,18 +55,26 @@ class WorldBuilderTest {
             return new TestWorld(terrain, new WorldBuilder(7, planner, terrain.seaLevel()), x, z, radius, intact);
         }
 
+        TestWorld build(int x, int z, int radius, int damage) {
+            return new TestWorld(terrain, new WorldBuilder(7, planner, terrain.seaLevel()), x, z, radius, new Mood(damage, false));
+        }
+
+        Site site(City city, int damage) {
+            return new WorldBuilder(7, planner, terrain.seaLevel()).site(city, damage);
+        }
+
         Site site(City city) {
             return site(city, false);
         }
 
         Site site(City city, boolean intact) {
             return new Site(7, planner.layout(city), Palette.all(planner.realm()).get(city.identity().material().id()),
-                    Palette.worn(planner.realm()), Design.all(planner.realm()), intact);
+                    Palette.worn(planner.realm()), Design.all(planner.realm()), intact ? Mood.WHOLE : Mood.RUINED);
         }
 
         Site site(Town town, boolean intact) {
             return new Site(7, planner.layout(town), Palette.all(planner.realm()).get(town.place().identity().material().id()),
-                    Palette.worn(planner.realm()), Design.all(planner.realm()), intact || town.isInhabited());
+                    Palette.worn(planner.realm()), Design.all(planner.realm()), intact || town.isInhabited() ? Mood.WHOLE : Mood.RUINED);
         }
     }
 
@@ -231,16 +239,36 @@ class WorldBuilderTest {
         reachPlatforms(Realm.NETHER, 10);
     }
 
+    /** However little is left above, whoever finds the way down can still ride. */
+    @Test
+    void platformsBelowRubbleCanBeReached() {
+        reachPlatforms(Realm.OVERWORLD, 20, Mood.RUBBLE);
+    }
+
+    @Test
+    void platformsBelowShatteredCitiesCanBeReached() {
+        reachPlatforms(Realm.OVERWORLD, 20, Mood.SHATTERED);
+    }
+
+    @Test
+    void platformsBelowRubbleInTheNetherCanBeReached() {
+        reachPlatforms(Realm.NETHER, 10, Mood.RUBBLE);
+    }
+
     private static void reachPlatforms(Realm realm, int least) {
+        reachPlatforms(realm, least, Mood.RUINED);
+    }
+
+    private static void reachPlatforms(Realm realm, int least, int damage) {
         int stations = 0;
         int reachable = 0;
         for (long seed = 1; seed <= 3; seed++) {
             Place place = Place.of(realm, seed);
             for (City city : place.cities) {
                 CityLayout layout = place.planner.layout(city);
-                Site site = place.site(city);
+                Site site = place.site(city, damage);
                 for (Subway.Station station : layout.subway().stations().stream().limit(7).toList()) {
-                    TestWorld world = place.build(station.x(), station.z(), 3);
+                    TestWorld world = place.build(station.x(), station.z(), 3, damage);
                     Set<Long> reached = world.walk(world.standingPlaces(station.x(), station.z(), 14, site.ground.halves(station.x(), station.z())));
                     stations++;
                     reachable += isReached(site, reached, station) && canReturn(world, site, station) ? 1 : 0;
@@ -430,7 +458,7 @@ class WorldBuilderTest {
             Place place = Place.of(seed);
             for (City city : place.cities) {
                 for (Highway highway : place.planner.highwaysOf(city)) {
-                    RoadBuilder builder = RoadBuilder.highway(7, place.terrain.seaLevel(), place.planner, highway, false, null);
+                    RoadBuilder builder = RoadBuilder.highway(7, place.terrain.seaLevel(), place.planner, highway, Mood.RUINED, null);
                     double[] y = builder.heights();
                     List<Road.Point> points = highway.road().points();
                     for (int i = builder.firstPoint() + 1; i <= builder.lastPoint(); i++) {

@@ -1,5 +1,6 @@
 package io.github.trentmkelly.abandonedcities.worldgen;
 
+import io.github.trentmkelly.abandonedcities.builder.Mood;
 import io.github.trentmkelly.abandonedcities.planner.WorldOptions;
 
 import java.util.Locale;
@@ -42,8 +43,14 @@ public enum Rule {
     MENDABLE_END_CITIES(true),
     /** Whether the game's own end cities are still there too. Can be changed later. */
     VANILLA_END_CITIES(true),
-    /** Whether cities are ruined, or look as they did before their end. Can be changed later, and only matters while a chunk is generated. */
-    RUINED_CITIES(true);
+    /** How much of a city is broken, as in {@link Mood}. Can be changed later, and only matters while a chunk is generated. */
+    DAMAGE(Mood.RUINED, Mood.WHOLE, Mood.RUBBLE);
+
+    /**
+     * What there was before {@link #DAMAGE}: yes or no. Files and worlds that say no want none at all. The game has to know it for as long
+     * as there are worlds with it, but nobody gets to see it any more.
+     */
+    public static final String RUINED_CITIES = "ruined_cities";
 
     /** What both the game rule and the entry in the config file are called. */
     public final String id = name().toLowerCase(Locale.ROOT);

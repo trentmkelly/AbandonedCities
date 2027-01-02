@@ -70,6 +70,7 @@ public final class CityItems {
         for (Rule rule : Rule.values()) {
             registrar.add(Registries.GAME_RULE, id(rule.id), () -> CityRules.of(rule));
         }
+        registrar.add(Registries.GAME_RULE, id(Rule.RUINED_CITIES), () -> CityRules.RUINED);
         registrar.add(Registries.BLOCK, SOCKET, () -> new CrystalSocketBlock(BlockBehaviour.Properties.of().setId(ResourceKey.create(Registries.BLOCK, SOCKET))
                 .strength(UNBREAKABLE, BLAST_PROOF).noLootTable().sound(BlockSoundSets.COPPER).lightLevel(state -> state.getValue(CrystalSocketBlock.FILLED) ? 12 : 0)));
         registrar.add(Registries.ITEM, CRYSTAL, () -> new Item(properties(CRYSTAL).stacksTo(16).rarity(Rarity.UNCOMMON)));

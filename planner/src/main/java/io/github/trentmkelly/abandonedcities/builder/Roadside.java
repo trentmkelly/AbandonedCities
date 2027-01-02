@@ -54,26 +54,27 @@ final class Roadside {
     private final int sea;
     private final Way way;
     private final double half;
-    private final boolean intact;
+    /** See {@link Mood}. */
+    private final int damage;
     private final Rand rand;
     /** Where boards already stand, for travellers in either direction. */
     private final List<Double> boardsAhead = new ArrayList<>();
     private final List<Double> boardsBack = new ArrayList<>();
     private final Map<Long, List<Prop>> byChunk = new HashMap<>();
 
-    private Roadside(long seed, Planner planner, int sea, Way way, double half, boolean intact) {
+    private Roadside(long seed, Planner planner, int sea, Way way, double half, int damage) {
         this.seed = seed;
         this.planner = planner;
         this.sea = sea;
         this.way = way;
         this.half = half;
-        this.intact = intact;
+        this.damage = damage;
         Spot start = way.at(0, true);
         this.rand = Rand.at(seed, "roadside", (int) start.x, (int) start.z);
     }
 
-    static Roadside highway(long seed, Planner planner, int sea, Highway highway, Way way, double half, Map<Town, Double> exits, boolean intact) {
-        Roadside side = new Roadside(seed, planner, sea, way, half, intact);
+    static Roadside highway(long seed, Planner planner, int sea, Highway highway, Way way, double half, Map<Town, Double> exits, int damage) {
+        Roadside side = new Roadside(seed, planner, sea, way, half, damage);
         side.wrecks(38);
         for (boolean forward : new boolean[]{true, false}) {
             City ahead = forward ? highway.to() : highway.from();
@@ -86,8 +87,8 @@ final class Roadside {
         return side;
     }
 
-    static Roadside country(long seed, Planner planner, int sea, Town town, Way way, double half, boolean intact) {
-        Roadside side = new Roadside(seed, planner, sea, way, half, intact);
+    static Roadside country(long seed, Planner planner, int sea, Town town, Way way, double half, int damage) {
+        Roadside side = new Roadside(seed, planner, sea, way, half, damage);
         side.wrecks(60);
         // The road was drawn from the town outwards
         side.welcome(town.place(), way.length() - 9, false);
@@ -121,10 +122,10 @@ final class Roadside {
             int z = (int) Math.floor(spot.z + spot.dirX * lane);
             int variant = rand.nextInt(1000);
             int facing = side(spot.dirX, spot.dirZ);
-            boolean kept = !intact || variant % 4 == 0;
+            boolean kept = variant % 4 <= damage;
             if (kept && !way.isHeld(at, true) && !way.isHeld(at, false)) {
                 add(x, z, (canvas, cities) -> StreetProps.wreck(canvas, x, z, facing, variant, (int) Math.ceil(spot.y), PAINT,
-                        intact, variant % 6 == 0, this::roll));
+                        damage <= Mood.DESERTED, variant % 6 < Mood.at(damage, 0, 0, 1, 1, 2, 4, 6), this::roll));
             }
             // They pile up in front of the cities, where everybody got stuck at once
             double toCity = Math.min(at, way.length() - at);
@@ -141,7 +142,7 @@ final class Roadside {
             int x = offEdge((int) Math.floor(spot.x - spot.dirZ * hand * (half + 4.5)));
             int z = offEdge((int) Math.floor(spot.z + spot.dirX * hand * (half + 4.5)));
             boolean across = Math.abs(spot.dirX) > Math.abs(spot.dirZ);
-            boolean broken = !intact && rand.chance(0.22);
+            boolean broken = damage > Mood.WHOLE && rand.chance(Mood.at(damage, 0, 0.05, 0.12, 0.22, 0.4, 0.65, 0.9));
             int height = 8 - (broken ? rand.nextInt(5) + 1 : 0);
             if (hides || !isDry(x, z) || !spot.open) {
                 continue;
@@ -173,7 +174,7 @@ final class Roadside {
         String people = String.format(Locale.ROOT, "%,d", people(place));
         String text = pick(SignTexts.ALL.welcome()).replace("{name}", place.name()).replace("{people}", people);
         String painted = SignTexts.ALL.farewell().get(place.identity().ending().id());
-        board(along, forward, 9, 4, 2, place.isTown() ? "white" : "blue", place.isTown() ? 0x22252b : 0xf2f2ea, text, intact ? null : painted);
+        board(along, forward, 9, 4, 2, place.isTown() ? "white" : "blue", place.isTown() ? 0x22252b : 0xf2f2ea, text, damage == Mood.WHOLE ? null : painted);
     }
 
     /** Homes have shrunk to fit the game, so this counts more people than ever fitted into them. */
@@ -220,7 +221,7 @@ final class Roadside {
             String[] colours = {"white", "yellow", "light_blue", "red", "orange", "cyan"};
             String colour = colours[rand.nextInt(colours.length)];
             boolean dark = colour.equals("red") || colour.equals("cyan");
-            boolean fits = board(at, forward, 13, 6, 5, colour, dark ? 0xfaf5e6 : 0x22252b, text, intact ? null : painted);
+            boolean fits = board(at, forward, 13, 6, 5, colour, dark ? 0xfaf5e6 : 0x22252b, text, damage == Mood.WHOLE ? null : painted);
             at += fits ? rand.between(260, 520) : rand.between(40, 90);
         }
     }
@@ -267,7 +268,7 @@ final class Roadside {
         others.add(along);
         int left = -(width / 2);
         // A wreck of a board says nothing any more
-        boolean fallen = !intact && lean < 110;
+        boolean fallen = lean < Mood.at(damage, 0, 40, 75, 110, 300, 600, 900);
         add(x, z, (canvas, cities) -> {
             if (isTaken(cities, x, z)) {
                 return;
@@ -287,7 +288,7 @@ final class Roadside {
                 for (int y = bottom; y < Math.max(canvas.surface(px, pz) + 1, bottom + height); y++) {
                     boolean frame = width > 9 && (y == bottom || y == bottom + height - 1 || i == left || i == left + width - 1);
                     boolean gone = y >= bottom + height || fallen && roll(px, y, pz) < 0.7;
-                    canvas.set(px, y, pz, gone ? Decay.AIR : frame ? "stripped_spruce_log" : !intact && roll(px, y, pz) < 0.07 ? "light_gray_concrete" : colour + "_concrete");
+                    canvas.set(px, y, pz, gone ? Decay.AIR : frame ? "stripped_spruce_log" : roll(px, y, pz) < Mood.at(damage, 0, 0.02, 0.04, 0.07, 0.12, 0.2, 0.3) ? "light_gray_concrete" : colour + "_concrete");
                 }
             }
             if (!fallen && isInside(canvas, x, z)) {

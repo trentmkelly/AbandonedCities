@@ -31,7 +31,7 @@ final class Basin {
 
     /** The bottom of the trenches. */
     static final int FLOOR = -14;
-    /** Half the width of the broken part, in radians. */
+    /** Half the width of the broken part in radians, for an ordinary {@link Mood}. */
     private static final double BREACH = Math.toRadians(17);
     /** Distance from the middle at which the damage begins. */
     private static final int BLAST = 24;
@@ -39,17 +39,19 @@ final class Basin {
     final int x;
     final int z;
     final boolean intact;
+    private final double breach;
     private final long luck;
     /** The direction in which it broke, in radians from east towards south. */
     final double broken;
     private final Noise rough;
     private final Noise cracks;
 
-    Basin(SunkenCity city, boolean intact) {
+    Basin(SunkenCity city, int damage) {
         this.x = city.x();
         this.z = city.z();
         this.luck = city.luck();
-        this.intact = intact;
+        this.intact = damage == Mood.WHOLE;
+        this.breach = BREACH * Mood.at(damage, 0, 0.45, 0.7, 1, 1.5, 2.2, 3.2);
         Rand rand = Rand.at(luck, "basin", 0, 0);
         // Between two avenues
         this.broken = Math.toRadians(rand.nextInt(4) * 90 + rand.between(28, 62));
@@ -76,7 +78,7 @@ final class Basin {
         if (intact || distance < BLAST || distance > SunkenCity.REACH - 10) {
             return 0;
         }
-        double off = Math.abs(Math.IEEEremainder(Math.atan2(atZ - z, atX - x) - broken, Math.PI * 2)) / BREACH;
+        double off = Math.abs(Math.IEEEremainder(Math.atan2(atZ - z, atX - x) - broken, Math.PI * 2)) / breach;
         // Ragged edges
         off += rough.fractal(atX / 19.0, atZ / 19.0, 2) * 0.35;
         return Math.clamp((1.05 - off) * 1.6, 0, 1) * Math.min(1, (distance - BLAST) / 26) * Math.min(1, (SunkenCity.REACH - 10 - distance) / 60);

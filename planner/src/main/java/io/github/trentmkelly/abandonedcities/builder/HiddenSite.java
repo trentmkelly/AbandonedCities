@@ -143,7 +143,7 @@ public final class HiddenSite {
                 List<HiddenLot> places = new ArrayList<>(lots.stream().filter(lot -> lot.district == here && lot != gate && !lot.design.type.equals("heart")).toList());
                 Collections.shuffle(places, new Random(rand.nextLong()));
                 // Somewhere the disaster has spared, with the way there, and in no ordinary home
-                places.sort(Comparator.comparingInt(lot -> (isSpared(lot) ? 0 : lot.hangs ? 4 : 2) + (lot.design.type.equals("home") ? 1 : 0)));
+                places.sort(Comparator.comparingDouble(lot -> (isSpared(lot) ? 0 : lot.hangs ? 40 : 2 + leastSpared(lot)) + (lot.design.type.equals("home") ? 1 : 0)));
                 for (HiddenLot lot : places) {
                     if (lot.hide() && lot.secret() != null) {
                         break;
@@ -166,6 +166,17 @@ public final class HiddenSite {
             }
         }
         return true;
+    }
+
+    /** Orders buildings in a district where nothing was spared, those with the least damage first. Always 0 in ordinary ruins, whose crystals have to stay where they are. */
+    private double leastSpared(HiddenLot lot) {
+        double most = 0;
+        for (int dx = -4; dx <= lot.design.size + 4 && mood.damage() > Mood.RUINED; dx += 4) {
+            for (int dz = -4; dz <= lot.design.size + 4; dz += 4) {
+                most = Math.max(most, ruin.damage(lot.minX + dx, lot.minZ + dz));
+            }
+        }
+        return most * 20;
     }
 
     /** At most this many different designs of a kind. */

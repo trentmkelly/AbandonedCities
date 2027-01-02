@@ -8,6 +8,7 @@ import io.github.trentmkelly.abandonedcities.planner.LotMap;
 import io.github.trentmkelly.abandonedcities.planner.Rand;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
@@ -103,6 +104,8 @@ final class Building implements Structure {
     private int ladderSide = -1;
 
     private final boolean ruined;
+    /** Null unless it came down altogether. */
+    private final Rubble rubble;
     private final double cutBase;
     private final double cutSlope;
     private final int cutX;
@@ -204,6 +207,59 @@ final class Building implements Structure {
         this.cutZ = rand.chance(0.5) ? lot.minZ() : lot.maxZ();
         this.cutBase = floor + 1 + (base[storeys] - floor) * rand.between(0, 0.55);
         this.cutSlope = rand.between(0.5, 2.2);
+        this.rubble = severity > decay.razed && storeys > 0 ? new Rubble(decay, rand, corners(rand), middles(rand), base[storeys] - floor) : null;
+    }
+
+    /** Where a piece of a fallen building may still stand: the corners of its plot first. */
+    private int[][] corners(Rand rand) {
+        int[][] all = {{box[0], box[1]}, {box[2], box[1]}, {box[0], box[3]}, {box[2], box[3]}};
+        for (int i = all.length; i > 1; i--) {
+            int other = rand.nextInt(i);
+            int[] swap = all[i - 1];
+            all[i - 1] = all[other];
+            all[other] = swap;
+        }
+        return all;
+    }
+
+    private int[][] middles(Rand rand) {
+        List<int[]> found = new ArrayList<>();
+        for (int tries = 0; tries < 12 && found.size() < 2; tries++) {
+            int x = box[0] + rand.nextInt(box[2] - box[0] + 1);
+            int z = box[1] + rand.nextInt(box[3] - box[1] + 1);
+            if (depthAt(x, z) > 2) {
+                found.add(new int[]{x, z});
+            }
+        }
+        return found.toArray(new int[0][]);
+    }
+
+    /** How deep the rubble would be here if it were spread evenly: less towards the edges, more where more came down. */
+    private double spread(int d) {
+        double most = Math.min(9, 0.9 + (base[storeys] - floor) * 0.13);
+        return most * Math.min(1, (d + 1) / (most + 1));
+    }
+
+    private String fallen(int x, int y, int z, int d) {
+        int layer = y - floor;
+        int heap = courtyard && d > COURTYARD + 1 ? rubble.heap(x, z, 0.8) : rubble.heap(x, z, spread(d));
+        boolean wall = d == 1 || courtyard && d == COURTYARD;
+        if (layer < rubble.standing(x, z, wall)) {
+            int storey = storeyAt(y);
+            String block = storey >= storeys ? roofBlock(x, y, z, d) : storeyBlock(x, y, z, d, storey);
+            // Only what carries itself, and not the lower half of a door. Rubble fills the windows
+            if (block != null && !(block.equals(AIR) && layer < heap) && !block.contains("_door[") && !block.contains("lantern")) {
+                return block;
+            }
+        }
+        if (layer >= heap) {
+            return AIR;
+        }
+        // Whatever was in a room upstairs is in here somewhere
+        if (d > 1 && layer < storeys && layer < heap - 1 && decay.roll(x, base[layer], z) < 0.007) {
+            return LOOT + lootTable();
+        }
+        return rubble.block(x, y, z, layer, heap, palette, main, trim);
     }
 
     private Front front(Rand rand, boolean tower, boolean grand, Identity identity) {
@@ -420,7 +476,8 @@ final class Building implements Structure {
     /** The first y above everything this building could place. */
     @Override
     public int top() {
-        return base[storeys] + (roof == Roof.FLAT ? 6 : roofCap + 4);
+        int whole = base[storeys] + (roof == Roof.FLAT ? 6 : roofCap + 4);
+        return rubble == null ? whole : Math.min(whole, floor + rubble.top(spread(deepest)));
     }
 
     @Override
@@ -467,6 +524,11 @@ final class Building implements Structure {
     }
 
     @Override
+    public boolean isHeap() {
+        return rubble != null;
+    }
+
+    @Override
     public boolean isWall(int x, int y, int z) {
         String block = y < floor ? null : blockAt(x, y, z);
         return block != null && !block.equals(AIR) && !block.contains("[") && !block.contains("glass");
@@ -484,6 +546,9 @@ final class Building implements Structure {
         if (y == floor - 1) {
             return courtyard && d > COURTYARD ? "grass_block" : arcade && d <= 2 || stilts ? palette.paving().getFirst()
                     : decay.wear(lot.use() == Use.WAREHOUSE ? "smooth_stone" : palette.floor(), x, y, z);
+        }
+        if (rubble != null) {
+            return fallen(x, y, z, d);
         }
         if (ruined && y > cutBase + cutSlope * Math.hypot(x - cutX, z - cutZ) + decay.patch(x, z) * 7 - 3) {
             double pile = 4.5 - Math.hypot(x - cutX, z - cutZ) * 0.3 + decay.patch(z, x) * 3;
@@ -560,7 +625,7 @@ final class Building implements Structure {
         int shift = arcade ? 2 : 0;
         int dx = SIDES[doorSide][0];
         int dz = SIDES[doorSide][1];
-        return decay.intact && lot.use() != Use.WAREHOUSE && x == doorX - dx * shift && z == doorZ - dz * shift
+        return decay.damage <= Mood.DESERTED && lot.use() != Use.WAREHOUSE && x == doorX - dx * shift && z == doorZ - dz * shift
                 && depthAt(x, z) == shift + 1 && depthAt(x + dz, z + dx) == shift + 1 && depthAt(x - dz, z - dx) == shift + 1;
     }
 
@@ -672,7 +737,7 @@ final class Building implements Structure {
         int fromDoor = Math.abs(x - doorX) + Math.abs(z - doorZ);
         if (partition && !(storey == 0 && fromDoor <= 3)) {
             boolean doorway = (alongX == 3 || alongZ == 3) && rel < 2;
-            boolean fallen = decay.patch(x - storey * 13, z + storey * 29) < 0.2 + decay.holes * 0.5;
+            boolean fallen = decay.patch(x - storey * 13, z + storey * 29) < (decay.damage == Mood.DESERTED ? 0.05 : 0.2) + decay.holes * 0.5;
             return doorway || fallen ? null : lot.use() == Use.OFFICES ? "light_gray_concrete" : "white_terracotta";
         }
         if (isLit(x, y, z) && rel == base[storey + 1] - base[storey] - 2 && alongX == roomSize / 2 && alongZ == roomSize / 2 && !inCore(x, z, 1)) {

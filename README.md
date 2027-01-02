@@ -85,10 +85,10 @@ stairs go on when they should end, or a well far from any house with light at th
 There is no monster to beat down there, only a great many rooms to look into. Not everything that is broken has to stay broken. And whoever has been to a
 sunken city may find a few things familiar.
 
-Two game rules change what you find, on top of **Ruined cities**, which counts here too:
+Two game rules change what you find, on top of [**Damage to cities**](#damage), which counts here too:
 
 - **Just left** (`abandonedcities:hidden_cities_just_left`), normally on: it looks as if everybody stepped out five minutes ago. Turn it off, and nobody has been
-  there for a very long time. All four combinations with ruined and intact cities work, and like that rule it only affects chunks that have not been generated yet.
+  there for a very long time. It goes with any damage, and like that rule it only affects chunks that have not been generated yet.
 - **Repairable light** (`abandonedcities:repairable_sun`), normally on. It can be switched at any time.
 
 Existing worlds get hidden cities too. If the land above one was explored already, only the parts that were not will be there.
@@ -114,7 +114,7 @@ On [Paper](paper/README.md#settings), use the same names without the namespace i
 
 | Game rule | Normally | What it does |
 |---|---|---|
-| `abandonedcities:ruined_cities` | true | See below. Can be changed later. |
+| `abandonedcities:damage` | 3 | From 0 (nothing is broken) to 6 (nothing but rubble), [see below](#damage). Can be changed later. |
 | `abandonedcities:city_spacing` | 4000 | Average distance between cities, in blocks. 2000 is common, 10000 is very rare. |
 | `abandonedcities:towns` | true | Whether there are small towns in the Overworld. |
 | `abandonedcities:villager_outposts` | true | Whether villagers live on some bridges, at some roadblocks and in some towns. |
@@ -142,13 +142,28 @@ changing it would move every city. Worlds made before a rule existed keep going 
 Three music discs can be found in the chests of cities, and nowhere else. They are rare: you may leave a city without one. Every kind of city can have
 all three, but not equally often. They were made for this mod, each by a small program in [`music`](music/README.md). The Paper plugin does not have them.
 
-## Cities without damage
+## Damage
 
-The game rule **Ruined cities** (`abandonedcities:ruined_cities`) is on by default. Turn it off to see cities as they were
-before their end: whole windows, clean streets, lights on. It is on the Create World screen under *More > Game Rules*, or
-use `/gamerule abandonedcities:ruined_cities false` in an existing world. It only affects chunks that have not been
-generated yet, and moves nothing: the same seed has the same streets and buildings either way. What the designers of a
-specialty building drew into it, such as a survivors' camp, stays.
+How much of a city is broken is up to you. The game rule **Damage to cities** (`abandonedcities:damage`) goes from 0 to 6:
+
+| | | What you find |
+|---|---|---|
+| 0 | Whole | Nothing is broken: whole windows, clean streets, lights on. Cities as they were before their end. |
+| 1 | Deserted | Empty for a few years. Dust, weeds and the odd broken window; some lights still burn. |
+| 2 | Weathered | Empty for decades. Many windows are gone, but hardly anything has come down. |
+| **3** | **Ruined** | **What you get unless you change it.** How bad it is depends on how the city ended. |
+| 4 | Battered | Buildings broken open everywhere, burned walls, and craters in the streets. |
+| 5 | Shattered | Whole blocks have come down, and little of the rest is complete. |
+| 6 | Rubble | Nothing is left but smoking heaps with a few pieces of wall in them. |
+
+![The same street at each step](gallery/damage.jpg)
+
+It is on the Create World screen under *More > Game Rules*, or use `/gamerule abandonedcities:damage 6` in an existing world. It only affects chunks that
+have not been generated yet, and moves nothing: the same seed has the same streets and buildings at every step. There is something to find in the rubble too,
+and the subway still runs below it. Cities in the sea and below the ground were built to last, so there it only decides how far the damage reaches; those in the End are either whole (0) or
+not. Towns in which somebody lives are looked after. What the designers of a specialty building drew into it, such as a survivors' camp, stays for as long as the building does.
+
+Older versions had a game rule `ruined_cities` instead, which was on or off. Worlds and config files that had it off now have a damage of 0.
 
 ## Layout
 
@@ -197,7 +212,7 @@ specialty building drew into it, such as a survivors' camp, stays.
 - Sunken cities have a builder of their own (`SunkenSite`), measured in rings from the middle (`Basin`). There, no block means water, and air has to be drawn.
   A test looks for leaks and swims to every chest.
 - Hidden cities are built by `HiddenSite` in a cavern whose shape is `Hollow`. `HiddenRail` lays the line to them; where the city above has no station to begin in, it ends below a rock fall and
-  only the wells are left. `Mood` holds both choices, damaged or not and long ago or just now, and may never change where anything is.
+  only the wells are left. `Mood` holds both choices, how much damage and long ago or just now, and may never change where anything is.
 - The game cannot light a cavern from one place: light fades by one level with each block. So the sun (`Lantern`) is only what people see. The light itself hangs in the air as invisible light blocks, eight apart,
   and in the biome `hidden_city`. Dark districts are `hidden_city_dark`, which is where monsters are. `Suns` in `core` turns one into the other, chunk by chunk, using the same functions that built the city.
 - Cities in the End fit the land, never the other way round. `IslandMap` finds the islands of a city and how far every place is from the edge. `Crossings` picks which of them to join with what kind of
@@ -229,7 +244,7 @@ Each city gets an overview and a `-streets` map at one pixel per block, with str
 It uses a made-up landscape, not real Minecraft terrain.
 
 `renderScene` takes pictures of blocks without starting the game. `-Pcity=?` lists the cities and towns of `-Pseed`. Then give part of a
-name and one or more cameras (and `-Pintact=true` for a city without damage, or `-Pnether=true` for a city of the Nether; `-Pcity=sunken` is the closest sunken city, and `-Pdrained=true` lets the water out of it; `-Pcity=hidden` is the first hidden city, with the heights of the world, and `-Precent=true` shows it as its people left it; `-Pend=true` is the first city of a made-up End, also with the heights of the world): `-Pcity=merstead -Pcameras=air:-250,130,250,-135,28`, meaning name:x,height,z,yaw,pitch from
+name and one or more cameras (and `-Pdamage=0` to `6` for another damage than the usual one, or `-Pnether=true` for a city of the Nether; `-Pcity=sunken` is the closest sunken city, and `-Pdrained=true` lets the water out of it; `-Pcity=hidden` is the first hidden city, with the heights of the world, and `-Precent=true` shows it as its people left it; `-Pend=true` is the first city of a made-up End, also with the heights of the world): `-Pcity=merstead -Pcameras=air:-250,130,250,-135,28`, meaning name:x,height,z,yaw,pitch from
 the centre. It reads textures from your own copy of the client, which Loom keeps in `~/.gradle/caches/fabric-loom`. To
 photograph a real world, use `-Pseed=saved -Pcity=path/to/region/folder` with in-game coordinates.
 

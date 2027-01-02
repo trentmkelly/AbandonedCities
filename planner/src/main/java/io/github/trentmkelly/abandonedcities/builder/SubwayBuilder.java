@@ -314,7 +314,7 @@ final class SubwayBuilder {
 
     /** Low sections of a drowned city's subway are full of water. */
     private boolean flooded(int level, int y) {
-        return site.decay.ending.equals("flood") && site.layout.cavern() == null && y < level + 2;
+        return Ground.isSunk(site.identity, site.decay.damage) && site.layout.cavern() == null && y < level + 2;
     }
 
     private static String colour(Line line) {

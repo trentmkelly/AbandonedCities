@@ -155,7 +155,7 @@ public final class CityWorld {
     }
 
     private Mood mood() {
-        return new Mood(!is(Rule.RUINED_CITIES), is(Rule.HIDDEN_CITIES_JUST_LEFT));
+        return new Mood(rules.applyAsInt(Rule.DAMAGE), is(Rule.HIDDEN_CITIES_JUST_LEFT));
     }
 
     /** The hidden city whose cavern is at or below this place, or null. */

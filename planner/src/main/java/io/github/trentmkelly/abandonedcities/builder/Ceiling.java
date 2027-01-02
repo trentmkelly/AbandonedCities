@@ -58,7 +58,8 @@ final class Ceiling {
         this.site = site;
         this.cavern = site.layout.cavern();
         this.lots = site.layout.lots();
-        this.decay = site.decay;
+        // What hangs there is either still up or on the ground already
+        this.decay = site.decay.withoutHeaps(site.identity.ending());
         this.palette = site.palette;
         this.designs = designs;
         this.hanging = site.identity.has("hanging_city");
@@ -83,6 +84,10 @@ final class Ceiling {
     }
 
     private void hang(Underworld canvas, Grid grid, int x, int z, Rand rand) {
+        boolean builtByHand = grid != Grid.DRIP && grid != Grid.PILLAR;
+        if (builtByHand && site.decay.roll(x, 51, z) < Mood.at(site.decay.damage, 0, 0, 0, 0, 0.15, 0.5, 0.85)) {
+            return;
+        }
         switch (grid) {
             case PILLAR -> pillar(canvas, x, z, rand);
             case DESIGN -> {

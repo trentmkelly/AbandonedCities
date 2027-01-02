@@ -1,6 +1,7 @@
 package io.github.trentmkelly.abandonedcities.builder;
 
 import io.github.trentmkelly.abandonedcities.planner.CityPlan;
+import io.github.trentmkelly.abandonedcities.planner.Identity;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -50,6 +51,11 @@ final class Ground {
             spread(field, 1, 0, size * size);
             spread(field, -1, size * size - 1, -1);
         }
+    }
+
+    /** Whether the city went down with the ground it stands on. That takes longer than a few years. */
+    static boolean isSunk(Identity identity, int damage) {
+        return damage >= Mood.WEATHERED && identity.has("flood");
     }
 
     /** Height people walk at, before any kerb or step. */

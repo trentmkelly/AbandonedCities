@@ -21,7 +21,8 @@ public final class Config {
     static final String FILE = "abandonedcities.json";
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String COMMENT = "What the game rules of new worlds start with. Spacing is the average distance between cities in blocks: "
-            + "2000 is common, 4000 is somewhat rare, 10000 is very rare. The size of a Nether city is the largest radius it can have.";
+            + "2000 is common, 4000 is somewhat rare, 10000 is very rare. The size of a Nether city is the largest radius it can have. "
+            + "Damage goes from 0 (nothing is broken) over 3 (ruins) to 6 (nothing but smoking rubble).";
 
     private static final class Loaded {
 
@@ -44,7 +45,7 @@ public final class Config {
         Map<Rule, Integer> values = new EnumMap<>(Rule.class);
         for (Rule rule : Rule.values()) {
             JsonElement written = old.get(rule.id);
-            int value = rule.usually();
+            int value = rule == Rule.DAMAGE && isWhole(old) ? rule.least : rule.usually();
             if (written != null && !written.isJsonNull()) {
                 if (!(written instanceof JsonPrimitive plain) || (rule.isNumber ? !plain.isNumber() : !plain.isBoolean())) {
                     throw new IllegalStateException("In " + file + ", " + rule.id + " has to be " + (rule.isNumber ? "a number" : "true or false"));
@@ -62,6 +63,11 @@ public final class Config {
             write(file, now);
         }
         return values;
+    }
+
+    /** Whether a file from before there was a {@link Rule#DAMAGE} wants cities without any. */
+    private static boolean isWhole(JsonObject old) {
+        return old.get(Rule.RUINED_CITIES) instanceof JsonPrimitive ruined && ruined.isBoolean() && !ruined.getAsBoolean();
     }
 
     static JsonObject read(Path file) {

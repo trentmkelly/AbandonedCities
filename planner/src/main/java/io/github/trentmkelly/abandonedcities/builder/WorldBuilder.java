@@ -42,17 +42,17 @@ public final class WorldBuilder {
     private static final Memo<String, BrokenLayout.Stock> BROKEN_STOCK = new Memo<>(2);
 
     /** Cities and highways hold a lot of data, so they are remembered by where they are. */
-    private record Place(int cellX, int cellZ, boolean town, boolean intact) {
+    private record Place(int cellX, int cellZ, boolean town, int damage) {
 
-        static Place of(City city, boolean intact) {
-            return new Place(city.cellX(), city.cellZ(), city.isTown(), intact);
+        static Place of(City city, int damage) {
+            return new Place(city.cellX(), city.cellZ(), city.isTown(), damage);
         }
     }
 
     private record Link(Place from, Place to) {
     }
 
-    private record SunkenPlace(SunkenCity city, boolean intact) {
+    private record SunkenPlace(SunkenCity city, int damage) {
     }
 
     private record HiddenPlace(HiddenCity city, Mood mood) {
@@ -81,21 +81,21 @@ public final class WorldBuilder {
     /**
      * Builds this chunk's part of any city, town or road. The canvas is only asked for if there is something to build.
      *
-     * @param mood  whether cities are as they were before their end: the same streets and buildings without the damage
+     * @param mood  how much of them is broken. The streets and buildings are the same either way
      */
     public void build(Supplier<Canvas> chunk, int minX, int minZ, Mood mood) {
-        boolean intact = mood.intact();
+        int damage = mood.damage();
         if (planner.realm() == Realm.END) {
-            planner.brokenTouching(minX, minZ, minX + 15, minZ + 15).forEach(city -> broken(city).build(chunk.get(), intact ? BrokenSite.WHOLE : 0));
+            planner.brokenTouching(minX, minZ, minX + 15, minZ + 15).forEach(city -> broken(city).build(chunk.get(), mood.intact() ? BrokenSite.WHOLE : 0));
             return;
         }
         List<Site> cities = new ArrayList<>();
-        planner.citiesTouching(minX, minZ, minX + 15, minZ + 15).forEach(city -> cities.add(site(city, intact)));
+        planner.citiesTouching(minX, minZ, minX + 15, minZ + 15).forEach(city -> cities.add(site(city, damage)));
         List<Highway> roads = planner.highwaysNear(minX, minZ, minX + 15, minZ + 15);
         List<Town> towns = planner.townsTouching(minX, minZ, minX + 15, minZ + 15);
         for (Town town : towns) {
             if (Math.max(Math.abs(town.x() - minX - 8), Math.abs(town.z() - minZ - 8)) < town.reach() + 16) {
-                cities.add(site(town, intact));
+                cities.add(site(town, damage));
             }
         }
         List<SunkenCity> deep = planner.sunkenTouching(minX, minZ, minX + 15, minZ + 15);
@@ -112,7 +112,7 @@ public final class WorldBuilder {
         }
         Canvas canvas = chunk.get();
         for (SunkenCity city : deep) {
-            sunken(city, intact).build(canvas);
+            sunken(city, damage).build(canvas);
         }
         for (HiddenCity city : below) {
             hidden(city, mood).build(canvas);
@@ -133,13 +133,13 @@ public final class WorldBuilder {
         }
         List<RoadBuilder> built = new ArrayList<>();
         for (Highway road : roads) {
-            built.add(highway(road, intact));
+            built.add(highway(road, damage));
         }
         for (Town town : towns) {
             Road road = planner.roadTo(town);
             if (road != null) {
-                built.add(countryRoads.get(Place.of(town.place(), intact), () -> RoadBuilder.country(seed, sea, planner, town, road,
-                        highway(town.access().highway(), intact), intact || town.isInhabited())));
+                built.add(countryRoads.get(Place.of(town.place(), damage), () -> RoadBuilder.country(seed, sea, planner, town, road,
+                        highway(town.access().highway(), damage), town.isInhabited() ? Mood.WHOLE : damage)));
             }
         }
         for (RoadBuilder road : built) {
@@ -174,9 +174,9 @@ public final class WorldBuilder {
         return broken.get(city, () -> new BrokenSite(city, planner.islands(), stock, sunkenStock()));
     }
 
-    SunkenSite sunken(SunkenCity city, boolean intact) {
+    SunkenSite sunken(SunkenCity city, int damage) {
         SunkenSite.Stock stock = sunkenStock();
-        return sunken.get(new SunkenPlace(city, intact), () -> new SunkenSite(city, stock, sea, intact));
+        return sunken.get(new SunkenPlace(city, damage), () -> new SunkenSite(city, stock, sea, damage));
     }
 
     /** A hidden city as it is found in this mood. Not cheap the first time. */
@@ -187,7 +187,7 @@ public final class WorldBuilder {
 
     /** The railway between a hidden city and the one above, or null if there is none. */
     HiddenRail link(HiddenCity city, Mood mood) {
-        return links.get(new HiddenPlace(city, mood), () -> HiddenRail.lay(city, hidden(city, mood), site(city.host(), mood.intact()), mood));
+        return links.get(new HiddenPlace(city, mood), () -> HiddenRail.lay(city, hidden(city, mood), site(city.host(), mood.damage()), mood));
     }
 
     /** Whether the railway to a hidden city passes this close by. */
@@ -195,9 +195,9 @@ public final class WorldBuilder {
         return planner.hiddenLinkedNear(x - room, z - room, x + room, z + room).stream().map(city -> link(city, mood)).anyMatch(line -> line != null && line.isWithin(x, y, z, room));
     }
 
-    RoadBuilder highway(Highway road, boolean intact) {
-        return highways.get(new Link(Place.of(road.from(), intact), Place.of(road.to(), intact)),
-                () -> RoadBuilder.highway(seed, sea, planner, road, intact, intact || !planner.realm().hasTowns ? null : built -> camps(road, built)));
+    RoadBuilder highway(Highway road, int damage) {
+        return highways.get(new Link(Place.of(road.from(), damage), Place.of(road.to(), damage)),
+                () -> RoadBuilder.highway(seed, sea, planner, road, damage, damage == Mood.WHOLE || !planner.realm().hasTowns ? null : built -> camps(road, built)));
     }
 
     /** Outposts are built from what the closest city was made of. */
@@ -210,7 +210,7 @@ public final class WorldBuilder {
             Palette palette = stock.palettes.get(near.identity().material().id());
             Rand rand = Rand.at(outpost.luck(), "camp", 0, 0);
             Skin skin = new Skin(palette, Skin.walls(palette, rand.nextInt(1 << 20)));
-            Decay kept = new Decay(outpost.luck(), near.identity().ending(), stock.worn, true);
+            Decay kept = new Decay(outpost.luck(), near.identity().ending(), stock.worn, Mood.WHOLE);
             if (outpost.kind() == Outpost.Kind.BRIDGE) {
                 List<Design> huts = stock.designs.getOrDefault(outpost.holder() == Outpost.Holder.PILLAGERS ? "pillager_hut" : "villager_hut", List.of());
                 camps.add(new BridgeVillage(outpost, road, planner, huts, skin, kept));
@@ -229,17 +229,17 @@ public final class WorldBuilder {
         return design.houses("pillager") ? Outpost.Holder.PILLAGERS : design.houses("villager") ? Outpost.Holder.VILLAGERS : Outpost.Holder.NOBODY;
     }
 
-    private Site site(Town town, boolean intact) {
+    private Site site(Town town, int damage) {
         // Where people stayed, everything was looked after
-        return towns.get(Place.of(town.place(), intact), () -> {
+        return towns.get(Place.of(town.place(), damage), () -> {
             Site site = new Site(seed, planner.layout(town), stock.palettes.get(town.place().identity().material().id()), stock.worn, stock.designs,
-                    intact || town.isInhabited());
-            return !intact && town.isInhabited() ? site.settledBy(new Survivors(site, planner.roadTo(town))) : site;
+                    town.isInhabited() ? Mood.WHOLE : damage);
+            return damage != Mood.WHOLE && town.isInhabited() ? site.settledBy(new Survivors(site, planner.roadTo(town))) : site;
         });
     }
 
-    private Site site(City city, boolean intact) {
-        return sites.get(Place.of(city, intact), () -> new Site(seed, planner.layout(city),
-                stock.palettes.get(city.identity().material().id()), stock.worn, stock.designs, intact));
+    Site site(City city, int damage) {
+        return sites.get(Place.of(city, damage), () -> new Site(seed, planner.layout(city),
+                stock.palettes.get(city.identity().material().id()), stock.worn, stock.designs, damage));
     }
 }

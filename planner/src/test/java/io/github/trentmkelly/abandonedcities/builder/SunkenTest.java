@@ -32,8 +32,8 @@ class SunkenTest {
             return new Place(terrain, planner, planner.sunkenTouching(-40000, -40000, 40000, 40000).getFirst());
         }
 
-        TestWorld build(int dx, int dz, int radius, boolean intact) {
-            return new TestWorld(terrain, new WorldBuilder(7, planner, SEA), city.x() + dx, city.z() + dz, radius, intact);
+        TestWorld build(int dx, int dz, int radius, int damage) {
+            return new TestWorld(terrain, new WorldBuilder(7, planner, SEA), city.x() + dx, city.z() + dz, radius, new Mood(damage, false));
         }
     }
 
@@ -58,7 +58,7 @@ class SunkenTest {
     @Test
     void theyDoNotDependOnOrder() {
         for (int[] at : new int[][]{{0, 0}, {120, 120}, {-180, 40}}) {
-            assertEquals(Place.of(1).build(at[0], at[1], 3, false).hash(), Place.of(1).build(at[0], at[1], 3, false).hash());
+            assertEquals(Place.of(1).build(at[0], at[1], 3, Mood.RUINED).hash(), Place.of(1).build(at[0], at[1], 3, Mood.RUINED).hash());
         }
     }
 
@@ -66,7 +66,7 @@ class SunkenTest {
     void buildingsKeepTheirDistance() {
         for (long seed = 1; seed <= 4; seed++) {
             Place place = Place.of(seed);
-            List<SunkenLot> lots = new WorldBuilder(7, place.planner, SEA).sunken(place.city, false).lots();
+            List<SunkenLot> lots = new WorldBuilder(7, place.planner, SEA).sunken(place.city, Mood.RUINED).lots();
             Map<String, Integer> kinds = new TreeMap<>();
             for (int i = 0; i < lots.size(); i++) {
                 kinds.merge(lots.get(i).design.type, 1, Integer::sum);
@@ -84,16 +84,28 @@ class SunkenTest {
     /** Nothing rises out of the sea, no room with air has a leak, and nearly every chest can be reached. */
     @Test
     void ruinsAreSound() {
-        explore(Place.of(1), false);
+        explore(Place.of(1), Mood.RUINED);
     }
 
     @Test
     void intactOnesAreSoundToo() {
-        explore(Place.of(2), true);
+        explore(Place.of(2), Mood.WHOLE);
     }
 
-    private static void explore(Place place, boolean intact) {
-        TestWorld world = place.build(0, 0, 14, intact);
+    @Test
+    void soAreTheWorst() {
+        explore(Place.of(1), Mood.RUBBLE);
+        explore(Place.of(4), Mood.RUBBLE);
+    }
+
+    @Test
+    void andThoseInBetween() {
+        explore(Place.of(2), Mood.DESERTED);
+        explore(Place.of(1), Mood.SHATTERED);
+    }
+
+    private static void explore(Place place, int damage) {
+        TestWorld world = place.build(0, 0, 14, damage);
         List<String> wrong = new ArrayList<>();
         List<int[]> chests = new ArrayList<>();
         int air = 0;
@@ -125,7 +137,7 @@ class SunkenTest {
                 }
             }
         }
-        List<SunkenLot> lots = new WorldBuilder(7, place.planner, SEA).sunken(place.city, intact).lots();
+        List<SunkenLot> lots = new WorldBuilder(7, place.planner, SEA).sunken(place.city, damage).lots();
         BitSet reached = swim(world);
         long shut = chests.stream().filter(at -> {
             for (int[] side : SIDES) {

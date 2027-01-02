@@ -77,7 +77,8 @@ final class RoadBuilder {
     private final RoadBuilder joined;
     /** Half the width of the carriageway. */
     private final double half;
-    private final boolean intact;
+    /** See {@link Mood}. */
+    private final int damage;
     private final Lines<Road> lines;
     private final Dressing dressing;
     private volatile Profile profile;
@@ -88,7 +89,7 @@ final class RoadBuilder {
     private final Lines<Road> wide = new Lines<>(CAMP);
     private volatile List<Camp> camps;
 
-    private RoadBuilder(long seed, int sea, Planner planner, Road road, double half, RoadBuilder joined, boolean intact, Gates gates, Dressing dressing,
+    private RoadBuilder(long seed, int sea, Planner planner, Road road, double half, RoadBuilder joined, int damage, Gates gates, Dressing dressing,
                         Settling settling) {
         this.seed = seed;
         this.sea = sea;
@@ -96,7 +97,7 @@ final class RoadBuilder {
         this.road = road;
         this.half = half;
         this.joined = joined;
-        this.intact = intact;
+        this.damage = damage;
         this.gates = gates;
         this.dressing = dressing;
         this.settling = settling;
@@ -114,27 +115,27 @@ final class RoadBuilder {
         }
     }
 
-    static RoadBuilder highway(long seed, int sea, Planner planner, Highway highway, boolean intact, Settling settling) {
+    static RoadBuilder highway(long seed, int sea, Planner planner, Highway highway, int damage, Settling settling) {
         List<Road.Point> points = highway.road().points();
         Realm realm = planner.realm();
-        return new RoadBuilder(seed, sea, planner, highway.road(), HIGHWAY, null, intact, along -> {
+        return new RoadBuilder(seed, sea, planner, highway.road(), HIGHWAY, null, damage, along -> {
             int from = lastStreet(planner, highway.from(), points);
             int to = points.size() - 1 - lastStreet(planner, highway.to(), points.reversed());
-            return new Gate[]{new Gate(from, along[from], streets(planner.plan(highway.from()), intact)),
-                    new Gate(to, along[to], streets(planner.plan(highway.to()), intact))};
+            return new Gate[]{new Gate(from, along[from], streets(planner.plan(highway.from()), damage)),
+                    new Gate(to, along[to], streets(planner.plan(highway.to()), damage))};
         }, realm == Realm.NETHER ? null : way -> {
             Map<Town, Double> exits = new LinkedHashMap<>();
             planner.townsOn(highway).forEach(town -> exits.put(town, along(points, town.access().point()) - along(points, lastStreet(planner, highway.from(), points))));
-            return Roadside.highway(seed, planner, sea, highway, way, HIGHWAY, exits, intact);
+            return Roadside.highway(seed, planner, sea, highway, way, HIGHWAY, exits, damage);
         }, settling);
     }
 
     /** The road from a town's main street to the highway. */
-    static RoadBuilder country(long seed, int sea, Planner planner, Town town, Road road, RoadBuilder highway, boolean intact) {
+    static RoadBuilder country(long seed, int sea, Planner planner, Town town, Road road, RoadBuilder highway, int damage) {
         int last = road.points().size() - 1;
-        return new RoadBuilder(seed, sea, planner, road, COUNTRY, highway, intact, along -> new Gate[]{
-                new Gate(0, 0, streets(planner.plan(town), intact)), new Gate(last, along[last], highway::levelAt)},
-                way -> Roadside.country(seed, planner, sea, town, way, COUNTRY, intact), null);
+        return new RoadBuilder(seed, sea, planner, road, COUNTRY, highway, damage, along -> new Gate[]{
+                new Gate(0, 0, streets(planner.plan(town), damage)), new Gate(last, along[last], highway::levelAt)},
+                way -> Roadside.country(seed, planner, sea, town, way, COUNTRY, damage), null);
     }
 
     private static double along(List<Road.Point> points, int point) {
@@ -246,8 +247,8 @@ final class RoadBuilder {
         return Math.max(0, planner.plan(city).pointsInside(outward) - 1);
     }
 
-    private static Level streets(CityPlan plan, boolean intact) {
-        return new Ground(plan, !intact && plan.city().identity().has("flood"))::level;
+    private static Level streets(CityPlan plan, int damage) {
+        return new Ground(plan, Ground.isSunk(plan.city().identity(), damage))::level;
     }
 
     /** Height of the surface at the closest point of the road. */
@@ -423,7 +424,7 @@ final class RoadBuilder {
             }
             if (across > half - 1 && (kind != Kind.GROUND || overStreet || surface < top - 5)) {
                 canvas.set(x, top + 1, z, "stone_brick_wall");
-            } else if (joined == null && across < 0.6 && (intact || roll(x, 3, z) > 0.15)) {
+            } else if (joined == null && across < 0.6 && roll(x, 3, z) > Mood.at(damage, -1, 0.05, 0.1, 0.15, 0.35, 0.6, 0.85)) {
                 canvas.set(x, top + 1, z, "stone_brick_wall");
             }
         }
@@ -443,20 +444,21 @@ final class RoadBuilder {
     private String surface(int x, int z, double across, int along) {
         double roll = roll(x, 1, z);
         double patch = Rand.roll(seed, Math.floorDiv(x, 4), 2, Math.floorDiv(z, 4));
+        double faded = Mood.at(damage, -1, 0.3, 0.7, 1, 1.6, 2.2, 3);
         // Nobody has looked after the small roads for even longer
-        if (!intact && patch < (joined == null ? 0.06 : 0.16) && roll < 0.7) {
+        if (patch < (joined == null ? 0.06 : 0.16) * Mood.at(damage, 0, 0.3, 0.6, 1, 2, 3, 4.5) && roll < 0.7) {
             return roll < 0.35 ? "gravel" : "grass_block";
         }
         if (joined != null) {
             boolean edge = across > half - 1;
-            boolean line = across < 0.6 && Math.floorMod(along, 8) < 4 && (intact || roll > 0.3);
+            boolean line = across < 0.6 && Math.floorMod(along, 8) < 4 && roll > 0.3 * faded;
             return edge ? roll < 0.5 ? "gravel" : roll < 0.7 ? "coarse_dirt" : "gray_concrete" : line ? "yellow_concrete"
-                    : intact || roll > 0.14 ? "gray_concrete" : roll < 0.08 ? "gray_concrete_powder" : "tuff";
+                    : damage == Mood.WHOLE || roll > 0.14 ? "gray_concrete" : roll < 0.08 ? "gray_concrete_powder" : "tuff";
         }
-        if (Math.abs(across - 3.2) < 0.5 && Math.floorMod(along, 10) < 5 && (intact || roll > 0.15)) {
+        if (Math.abs(across - 3.2) < 0.5 && Math.floorMod(along, 10) < 5 && roll > 0.15 * faded) {
             return "white_concrete";
         }
-        return across > half - 1 ? "light_gray_concrete" : intact ? "gray_concrete" : roll < 0.12 ? "gray_concrete_powder" : roll < 0.16 ? "tuff" : "gray_concrete";
+        return across > half - 1 ? "light_gray_concrete" : damage == Mood.WHOLE ? "gray_concrete" : roll < 0.12 ? "gray_concrete_powder" : roll < 0.16 ? "tuff" : "gray_concrete";
     }
 
     private void bridge(Canvas canvas, int x, int z, int top, double across, int along, int surface) {
@@ -490,12 +492,12 @@ final class RoadBuilder {
             canvas.set(x, y, z, shell ? bricks(x, y, z, 0.2) : AIR);
         }
         if (!wall && Math.floorMod(along, 16) < 2 && across > half * 0.3 && across < half * 0.62) {
-            canvas.set(x, top + height + 1, z, intact || roll(along / 16, 5, 0) < 0.15 ? "sea_lantern" : "light_gray_concrete");
+            canvas.set(x, top + height + 1, z, roll(along / 16, 5, 0) < Mood.at(damage, 2, 0.6, 0.35, 0.15, 0.08, 0.04, 0.02) ? "sea_lantern" : "light_gray_concrete");
         }
     }
 
     private String bricks(int x, int y, int z, double cracked) {
-        return !intact && roll(x, y, z) < cracked ? "cracked_stone_bricks" : "stone_bricks";
+        return roll(x, y, z) < cracked * Mood.at(damage, 0, 0.3, 0.6, 1, 1.5, 2, 2.5) ? "cracked_stone_bricks" : "stone_bricks";
     }
 
     private double roll(int x, int y, int z) {

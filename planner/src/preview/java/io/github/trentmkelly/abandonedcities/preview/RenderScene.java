@@ -34,7 +34,7 @@ public final class RenderScene {
     private static final int BOTTOM = -64;
     private static final int TOP = 320;
     /** Shows cities as they were before their end. */
-    private static final boolean INTACT = Boolean.getBoolean("intact");
+    private static final int DAMAGE = Boolean.getBoolean("intact") ? Mood.WHOLE : Integer.getInteger("damage", Mood.RUINED);
     /** Shows cities below the ground as they were minutes after their people had left. */
     private static final boolean RECENT = Boolean.getBoolean("recent");
     /** Shows cities of the Nether. */
@@ -265,7 +265,7 @@ public final class RenderScene {
             long start = System.nanoTime();
             Chunk canvas = chunk;
             if (builder != null) {
-                builder.build(() -> canvas, cx * 16, cz * 16, new Mood(INTACT, RECENT));
+                builder.build(() -> canvas, cx * 16, cz * 16, new Mood(DAMAGE, RECENT));
             }
             buildTime.addAndGet(System.nanoTime() - start);
             Chunk other = chunks.putIfAbsent(key, chunk);

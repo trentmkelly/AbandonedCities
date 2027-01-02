@@ -27,6 +27,8 @@ final class HiddenLot {
     private final Map<String, List<String>> worn;
     /** Where the crystal of this district was hidden: x, y and z in the world, or null. */
     private int[] secret;
+    /** Null until somebody asked. */
+    private volatile Boolean dry;
 
     HiddenLot(Design design, Skin skin, int middleX, int middleZ, int turns, int ground, boolean hangs, Hollow hollow, Ruin ruin, Map<String, List<String>> worn) {
         this.design = design;
@@ -135,6 +137,35 @@ final class HiddenLot {
         return secret != null && secret[0] == x && secret[1] == y && secret[2] == z;
     }
 
+    /** Whether its water ran out through a hole. Ordinary ruins are too small for that. */
+    private boolean isDry() {
+        if (ruin.mood.damage() <= Mood.RUINED) {
+            return false;
+        }
+        Boolean known = dry;
+        if (known == null) {
+            known = leaks();
+            dry = known;
+        }
+        return known;
+    }
+
+    private boolean leaks() {
+        for (int y = bottom(); y < top(); y++) {
+            for (int x = minX; x < minX + design.size; x++) {
+                for (int z = minZ; z < minZ + design.size; z++) {
+                    String drawn = design.at(x - minX, y - ground, z - minZ, turns);
+                    if (drawn != null && (drawn.equals("water") || drawn.contains("waterlogged=true")) && !ruin.isGone(this, x, y, z)
+                            && (ruin.isGone(this, x + 1, y, z) || ruin.isGone(this, x - 1, y, z) || ruin.isGone(this, x, y, z + 1) || ruin.isGone(this, x, y, z - 1)
+                            || ruin.isGone(this, x, y - 1, z))) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     /** What stands here now, or null for whatever the cavern has here. The kinds are those of {@link Design}. */
     String blockAt(int x, int y, int z, boolean lit) {
         String drawn = design.at(x - minX, y - ground, z - minZ, turns);
@@ -148,6 +179,9 @@ final class HiddenLot {
             return drawn;
         }
         String block = skin.block(drawn);
+        if (isDry()) {
+            block = block.equals("water") ? Decay.AIR : block.replace("waterlogged=true", "waterlogged=false");
+        }
         String name = Skin.nameOf(block);
         double roll = hollow.roll(x, y, z);
         if (!ruin.mood.recent()) {

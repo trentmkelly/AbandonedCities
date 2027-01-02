@@ -71,7 +71,7 @@ class OutpostTest {
             WorldBuilder builder = new WorldBuilder(7, place.planner(), place.terrain().seaLevel());
             for (Outpost outpost : outposts(place, Outpost.Kind.BRIDGE).stream().limit(8).toList()) {
                 villages++;
-                RoadBuilder road = builder.highway(outpost.highway(), false);
+                RoadBuilder road = builder.highway(outpost.highway(), Mood.RUINED);
                 TestWorld world = place.build(outpost.x(), outpost.z(), 6);
                 Set<Long> reached = walkFrom(world, road, outpost.highway(), outpost.from() - 8);
                 String name = "seed " + seed + " at " + outpost.x() + " " + outpost.z();
@@ -119,7 +119,7 @@ class OutpostTest {
             for (Outpost outpost : outposts(place, Outpost.Kind.ROADBLOCK)) {
                 found++;
                 holders.add(outpost.holder());
-                RoadBuilder road = builder.highway(outpost.highway(), false);
+                RoadBuilder road = builder.highway(outpost.highway(), Mood.RUINED);
                 assertEquals(1, road.camps().stream().filter(camp -> camp.covers((outpost.from() + outpost.to()) / 2)).count());
                 TestWorld world = place.build(outpost.x(), outpost.z(), 2);
                 int[] end = at(outpost.highway(), outpost.to() + 8);

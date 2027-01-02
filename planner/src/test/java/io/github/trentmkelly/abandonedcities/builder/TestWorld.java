@@ -42,7 +42,7 @@ final class TestWorld {
     }
 
     TestWorld(Terrain terrain, WorldBuilder builder, int x, int z, int radius, boolean intact) {
-        this(terrain, builder, x, z, radius, new Mood(intact, false));
+        this(terrain, builder, x, z, radius, new Mood(intact ? Mood.WHOLE : Mood.RUINED, false));
     }
 
     /** @param radius  in chunks */

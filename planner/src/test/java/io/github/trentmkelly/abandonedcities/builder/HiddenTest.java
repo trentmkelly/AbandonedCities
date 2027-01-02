@@ -69,9 +69,9 @@ class HiddenTest {
         for (int[] at : new int[][]{{0, 0}, {120, 120}, {-180, 40}}) {
             Place one = Place.of(1);
             Place two = Place.of(1);
-            two.build(two.city.x() - at[0], two.city.z(), 2, new Mood(true, true));
-            assertEquals(one.build(one.city.x() + at[0], one.city.z() + at[1], 2, new Mood(false, true)).hash(),
-                    two.build(two.city.x() + at[0], two.city.z() + at[1], 2, new Mood(false, true)).hash());
+            two.build(two.city.x() - at[0], two.city.z(), 2, new Mood(Mood.WHOLE, true));
+            assertEquals(one.build(one.city.x() + at[0], one.city.z() + at[1], 2, new Mood(Mood.RUINED, true)).hash(),
+                    two.build(two.city.x() + at[0], two.city.z() + at[1], 2, new Mood(Mood.RUINED, true)).hash());
         }
     }
 
@@ -79,7 +79,7 @@ class HiddenTest {
     void buildingsKeepTheirDistance() {
         for (long seed = 1; seed <= 5; seed++) {
             Place place = Place.of(seed);
-            for (Mood mood : List.of(new Mood(true, true), new Mood(false, false))) {
+            for (Mood mood : List.of(new Mood(Mood.WHOLE, true), new Mood(Mood.RUINED, false), new Mood(Mood.RUBBLE, false), new Mood(Mood.BATTERED, true))) {
                 HiddenSite site = place.builder.hidden(place.city, mood);
                 List<HiddenLot> lots = site.lots();
                 Map<String, Integer> kinds = new TreeMap<>();
@@ -126,7 +126,7 @@ class HiddenTest {
     void theLineLeadsThere() {
         for (long seed = 1; seed <= 4; seed++) {
             Place place = Place.of(seed);
-            Mood mood = new Mood(false, seed % 2 == 0);
+            Mood mood = new Mood(Mood.RUINED, seed % 2 == 0);
             HiddenRail rail = place.builder.link(place.city, mood);
             assertNotNull(rail, "No line to " + place.city);
             int[] hatch = rail.hatch();
@@ -173,22 +173,34 @@ class HiddenTest {
 
     @Test
     void ruinsAreSound() {
-        explore(1, new Mood(false, true));
+        explore(1, new Mood(Mood.RUINED, true));
     }
 
     @Test
     void oldRuinsAreSoundToo() {
-        explore(2, new Mood(false, false));
+        explore(2, new Mood(Mood.RUINED, false));
+    }
+
+    @Test
+    void theWorstAreSoundAsWell() {
+        explore(1, new Mood(Mood.RUBBLE, true));
+        explore(3, new Mood(Mood.RUBBLE, false));
+    }
+
+    @Test
+    void andThoseWithLittleDamage() {
+        explore(2, new Mood(Mood.DESERTED, true));
+        explore(4, new Mood(Mood.SHATTERED, false));
     }
 
     @Test
     void soAreIntactOnes() {
-        explore(3, new Mood(true, true));
+        explore(3, new Mood(Mood.WHOLE, true));
     }
 
     @Test
     void andForgottenOnes() {
-        explore(4, new Mood(true, false));
+        explore(4, new Mood(Mood.WHOLE, false));
     }
 
     private static int feet(long key) {
@@ -262,7 +274,8 @@ class HiddenTest {
         // Every building has a way in
         for (HiddenLot lot : site.lots()) {
             boolean entered = reached.stream().anyMatch(at -> lot.contains(x(at), z(at)) && feet(at) >= lot.ground * 2 && feet(at) <= lot.ground * 2 + 8);
-            if (!entered && site.ruin.damage(lot.minX + lot.design.size / 2, lot.minZ + lot.design.size / 2) < 0.3) {
+            // A bridge to what hangs there may be gone as well
+            if (!entered && site.ruin.damage(lot.minX + lot.design.size / 2, lot.minZ + lot.design.size / 2) < 0.3 && site.ruin.damage(lot.doorstep()[0], lot.doorstep()[1]) < 0.3) {
                 wrong.merge("no way into " + lot.design.id, 1, Integer::sum);
             }
         }
