@@ -13,6 +13,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 
 /** One city, ready to be built: its layout plus everything worked out once and shared by all of its chunks. */
@@ -42,6 +43,7 @@ final class Site {
     private final AtomicReferenceArray<Optional<Designed>> centrepieces;
     private final Map<Lot, Integer> numbers = new IdentityHashMap<>();
     private final AtomicReferenceArray<Structure> buildings;
+    private final AtomicReferenceArray<Spawners> spawners;
 
     Site(long worldSeed, CityLayout layout, Palette palette, Map<String, List<String>> worn, Map<String, List<Design>> designs, int damage) {
         this.designs = designs;
@@ -66,6 +68,7 @@ final class Site {
             numbers.put(lots.get(i), i);
         }
         this.buildings = new AtomicReferenceArray<>(lots.size());
+        this.spawners = new AtomicReferenceArray<>(lots.size());
         this.centrepieces = new AtomicReferenceArray<>(lots.size());
         this.monuments = new ArrayList<>(designs.getOrDefault("park", List.of()));
         Rand rand = Rand.at(seed, "monuments", 0, 0);
@@ -102,6 +105,41 @@ final class Site {
             buildings.set(i, building);
         }
         return building;
+    }
+
+    /**
+     * Once everything is built: puts mob spawners into every building in this chunk, except where people live.
+     *
+     * @param count  how many for a building of ordinary size
+     */
+    void addSpawners(Canvas canvas, int count) {
+        if (survivors != null) {
+            return;
+        }
+        Set<Lot> here = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (int i = 0; i < 256; i++) {
+            int x = canvas.minX() + i % 16;
+            int z = canvas.minZ() + i / 16;
+            if (layout.lots().isBuilt(x, z)) {
+                here.add(layout.lots().lotAt(x, z));
+            }
+        }
+        for (Lot lot : here) {
+            Structure building = structure(lot);
+            if (building != null) {
+                spawners(lot, building, count).build(canvas);
+            }
+        }
+    }
+
+    Spawners spawners(Lot lot, Structure building, int count) {
+        int i = numbers.get(lot);
+        Spawners known = spawners.get(i);
+        if (known == null || known.count() != count) {
+            known = Spawners.in(building, seed, count);
+            spawners.set(i, known);
+        }
+        return known;
     }
 
     /** The same, or null for buildings that were designed by hand. */

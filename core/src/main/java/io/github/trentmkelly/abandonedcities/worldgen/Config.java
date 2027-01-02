@@ -22,7 +22,8 @@ public final class Config {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String COMMENT = "What the game rules of new worlds start with. Spacing is the average distance between cities in blocks: "
             + "2000 is common, 4000 is somewhat rare, 10000 is very rare. The size of a Nether city is the largest radius it can have. "
-            + "Damage goes from 0 (nothing is broken) over 3 (ruins) to 6 (nothing but smoking rubble).";
+            + "Damage goes from 0 (nothing is broken) over 3 (ruins) to 6 (nothing but smoking rubble). "
+            + "Spawners is how many mob spawners an ordinary building has: 0 is none, 2 is a challenge, 10 is the most.";
 
     private static final class Loaded {
 

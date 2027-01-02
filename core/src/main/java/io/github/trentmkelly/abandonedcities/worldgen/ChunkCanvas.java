@@ -182,6 +182,15 @@ final class ChunkCanvas implements Canvas {
     }
 
     @Override
+    public void spawner(int x, int y, int z, String kind) {
+        String mob = Blocks.mob(kind);
+        if (isInside(x, y, z) && mob != null) {
+            set(x, y, z, "spawner");
+            chunk.spawner(x, y, z, mob);
+        }
+    }
+
+    @Override
     public void container(int x, int y, int z, String block, String loot) {
         if (isInside(x, y, z)) {
             set(x, y, z, block);

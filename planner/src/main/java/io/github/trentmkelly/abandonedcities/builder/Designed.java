@@ -196,9 +196,14 @@ final class Designed implements Structure {
         return floor;
     }
 
-    /** The height of the design's lowest layer, and of the first one above it. */
-    int bottom() {
+    @Override
+    public int bottom() {
         return floor - 1 + design.bottom;
+    }
+
+    @Override
+    public int[] plot() {
+        return new int[]{minX, minZ, minX + design.size - 1, minZ + design.size - 1};
     }
 
     @Override
@@ -253,7 +258,8 @@ final class Designed implements Structure {
     }
 
     /** The block here in this city, {@code air} for empty space, or null if the ground should be left alone. */
-    String blockAt(int x, int y, int z) {
+    @Override
+    public String blockAt(int x, int y, int z) {
         String drawn = drawn(x, y, z);
         int layer = y - floor + 1;
         if (rubble != null && layer > 0 && covers(x, z)) {

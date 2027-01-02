@@ -3,11 +3,12 @@
 // It always starts with a new world, except with -Pagain, which shows whether the last one is remembered. See the class Exam.
 // On Fabric and on 1.21.1, -Psites builds one great site of each kind from end to end, to take pictures of.
 // So does -Pat=100,-200 with the land around that position. -Pseed=77 tries it in another world.
-// -Pdamage=6 tries it with another damage than the usual one.
+// -Pdamage=6 tries it with another damage than the usual one, and -Pspawners=2 with mob spawners.
 def folder = layout.buildDirectory.dir('exam').get().asFile
 def eula = providers.gradleProperty('eula').getOrElse('false')
 def again = providers.gradleProperty('again').present
 def damage = providers.gradleProperty('damage').getOrElse('3')
+def spawners = providers.gradleProperty('spawners').getOrElse('0')
 def seed = providers.gradleProperty('seed').getOrElse('1')
 def port = 25800 + Math.floorMod(project.path.hashCode(), 100)
 
@@ -22,7 +23,7 @@ tasks.matching { it.name == 'runExam' }.configureEach {
         folder.mkdirs()
         def config = new File(folder, project.name == 'paper' ? 'plugins/AbandonedCities' : 'config')
         config.mkdirs()
-        new File(config, 'abandonedcities.json').text = "{\"damage\": $damage}\n"
+        new File(config, 'abandonedcities.json').text = "{\"damage\": $damage, \"spawners\": $spawners}\n"
         new File(folder, 'world/exam.txt').delete()
         new File(folder, 'logs/latest.log').delete()
         new File(folder, 'eula.txt').text = 'eula=true\n'

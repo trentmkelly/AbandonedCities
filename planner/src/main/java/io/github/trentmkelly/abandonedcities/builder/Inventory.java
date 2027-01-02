@@ -25,6 +25,8 @@ public final class Inventory {
     public static Names all() {
         Names all = new Names(new TreeSet<>(), new TreeSet<>(), new TreeSet<>());
         all.blocks.addAll(Rubble.OTHERS);
+        all.blocks.add("spawner");
+        all.creatures.addAll(Spawners.MOBS);
         for (String folder : PALETTES) {
             Set<String> drawn = new TreeSet<>();
             for (String part : FOLDERS) {

@@ -39,6 +39,9 @@ public interface RawChunk {
     /** Fills a container that is already there, as soon as somebody opens it. */
     void fill(int x, int y, int z, String lootTable, long seed);
 
+    /** Tells a mob spawner that is already there which creatures to send. */
+    void spawner(int x, int y, int z, String kind);
+
     /** An empty socket was built here. Only matters where sockets look like some other block. */
     default void socket(int x, int y, int z) {
     }

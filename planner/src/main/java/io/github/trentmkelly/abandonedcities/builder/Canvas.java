@@ -45,6 +45,11 @@ public interface Canvas {
     default void life(int x, int y, int z, String kind, String job) {
     }
 
+    /** Places a mob spawner for this kind of creature. */
+    default void spawner(int x, int y, int z, String kind) {
+        set(x, y, z, "spawner");
+    }
+
     /** Places a container filled from a loot table of this mod. */
     void container(int x, int y, int z, String block, String loot);
 }

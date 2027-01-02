@@ -55,6 +55,8 @@ final class GreatWorks {
     private final List<Placed> placed = new ArrayList<>();
     private final List<Pad> pads = new ArrayList<>();
     private final Map<List<Integer>, String> rails;
+    /** For all parts together, or null until somebody asks. */
+    private volatile Spawners spawners;
 
     /** @param land  rough height of the natural land */
     GreatWorks(GreatSite site, Stock stock, IntBinaryOperator land, int sea, int damage) {
@@ -165,6 +167,27 @@ final class GreatWorks {
         for (Placed part : placed) {
             raise(canvas, part);
         }
+    }
+
+    /** Once everything is built: puts mob spawners into every part that has rooms, this many into one of ordinary size. */
+    void addSpawners(Canvas canvas, int count) {
+        spawners(count).build(canvas);
+    }
+
+    Spawners spawners(int count) {
+        Spawners known = spawners;
+        if (known == null || known.count() != count) {
+            List<Spawners.Spot> all = new ArrayList<>();
+            for (Placed part : placed) {
+                // Cabins that hang on a wire are too small to share with anybody
+                if (part.plot != null) {
+                    all.addAll(Spawners.in(part.design, site.luck(), count).spots());
+                }
+            }
+            known = new Spawners(count, List.copyOf(all));
+            spawners = known;
+        }
+        return known;
     }
 
     private void raise(Canvas canvas, Placed part) {

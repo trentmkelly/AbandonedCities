@@ -143,6 +143,11 @@ final class Underworld implements Canvas {
     }
 
     @Override
+    public void spawner(int x, int y, int z, String kind) {
+        rock.spawner(x, y, z, kind);
+    }
+
+    @Override
     public void container(int x, int y, int z, String block, String loot) {
         rock.container(x, y, z, block, "nether/" + loot);
     }

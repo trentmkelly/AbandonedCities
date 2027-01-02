@@ -534,8 +534,19 @@ final class Building implements Structure {
         return block != null && !block.equals(AIR) && !block.contains("[") && !block.contains("glass");
     }
 
+    @Override
+    public int bottom() {
+        return floor - 1;
+    }
+
+    @Override
+    public int[] plot() {
+        return new int[]{lot.minX(), lot.minZ(), lot.maxX(), lot.maxZ()};
+    }
+
     /** The block here from the ground floor's boards upwards, or null where the building has no say. */
-    String blockAt(int x, int y, int z) {
+    @Override
+    public String blockAt(int x, int y, int z) {
         int d = depthAt(x, z);
         if (d <= 0 || y < floor - 1) {
             return null;

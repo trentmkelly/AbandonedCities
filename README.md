@@ -126,6 +126,7 @@ On [Paper](paper/README.md#settings), use the same names without the namespace i
 | Game rule | Normally | What it does |
 |---|---|---|
 | `abandonedcities:damage` | 3 | From 0 (nothing is broken) to 6 (nothing but rubble), [see below](#damage). Can be changed later. |
+| `abandonedcities:spawners` | 0 | Mob spawners in an ordinary building, from 0 (none) to 10, [see below](#mob-spawners). Can be changed later. |
 | `abandonedcities:city_spacing` | 4000 | Average distance between cities, in blocks. 2000 is common, 10000 is very rare. |
 | `abandonedcities:towns` | true | Whether there are small towns in the Overworld. |
 | `abandonedcities:villager_outposts` | true | Whether villagers live on some bridges, at some roadblocks and in some towns. |
@@ -177,6 +178,17 @@ and the subway still runs below it. Cities in the sea and below the ground were 
 not. Towns in which somebody lives are looked after. What the designers of a specialty building drew into it, such as a survivors' camp, stays for as long as the building does.
 
 Older versions had a game rule `ruined_cities` instead, which was on or off. Worlds and config files that had it off now have a damage of 0.
+
+## Mob spawners
+
+Normally there are none. If you want the cities to fight back, set the game rule **Mob spawners in buildings** (`abandonedcities:spawners`) to how many an ordinary building
+should have: 2 is dangerous, 10 is the most. Large buildings have up to six times as many. They sit in walls and floors and send zombies, skeletons or creepers.
+
+Every building in cities and abandoned towns can have them, also in the Nether and [far from anywhere](#far-from-anywhere), but only where there is a room to stand in. Where people still live
+there are none, nor are there any in the sea, below the ground and in the End. Like all spawners they need darkness, so a few torches keep them quiet, and so do the lights of a
+city without any [damage](#damage).
+
+It only affects chunks that have not been generated yet, and changes nothing else about them.
 
 ## Layout
 

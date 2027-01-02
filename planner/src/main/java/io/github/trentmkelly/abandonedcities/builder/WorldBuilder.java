@@ -86,12 +86,18 @@ public final class WorldBuilder {
         this.stock = STOCKS.get(planner.realm(), () -> new Stock(planner.realm()));
     }
 
+    /** The same without any mob spawners. */
+    void build(Supplier<Canvas> chunk, int minX, int minZ, Mood mood) {
+        build(chunk, minX, minZ, mood, 0);
+    }
+
     /**
      * Builds this chunk's part of any city, town or road. The canvas is only asked for if there is something to build.
      *
-     * @param mood  how much of them is broken. The streets and buildings are the same either way
+     * @param mood      how much of them is broken. The streets and buildings are the same either way
+     * @param spawners  how many mob spawners a building of ordinary size has. There are none in the sea, below the ground and in the End
      */
-    public void build(Supplier<Canvas> chunk, int minX, int minZ, Mood mood) {
+    public void build(Supplier<Canvas> chunk, int minX, int minZ, Mood mood, int spawners) {
         int damage = mood.damage();
         if (planner.realm() == Realm.END) {
             planner.brokenTouching(minX, minZ, minX + 15, minZ + 15).forEach(city -> broken(city).build(chunk.get(), mood.intact() ? BrokenSite.WHOLE : 0));
@@ -173,6 +179,14 @@ public final class WorldBuilder {
         }
         for (HiddenRail link : links) {
             link.build(canvas);
+        }
+        if (spawners > 0) {
+            for (GreatSite site : great) {
+                works(site, damage).addSpawners(canvas, spawners);
+            }
+            for (Site city : cities) {
+                city.addSpawners(canvas, spawners);
+            }
         }
     }
 

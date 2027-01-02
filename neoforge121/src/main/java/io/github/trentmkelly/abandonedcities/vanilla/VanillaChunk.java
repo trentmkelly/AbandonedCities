@@ -5,13 +5,17 @@ import io.github.trentmkelly.abandonedcities.game.Lettering;
 import io.github.trentmkelly.abandonedcities.game.RawChunk;
 import io.github.trentmkelly.abandonedcities.game.Resident;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ProtoChunk;
@@ -108,6 +112,14 @@ final class VanillaChunk implements RawChunk {
             container.setLootTable(ResourceKey.create(Registries.LOOT_TABLE, CityItems.id(lootTable)), seed);
             chunk.setBlockEntity(container);
         }
+    }
+
+    @Override
+    public void spawner(int x, int y, int z, String kind) {
+        BlockPos at = new BlockPos(x, y, z);
+        SpawnerBlockEntity spawner = new SpawnerBlockEntity(at, chunk.getBlockState(at));
+        spawner.setEntityId(BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.withDefaultNamespace(kind)), RandomSource.create(at.asLong()));
+        chunk.setBlockEntity(spawner);
     }
 
     @Override

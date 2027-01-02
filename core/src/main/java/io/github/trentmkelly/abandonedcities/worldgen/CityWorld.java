@@ -180,7 +180,7 @@ public final class CityWorld {
     public void build(RawChunk chunk) {
         try {
             ChunkCanvas[] canvas = new ChunkCanvas[1];
-            builder.build(() -> canvas[0] = new ChunkCanvas(chunk, seed), chunk.chunkX() << 4, chunk.chunkZ() << 4, mood());
+            builder.build(() -> canvas[0] = new ChunkCanvas(chunk, seed), chunk.chunkX() << 4, chunk.chunkZ() << 4, mood(), rules.applyAsInt(Rule.SPAWNERS));
             if (canvas[0] != null) {
                 canvas[0].settle();
             }

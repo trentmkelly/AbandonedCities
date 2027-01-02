@@ -62,7 +62,7 @@ You can create this file yourself before the first start. For instance, this mak
 See [all settings and defaults](../README.md#settings). Drop the `abandonedcities:` prefix from each game rule
 when using JSON. The shared generator records placement choices in the world's `abandonedcities.json` on first use.
 Keep that file with the save. Editing spacing or toggling city types in the plugin file later will not move them.
-Changes to [`damage`](../README.md#damage), `hidden_cities_just_left`, `vanilla_villages` and `vanilla_end_cities` apply to new chunks
+Changes to [`damage`](../README.md#damage), [`spawners`](../README.md#mob-spawners), `hidden_cities_just_left`, `vanilla_villages` and `vanilla_end_cities` apply to new chunks
 after a restart. The repair switches `repairable_sun` and `mendable_end_cities` also take effect after restarting.
 
 ## What differs

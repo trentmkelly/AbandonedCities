@@ -22,6 +22,7 @@ import io.github.trentmkelly.abandonedcities.planner.Realm;
 import io.github.trentmkelly.abandonedcities.sun.Sockets;
 import io.github.trentmkelly.abandonedcities.worldgen.Blocks;
 import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
+import io.github.trentmkelly.abandonedcities.worldgen.Rule;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -274,15 +275,20 @@ final class Exam {
 
     private void count(GreatSite site, int room) {
         int made = 0;
+        int spawners = 0;
         for (int x = site.x() - room; x < site.x() + room; x += 2) {
             for (int z = site.z() - room; z < site.z() + room; z += 2) {
                 for (int y = site.floor() - 31; y < site.floor() + 60; y++) {
                     String name = world.at(x, y, z).name();
+                    spawners += name.equals("spawner") ? 1 : 0;
                     made += name.endsWith("concrete") || name.contains("brick") || name.contains("iron_") && !name.endsWith("ore") ? 1 : 0;
                 }
             }
         }
         report(made > 400, site.kind().title.toLowerCase(Locale.ROOT), made + " blocks at " + site.x() + ", " + site.floor() + ", " + site.z() + ", turned " + site.turns());
+        if (world.setting(Rule.SPAWNERS) > 0) {
+            report(spawners > 0, "mob spawners", spawners + " seen");
+        }
     }
 
     private void letGo() {

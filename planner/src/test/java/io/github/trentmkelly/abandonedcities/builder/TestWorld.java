@@ -47,6 +47,10 @@ final class TestWorld {
 
     /** @param radius  in chunks */
     TestWorld(Terrain terrain, WorldBuilder builder, int x, int z, int radius, Mood mood) {
+        this(terrain, builder, x, z, radius, mood, 0);
+    }
+
+    TestWorld(Terrain terrain, WorldBuilder builder, int x, int z, int radius, Mood mood, int spawners) {
         this.terrain = terrain;
         this.minX = (x >> 4) - radius << 4;
         this.minZ = (z >> 4) - radius << 4;
@@ -57,7 +61,7 @@ final class TestWorld {
         this.blocks = new String[size * size * height];
         IntStream.range(0, (radius * 2 + 1) * (radius * 2 + 1)).parallel().forEach(i -> {
             Chunk chunk = new Chunk(minX + i % (radius * 2 + 1) * 16, minZ + i / (radius * 2 + 1) * 16);
-            builder.build(() -> chunk, chunk.minX, chunk.minZ, mood);
+            builder.build(() -> chunk, chunk.minX, chunk.minZ, mood, spawners);
         });
     }
 

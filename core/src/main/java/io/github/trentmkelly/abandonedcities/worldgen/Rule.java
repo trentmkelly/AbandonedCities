@@ -47,7 +47,9 @@ public enum Rule {
     /** Whether the game's own end cities are still there too. Can be changed later. */
     VANILLA_END_CITIES(true),
     /** How much of a city is broken, as in {@link Mood}. Can be changed later, and only matters while a chunk is generated. */
-    DAMAGE(Mood.RUINED, Mood.WHOLE, Mood.RUBBLE);
+    DAMAGE(Mood.RUINED, Mood.WHOLE, Mood.RUBBLE),
+    /** How many mob spawners a building of ordinary size has. Can be changed later, and only matters while a chunk is generated. */
+    SPAWNERS(0, 0, 10);
 
     /**
      * What there was before {@link #DAMAGE}: yes or no. Files and worlds that say no want none at all. The game has to know it for as long
