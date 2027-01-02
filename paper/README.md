@@ -81,8 +81,8 @@ after a restart. The repair switches `repairable_sun` and `mendable_end_cities` 
 
 ## How the port works
 
-The `planner` module remains the only implementation of the layouts, buildings and drawings. The plugin compiles
-the same `common` sources as the loaders, excluding mixins. `CityGenerator` lets Paper build the terrain, supplies
+The `planner` module remains the only implementation of the layouts, buildings and drawings, and `core` of what
+happens in the game. The plugin compiles the same `common` sources as the loaders, excluding mixins. `CityGenerator` lets Paper build the terrain, supplies
 the city's biomes and calls `CityWorld.build` in the last terrain callback. `CityDecorations` runs Paper's own
 decoration pass with extra placement filters for lakes, dungeons and geodes. It shares the mod's exclusion checks.
 `PaperMaps` adapts item storage and display. The same map readers, `Suns` and `Mending` run on all three platforms.

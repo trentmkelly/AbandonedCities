@@ -150,10 +150,13 @@ specialty building drew into it, such as a survivors' camp, stays.
 | Module | What it is |
 |---|---|
 | `planner` | Decides where cities go, who they were and how they are laid out (`planner` package), then turns that into blocks, one chunk at a time (`builder` package). Plain Java, no Minecraft code. |
-| `common` | Connects the two to Minecraft: reads its terrain, writes its chunks. Compiled against vanilla. |
+| `core` | Everything the mod does in the game, such as placing chunks, filling maps and mending cities. Also plain Java: it knows the game only through the interfaces in its package `game`. |
+| `common` | Provides those interfaces for 26.4.1, and holds the data and textures of all versions. Compiled against vanilla. |
 | `fabric`, `neoforge` | Entry points for the 26.4.1 loaders. |
-| [`neoforge121`](neoforge121/README.md) | Minecraft 1.21.1 bindings for the same planner, builder, maps and repairs. |
+| [`neoforge121`](neoforge121/README.md) | Provides the same interfaces for Minecraft 1.21.1 with NeoForge. |
 | `paper` | Paper plugin, server events and vanilla items. Compiles the same `common` code with Paper hooks in place of mixins. |
+
+[docs/versions.md](docs/versions.md) explains how to support another version of the game.
 
 ## Planner rules
 
@@ -191,18 +194,18 @@ specialty building drew into it, such as a survivors' camp, stays.
 - Hidden cities are built by `HiddenSite` in a cavern whose shape is `Hollow`. `HiddenRail` lays the line to them; where the city above has no station to begin in, it ends below a rock fall and
   only the wells are left. `Mood` holds both choices, damaged or not and long ago or just now, and may never change where anything is.
 - The game cannot light a cavern from one place: light fades by one level with each block. So the sun (`Lantern`) is only what people see. The light itself hangs in the air as invisible light blocks, eight apart,
-  and in the biome `hidden_city`. Dark districts are `hidden_city_dark`, which is where monsters are. `Suns` in `common` turns one into the other, chunk by chunk, using the same functions that built the city.
+  and in the biome `hidden_city`. Dark districts are `hidden_city_dark`, which is where monsters are. `Suns` in `core` turns one into the other, chunk by chunk, using the same functions that built the city.
 - Cities in the End fit the land, never the other way round. `IslandMap` finds the islands of a city and how far every place is from the edge. `Crossings` picks which of them to join with what kind of
   bridge (`Span`), `Lanes` lays streets that climb no more than half a block at a time, and `BrokenLayout` settles buildings along them, over the edge and below it. `BrokenSite` draws the whole city, and `Shatter` then
   cuts parts of it into pieces and moves them. A test walks the whole city and into every house, and another one goes from the ruin to every place that is needed to mend it.
-- Each third of such a city can be whole or not. `Mending` in `common` asks the same functions for both states and changes only what differs, so a mended city is the same, block for block, as one that never broke.
+- Each third of such a city can be whole or not. `Mending` in `core` asks the same functions for both states and changes only what differs, so a mended city is the same, block for block, as one that never broke.
   It leaves alone whatever players changed.
 - Damage comes from how the city ended and follows from the structure: corners give way, floors sag, panes break whole.
 
 ## Commands
 
 ```
-./gradlew :planner:test
+./gradlew :planner:test :core:test
 ./gradlew :planner:renderMaps -Pseed=1        # writes to maps/
 ./gradlew :planner:renderCityMaps -Pseed=1    # the maps players find, also in maps/
 ./gradlew :planner:renderRegionMaps -Pseed=1  # and the regional ones
@@ -210,6 +213,7 @@ specialty building drew into it, such as a survivors' camp, stays.
 ./gradlew :fabric:build :neoforge:build
 ./gradlew :neoforge121:build                 # Minecraft 1.21.1, Java 21
 ./gradlew :paper:jar
+CI=true ./gradlew :fabric:runExam -Peula=true  # tries everything out on a real server, see docs/versions.md
 CI=true ./gradlew :fabric:runClient           # play it; CI=true is explained below
 ```
 
