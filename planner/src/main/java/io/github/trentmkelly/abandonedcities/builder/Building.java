@@ -730,10 +730,22 @@ final class Building implements Structure {
         return decay.intact || decay.lights > 0.1 && decay.roll(x, y, z) < decay.lights * 0.5;
     }
 
+    /** Whether the doorway here lies inside the building and leads from one room to another. Without one there is no wall either. */
+    private boolean isPassable(int x, int z, int dx, int dz, int storey) {
+        for (int step = -1; step <= 1; step++) {
+            int d = depthAt(x + dx * step, z + dz * step);
+            if (d <= 1 + inset[storey] || courtyard && d >= COURTYARD) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private String inside(int x, int y, int z, int d, int storey, int rel) {
         int alongX = Math.floorMod(x + roomShift, roomSize);
         int alongZ = Math.floorMod(z + roomShift * 2, roomSize);
-        boolean partition = rooms && (alongX == 0 || alongZ == 0) && !inCore(x, z, 1) && !(shop && storey == 0);
+        boolean partition = rooms && (alongX == 0 && isPassable(x, z - alongZ + 3, 1, 0, storey) || alongZ == 0 && isPassable(x - alongX + 3, z, 0, 1, storey))
+                && !inCore(x, z, 1) && !(shop && storey == 0);
         int fromDoor = Math.abs(x - doorX) + Math.abs(z - doorZ);
         if (partition && !(storey == 0 && fromDoor <= 3)) {
             boolean doorway = (alongX == 3 || alongZ == 3) && rel < 2;

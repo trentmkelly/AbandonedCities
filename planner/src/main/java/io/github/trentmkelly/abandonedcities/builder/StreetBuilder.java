@@ -311,6 +311,9 @@ final class StreetBuilder {
             if (block == null) {
                 if (y == ground) {
                     canvas.set(x, y, z, monument ? decay.wear(palette.paving().getFirst(), x, y, z) : ground < sea ? "dirt" : "grass_block");
+                } else if (y > ground && y >= sea && y < canvas.surface(x, z)) {
+                    // A hill that stood where nobody drew anything
+                    canvas.set(x, y, z, AIR);
                 }
                 continue;
             }

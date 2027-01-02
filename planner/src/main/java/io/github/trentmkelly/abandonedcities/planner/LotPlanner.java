@@ -10,7 +10,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Paints the streets onto a grid, then splits whatever land they enclose into lots. Splits are square to the world,
@@ -23,6 +25,8 @@ final class LotPlanner {
     private static final int VERGE = 4;
     /** Shortest side of anything that is worth building, in cells. */
     private static final int LEAST_SIDE = 3;
+    /** The most storeys for a building whose narrowest part is {@link #LEAST_SIDE} cells wide, one more, and so on. Wider ones may be as tall as they like. */
+    private static final int[] TALLEST = {2, 5, 9};
     private static final int MAX_LOTS = Short.MAX_VALUE - 1;
 
     private final CityPlan plan;
@@ -308,9 +312,9 @@ final class LotPlanner {
             cells[i] = id;
             total += plan.heightAt(x(i), z(i));
         }
-        if (storeys > 0 && use != Use.LANDMARK && !build(lot, use, box, id)) {
-            use = Use.YARD;
-            storeys = 0;
+        if (storeys > 0 && use != Use.LANDMARK) {
+            storeys = build(lot, use, storeys, box, id);
+            use = storeys == 0 ? Use.YARD : use;
         }
         int ground = (int) Math.round(total / lot.length);
         lots.add(new Lot(use, district, plan.minX() + box[0] * CELL, plan.minZ() + box[1] * CELL,
@@ -318,8 +322,8 @@ final class LotPlanner {
                 fit(storeys, use, box, ground), ground, landmark));
     }
 
-    /** Marks the part of a lot that its building covers. False if there is no room for one with anything inside. */
-    private boolean build(int[] lot, Use use, int[] box, short id) {
+    /** Marks the part of a lot that its building covers. Returns how many storeys it can carry, 0 if there is no room for one with anything inside. */
+    private int build(int[] lot, Use use, int storeys, int[] box, short id) {
         int gap = switch (use) {
             case HOUSE -> 2;
             case WAREHOUSE -> 1;
@@ -335,23 +339,59 @@ final class LotPlanner {
                 house = largest(lot, box, maxWidth, maxDepth, 1, id);
             }
             if (house == null) {
-                return false;
+                return 0;
             }
             for (int cz = house[1]; cz <= house[3]; cz++) {
                 for (int cx = house[0]; cx <= house[2]; cx++) {
                     built[cx + cz * size] = true;
                 }
             }
-            return true;
+            return storeys;
         }
-        int[] covered = inner.length == 0 ? lot : inner;
-        if (Arrays.stream(covered).noneMatch(i -> rowFits(i % size, i % size + LEAST_SIDE - 1, i / size, i / size + LEAST_SIDE - 1, covered == lot ? 0 : gap, id))) {
-            return false;
+        // Landmarks leave strips of land around them. Whatever is too narrow for rooms becomes part of the yard
+        int most = LEAST_SIDE;
+        while (most < LEAST_SIDE + TALLEST.length && storeys > TALLEST[most - LEAST_SIDE]) {
+            most++;
         }
-        for (int i : covered) {
-            built[i] = true;
+        for (int side = Math.max(most, LEAST_SIDE + 1); side >= LEAST_SIDE; side--) {
+            int[] covered = solid(inner.length == 0 ? lot : inner, side, inner.length == 0 ? 0 : gap, id);
+            if (covered.length > 0) {
+                for (int i : covered) {
+                    built[i] = true;
+                }
+                return side - LEAST_SIDE < TALLEST.length ? Math.min(storeys, TALLEST[side - LEAST_SIDE]) : storeys;
+            }
         }
-        return true;
+        return 0;
+    }
+
+    /** The largest connected part of some land that is nowhere narrower than this. */
+    private int[] solid(int[] land, int side, int gap, short id) {
+        Set<Integer> wide = new LinkedHashSet<>();
+        for (int i : land) {
+            int cx = i % size;
+            int cz = i / size;
+            if (rowFits(cx, cx + side - 1, cz, cz + side - 1, gap, id)) {
+                for (int n = 0; n < side * side; n++) {
+                    wide.add(i + n % side + n / side * size);
+                }
+            }
+        }
+        List<Integer> best = List.of();
+        while (!wide.isEmpty()) {
+            List<Integer> part = new ArrayList<>();
+            part.add(wide.iterator().next());
+            wide.remove(part.getFirst());
+            for (int n = 0; n < part.size(); n++) {
+                for (int step : new int[]{-1, 1, -size, size}) {
+                    if (wide.remove(part.get(n) + step)) {
+                        part.add(part.get(n) + step);
+                    }
+                }
+            }
+            best = part.size() > best.size() ? part : best;
+        }
+        return toArray(best);
     }
 
     /** The largest rectangle that keeps this far from the edge of the lot, close to the middle if there are several. Null if all are too narrow. */
