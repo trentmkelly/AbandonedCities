@@ -1,6 +1,8 @@
 package io.github.trentmkelly.abandonedcities.mixin;
 
+import io.github.trentmkelly.abandonedcities.vanilla.Cities;
 import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.LakeFeature;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,8 +16,9 @@ abstract class LakeFeatureMixin {
 
     @Inject(method = "place", at = @At("HEAD"), cancellable = true)
     private void abandonedcities$skip(FeaturePlaceContext<?> context, CallbackInfoReturnable<Boolean> info) {
-        CityWorld cities = CityWorld.of(context.level().getLevel());
-        if (cities != null && cities.isInTheWay(context.origin())) {
+        CityWorld cities = Cities.of(context.level().getLevel());
+        BlockPos pos = context.origin();
+        if (cities != null && cities.isInTheWay(pos.getX(), pos.getY(), pos.getZ())) {
             info.setReturnValue(false);
         }
     }

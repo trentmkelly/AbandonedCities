@@ -20,7 +20,7 @@ The [game rules](../README.md#settings) are in the **Miscellaneous** category on
 
 All three dimensions use the same city plans and building designs as the newer release. Terrain varies between game versions, so locations and individual blocks can differ. The maps, villager trades, custom loot, hidden-city lights and End repairs are included.
 
-- [Materials](src/main/java/io/github/trentmkelly/abandonedcities/legacy/Materials.java) substitutes blocks available in this version. For example, pale oak becomes birch, copper bars become iron bars, and coloured concrete stairs use stairs of a similar colour. A few decorations have different shapes.
+- Blocks this version does not have are replaced with [stand-ins](../core/src/main/resources/abandonedcities/stand_ins.json). For example, pale oak becomes birch, copper bars become iron bars, and coloured concrete stairs use stairs of a similar colour. A few decorations have different shapes.
 - Allays take the place of copper golems. Nautiluses are absent. The loot tables use older equipment where necessary, including diamond swords for spears.
 - Biome colours, sounds, spawn lists and particles use the 1.21.1 biome format. Some visual effects differ.
 
@@ -28,6 +28,8 @@ All three dimensions use the same city plans and building designs as the newer r
 
 Run `CI=true ./gradlew :neoforge121:build` from the repository root. Gradle selects a Java 21 toolchain for this module. The output is under `neoforge121/build/libs/`. Use `:neoforge121:runClient` or `:neoforge121:runServer` to play in development.
 
-The module compiles the existing planner and builder directly. [shared.gradle](shared.gradle) adapts Minecraft API names and signatures in a generated copy of the shared sources under `build/`. [resources.gradle](resources.gradle) converts the existing biome, loot and trade definitions. Keep gameplay changes in `planner` and `common`. Version-specific mixins, registrations and format conversions live here.
+The module compiles `planner` and `core` directly, which hold everything that is the same in every version. The package `vanilla` provides what
+they need from the game, with the same classes as the one in `common`. [resources.gradle](resources.gradle) converts the biomes, loot and
+trades of the newest version during the build.
 
-The build runs [MaterialsTest](src/test/java/io/github/trentmkelly/abandonedcities/builder/MaterialsTest.java) against the 1.21.1 block registry. It checks rotated designs, palettes and weathered materials before the generator can fall back to air. Run `./gradlew :planner:test` for the shared generation tests.
+`CI=true ./gradlew :neoforge121:runExam -Peula=true` tries everything out on a real server. See [how versions are supported](../docs/versions.md).

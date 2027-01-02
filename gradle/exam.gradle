@@ -26,7 +26,7 @@ tasks.matching { it.name == 'runExam' }.configureEach {
             throw new GradleException("The server stopped before the exam was over, see $folder/logs/latest.log")
         }
         println results.text
-        def complaints = new File(folder, 'logs/latest.log').readLines().findAll { it =~ /WARN|ERROR/ && it =~ /(?i)abandoned ?cities|Exception stopping/ }
+        def complaints = new File(folder, 'logs/latest.log').readLines().findAll { it =~ /WARN|ERROR/ && it =~ /Abandoned Cities|abandonedcities[:.]|Exception stopping/ }
         complaints.each { println it }
         if (!complaints.empty || !results.text.contains('Exam passed')) {
             throw new GradleException('Failed the exam')

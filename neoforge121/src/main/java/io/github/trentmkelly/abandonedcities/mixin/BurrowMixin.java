@@ -1,6 +1,8 @@
 package io.github.trentmkelly.abandonedcities.mixin;
 
+import io.github.trentmkelly.abandonedcities.vanilla.Cities;
 import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.GeodeFeature;
 import net.minecraft.world.level.levelgen.feature.MonsterRoomFeature;
@@ -15,8 +17,9 @@ abstract class BurrowMixin {
 
     @Inject(method = "place", at = @At("HEAD"), cancellable = true)
     private void abandonedcities$skip(FeaturePlaceContext<?> context, CallbackInfoReturnable<Boolean> info) {
-        CityWorld cities = CityWorld.of(context.level().getLevel());
-        if (cities != null && cities.isBesideHidden(context.origin())) {
+        CityWorld cities = Cities.of(context.level().getLevel());
+        BlockPos pos = context.origin();
+        if (cities != null && cities.isBesideHidden(pos.getX(), pos.getY(), pos.getZ())) {
             info.setReturnValue(false);
         }
     }

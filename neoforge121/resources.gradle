@@ -1,20 +1,24 @@
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 
-// Reuse the authored spawn weights, colors, trading offers and loot rolls. In 1.21.1
-// biome visuals are flat fields and loot entries use a list of functions.
+// Writes the data of the newest version the way 1.21.1 wants it, so that there is only one copy to take care of: what biomes
+// look and sound like are plain fields, entries of loot tables have a list of functions, and trades are no data at all.
+// For items that this version does not have, the list of stand-ins says what to use. The exam finds whatever it cannot read.
 def data = tasks.register('legacyResources') {
     def source = rootProject.file('common/src/main/resources')
+    def standIns = rootProject.file('core/src/main/resources/abandonedcities/stand_ins.json')
+    inputs.file standIns
     def output = layout.buildDirectory.dir('generated/resources/legacy')
     inputs.dir source
     outputs.dir output
     doLast {
         def destination = output.get().asFile
         destination.deleteDir()
-        def substitutions = [
-            copper_pickaxe: 'stone_pickaxe', diamond_nautilus_armor: 'diamond_horse_armor',
-            diamond_spear: 'diamond_sword', iron_chain: 'chain'
-        ]
+        def items = new JsonSlurper().parse(standIns).items.collectEntries { [(it[0].replace('*', '(.*)')): it[1].replace('*', '$1')] }
+        def known = { String id ->
+            def line = items.find { pattern, instead -> id ==~ 'minecraft:' + pattern }
+            line ? id.replaceFirst('minecraft:' + line.key, 'minecraft:' + line.value) : id
+        }
         def tradeOffers = []
         source.eachFileRecurse { file ->
             if (!file.name.endsWith('.json')) return
@@ -36,10 +40,7 @@ def data = tasks.register('legacyResources') {
             } else if (path.contains('/loot_table/')) {
                 json.pools.each { pool ->
                     pool.entries.each { entry ->
-                        if (entry.name?.startsWith('minecraft:')) {
-                            def replacement = substitutions[entry.name.substring(10)]
-                            if (replacement) entry.name = 'minecraft:' + replacement
-                        }
+                        if (entry.name) entry.name = known(entry.name)
                         def modifier = entry.remove('modifier')
                         if (modifier) {
                             entry.functions = (modifier instanceof List ? modifier : [modifier]).collect { op ->
@@ -80,7 +81,9 @@ def data = tasks.register('legacyResources') {
             dest.parentFile.mkdirs()
             dest.setText(JsonOutput.toJson(json), 'UTF-8')
         }
-        new File(destination, 'abandonedcities-trades.json').setText(JsonOutput.toJson(tradeOffers), 'UTF-8')
+        tradeOffers.each { offer -> [offer.wants, offer.gives].each { it.id = known(it.id) } }
+        new File(destination, 'abandonedcities').mkdirs()
+        new File(destination, 'abandonedcities/trades.json').setText(JsonOutput.toJson(tradeOffers), 'UTF-8')
     }
 }
 

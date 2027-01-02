@@ -109,6 +109,12 @@
     ["packed_ice_bricks", "packed_ice"],
     ["packed_ice_brick_*", "prismarine_*"]
   ],
+  "items": [
+    ["copper_pickaxe", "stone_pickaxe"],
+    ["diamond_nautilus_armor", "diamond_horse_armor"],
+    ["*_spear", "*_sword"],
+    ["iron_chain", "chain"]
+  ],
   "mobs": [
     ["copper_golem", "allay"]
   ]
