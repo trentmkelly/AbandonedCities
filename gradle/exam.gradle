@@ -1,7 +1,7 @@
 // Adds to the run 'exam' of a project, which is a server that tries out everything a version of the game has to provide for the mod:
 //   ./gradlew :fabric:runExam -Peula=true
 // It always starts with a new world, except with -Pagain, which shows whether the last one is remembered. See the class Exam.
-// On Fabric, -Psites builds one great site of each kind from end to end, to take pictures of.
+// On Fabric and on 1.21.1, -Psites builds one great site of each kind from end to end, to take pictures of.
 // So does -Pat=100,-200 with the land around that position. -Pseed=77 tries it in another world.
 // -Pdamage=6 tries it with another damage than the usual one.
 def folder = layout.buildDirectory.dir('exam').get().asFile

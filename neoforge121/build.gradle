@@ -10,7 +10,10 @@ def neoVersion = '21.1.269'
 neoForge {
     version = neoVersion
     runs {
-        client { client() }
+        client {
+            client()
+            gameDirectory = this.file('runs/client')
+        }
         server {
             server()
             programArgument '--nogui'
@@ -19,6 +22,8 @@ neoForge {
             server()
             programArgument '--nogui'
             systemProperty('abandonedcities.exam', 'true')
+            systemProperty('abandonedcities.exam.sites', "${providers.gradleProperty('sites').present}")
+            systemProperty('abandonedcities.exam.at', providers.gradleProperty('at').getOrElse(''))
             jvmArgument '-Xmx3G'
             gameDirectory = this.mkdir(this.file('build/exam'))
         }
