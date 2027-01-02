@@ -112,6 +112,8 @@ class WorldBuilderTest {
         int buildings = 0;
         int entered = 0;
         int climbed = 0;
+        int floor = 0;
+        int walked = 0;
         for (long seed = 1; seed <= 3; seed++) {
             Place place = Place.of(realm, seed);
             for (City city : place.cities) {
@@ -136,10 +138,23 @@ class WorldBuilderTest {
                     buildings++;
                     entered += isReached(building, reached, 0) ? 1 : 0;
                     climbed += isReached(building, reached, building.storeys() - 1) ? 1 : 0;
+                    for (int storey = 0; storey < building.storeys(); storey++) {
+                        int feet = building.floorOf(storey) * 2;
+                        for (int x = lot.minX(); x <= lot.maxX(); x++) {
+                            for (int z = lot.minZ(); z <= lot.maxZ(); z++) {
+                                if (building.stands(x, feet, z, storey) && world.stands(x, feet, z) && world.clear(x, z, feet, 4)) {
+                                    floor++;
+                                    walked += reached.contains(TestWorld.key(x, feet, z)) ? 1 : 0;
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
         System.out.printf("Of %d buildings, %d can be entered and %d climbed to the top floor%n", buildings, entered, climbed);
+        System.out.printf("%.1f%% of their floors can be walked on%n", 100.0 * walked / floor);
+        assertTrue(!intact || walked > floor * 0.97, walked + " of " + floor + " blocks of floor can be reached, so some rooms have no door");
         assertTrue(entered > buildings * 0.95, entered + " of " + buildings + " can be entered");
         assertTrue(climbed > buildings * 0.93, climbed + " of " + buildings + " can be climbed");
     }
@@ -278,6 +293,51 @@ class WorldBuilderTest {
         System.out.printf("%d of %d stations can be reached%n", reachable, stations);
         assertTrue(stations > least, "Only " + stations + " stations to test with");
         assertTrue(reachable > stations * 0.9, reachable + " of " + stations + " can be reached");
+    }
+
+    /** Some land is far wilder than any plan could know. Seen in a windswept savanna, where slices of a mountain stood between the houses. */
+    @Test
+    void peaksNobodyExpectedAreGone() {
+        Place calm = Place.of(1);
+        Terrain wild = new Terrain() {
+            @Override
+            public double height(int x, int z) {
+                return calm.terrain.height(x, z) + (Math.floorMod(x, 40) < 20 || Math.floorMod(z, 40) < 20 ? 90 : 0);
+            }
+
+            @Override
+            public double temperature(int x, int z) {
+                return calm.terrain.temperature(x, z);
+            }
+
+            @Override
+            public double moisture(int x, int z) {
+                return calm.terrain.moisture(x, z);
+            }
+
+            @Override
+            public int seaLevel() {
+                return calm.terrain.seaLevel();
+            }
+        };
+        int columns = 0;
+        for (City city : calm.cities) {
+            Site site = calm.site(city);
+            TestWorld world = new Place(wild, calm.planner, calm.cities).build(city.x(), city.z(), 6);
+            for (int x = world.minX; x < world.minX + world.size; x++) {
+                for (int z = world.minZ; z < world.minZ + world.size; z++) {
+                    // Walls of ordinary buildings may be of plain stone themselves
+                    Lot lot = site.layout.lots().lotAt(x, z);
+                    boolean walls = lot != null && site.layout.lots().isBuilt(x, z) && site.structure(lot) instanceof Building;
+                    if (!walls && site.ground.influence(x + 0.5, z + 0.5) >= 1) {
+                        int y = (int) calm.terrain.height(x, z) + 60;
+                        assertTrue(!world.at(x, y, z).equals("stone"), city.identity().name() + ": a mountain is left at " + x + " " + y + " " + z);
+                        columns++;
+                    }
+                }
+            }
+        }
+        assertTrue(columns > 100000, "Only looked at " + columns + " columns");
     }
 
     @Test
