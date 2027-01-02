@@ -74,6 +74,8 @@ final class Tags {
         content.addProperty("color", "#%06x".formatted(lettering.colour()));
         content.addProperty("bold", true);
         display.putString("text", content.toString());
+        // This version complains in the log if it has to guess
+        display.putString("alignment", "center");
         display.putInt("line_width", 1000);
         display.putInt("background", 0);
         display.putFloat("view_range", 2);
