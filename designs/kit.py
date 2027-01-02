@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESOURCES = os.path.join(ROOT, "planner/src/main/resources/abandonedcities")
 
 # Where the data of each world lies
-WORLDS = {"overworld": "", "town": "town", "outpost": "outpost", "nether": "nether", "deep": "deep", "hidden": "hidden", "end": "end"}
+WORLDS = {"overworld": "", "town": "town", "outpost": "outpost", "nether": "nether", "deep": "deep", "hidden": "hidden", "end": "end", "site": "site"}
 
 
 def output(world):
@@ -60,6 +60,10 @@ LIFE = ["villager", "pillager", "vindicator", "iron_golem", "allay", "cat", "wol
         "guardian", "elder_guardian", "drowned", "copper_golem", "shulker", "endermite"]
 JOBS = ["none", "armorer", "butcher", "cartographer", "cleric", "farmer", "fisherman", "fletcher", "leatherworker", "librarian", "mason", "shepherd",
         "toolsmith", "weaponsmith"]
+
+# What can be marked on a plot of a great site, for the mod to join up with its surroundings. Those in WALKED must be within reach on foot
+MARKS = ["arrival", "road", "path", "tunnel", "switch", "wire", "rail", "pipe", "belt", "cable"]
+WALKED = ["road", "path", "tunnel", "switch"]
 
 UNSEEN = {"waterlogged", "persistent", "distance", "powered", "occupied", "note", "instrument", "triggered", "enabled", "signal_fire", "rotation", "has_book", "power", "moisture", "age", "stage", "lit"}
 
@@ -143,9 +147,10 @@ class Design:
     """A square plot, `size` blocks wide. Landmarks get their size from landmarks.json; monuments choose one. Whatever
     belongs in the Nether says so with `world="nether"`, what belongs in small towns with `world="town"`, and where people still live
     with `world="outpost"`, together with a type and a size. In the sunken city, `world="deep"`, whatever is not drawn is water. In the hidden city it says `world="hidden"`, and in the End
-    `world="end"`."""
+    `world="end"`. Parts of great sites say `world="site"` and choose a size. Only they can have a `cliff=(row, drop)`, where the land north of
+    that row lies `drop` layers lower, and a `sea=row`, where whatever is not drawn north of that row, from layer 0 down, is water."""
 
-    def __init__(self, id, name, type=None, size=None, entrance=None, monument=False, world="overworld"):
+    def __init__(self, id, name, type=None, size=None, entrance=None, monument=False, world="overworld", cliff=None, sea=0):
         self.id, self.name, self.monument, self.world = id, name, monument, world
         self.type = type or re.sub(r"_\d+$", "", id)
         if size is None:
@@ -154,6 +159,10 @@ class Design:
         self.size = size
         self.entrance = size // 2 if entrance is None else entrance
         self.blocks = {}
+        if (cliff or sea) and world != "site":
+            raise ValueError("Only great sites have cliffs and open sea")
+        self.cliff, self.sea = cliff, size if sea is True else sea
+        self.marks = []
         self.random = random.Random(id)
 
     # ---- Placing blocks. `block` may also be a function of x, y, z that returns a
@@ -326,6 +335,17 @@ class Design:
         """A holder for one of the crystals that keep the sun of the hidden city alight. Only its temple has them, numbered from 0 to 6."""
         self.set(x, y, z, f"socket:{number}")
 
+    def mark(self, x, y, z, kind, facing=None, number=0):
+        """Remembers a place where the mod will join something on, in great sites only. It draws nothing. `facing` is the way out of the plot.
+        Kinds: see MARKS. For those people walk through, y is the layer their feet are in."""
+        if self.world != "site" or kind not in MARKS or facing not in (None, *SIDES):
+            raise ValueError(f"No mark {kind} facing {facing}; there are {MARKS}, in great sites only")
+        self.marks.append({"kind": kind, "x": x, "y": y, "z": z, "facing": facing, "number": number})
+
+    def arrival(self, x, y, z):
+        """Where people come in, if not from the south edge at `entrance`: their feet are in this block. The check walks from here."""
+        self.mark(x, y, z, "arrival")
+
     def stairwell(self, top, core="accent", step="trim"):
         """The winding stairs of a building that hangs below an island: five wide, around the middle of the plot, from layer 0 up to layer `top`,
         which must be the highest one of the design. The mod goes on with them through the rock up to the street. Once round is eight layers,
@@ -438,18 +458,19 @@ class Design:
     def is_wet(self, at):
         """True for water, whether it is alone or shares its place with something."""
         block = self.get(*at)
-        return at[1] > 0 if block is None else block == "water" or "waterlogged=true" in block
+        return (at[1] <= 0 and at[2] < self.sea if self.world == "site" else at[1] > 0) if block is None else block == "water" or "waterlogged=true" in block
 
     def soak(self):
         """Lets water into every stair, slab, fence and the like that it can reach."""
-        queue = [at for at, block in self.blocks.items() if HOLDS_WATER.search(split(block)[0]) and any(self.is_wet(beside) for beside in neighbours(at))]
+        deep = lambda at: self.world == "deep" or at[1] <= 0
+        queue = [at for at, block in self.blocks.items() if deep(at) and HOLDS_WATER.search(split(block)[0]) and any(self.is_wet(beside) for beside in neighbours(at))]
         while queue:
             at = queue.pop()
             name, state = split(self.blocks[at])
             if state.get("waterlogged") == "true":
                 continue
             self.blocks[at] = join(name, {**state, "waterlogged": "true"})
-            queue += [beside for beside in neighbours(at) if beside in self.blocks and HOLDS_WATER.search(split(self.blocks[beside])[0])]
+            queue += [beside for beside in neighbours(at) if beside in self.blocks and deep(beside) and HOLDS_WATER.search(split(self.blocks[beside])[0])]
 
     def hold(self):
         """Takes away what hangs from nothing, because the game would drop it sooner or later. Leaves do not hold vines, but moss does."""
@@ -476,9 +497,9 @@ class Design:
         empty = "water" if self.world == "deep" else "air"
         self.blocks = {at: block for at, block in self.blocks.items() if block != empty or at[1] <= 0}
         self.connect()
-        if self.world in ("hidden", "end"):
+        if self.world in ("hidden", "end", "site"):
             self.hold()
-        if self.world == "deep":
+        if self.world == "deep" or self.sea:
             self.soak()
         from check import check
         errors = check(self)
@@ -500,6 +521,7 @@ class Design:
                         runs.append([number, 1])
         drawing = {"name": self.name, "type": self.type, "size": self.size, "bottom": low, "height": high - low + 1, "entrance": self.entrance,
                    "blocks": names, "cells": " ".join(str(n) if r == 1 else f"{n}*{r}" for n, r in runs)}
+        drawing.update({key: value for key, value in (("cliff", self.cliff), ("sea", self.sea), ("marks", self.marks)) if value})
         os.makedirs(output(self.world), exist_ok=True)
         path = os.path.join(output(self.world), self.id + ".json")
         with open(path, "w") as file:

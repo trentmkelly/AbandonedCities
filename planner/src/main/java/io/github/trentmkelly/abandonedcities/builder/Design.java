@@ -27,7 +27,16 @@ import java.util.stream.Collectors;
 final class Design {
 
     /** What the files hold. {@code cells} lists blocks by number, by x, then z, then y, as {@code number*repeats}. */
-    private record Drawing(String name, String type, int size, int bottom, int height, int entrance, List<String> blocks, String cells) {
+    private record Drawing(String name, String type, int size, int bottom, int height, int entrance, List<String> blocks, String cells,
+                           int[] cliff, int sea, List<Mark> marks) {
+    }
+
+    /**
+     * A place on the plot of a great site where something joins on, such as a power line, a railway or a tunnel.
+     *
+     * @param facing  the way out of the plot, or null
+     */
+    record Mark(String kind, int x, int y, int z, String facing, int number) {
     }
 
     private record Index(List<String> landmarks, List<String> monuments) {
@@ -51,6 +60,12 @@ final class Design {
     final int top;
     /** Where along the front visitors come in. */
     final int entrance;
+    /** North of this row of a great site the land lies {@link #drop} layers lower. 0 if it does not. */
+    final int cliff;
+    final int drop;
+    /** North of this row of a great site there is open sea up to layer 0. */
+    final int sea;
+    final List<Mark> marks;
 
     private final short[] cells;
     /** Block names for each number of clockwise quarter turns. The first is null, for nothing. */
@@ -64,6 +79,10 @@ final class Design {
         this.bottom = drawing.bottom;
         this.top = drawing.bottom + drawing.height;
         this.entrance = drawing.entrance;
+        this.cliff = drawing.cliff == null ? 0 : drawing.cliff[0];
+        this.drop = drawing.cliff == null ? 0 : drawing.cliff[1];
+        this.sea = drawing.sea;
+        this.marks = drawing.marks == null ? List.of() : List.copyOf(drawing.marks);
         this.cells = new short[size * size * drawing.height];
         int next = 0;
         for (String run : drawing.cells.split(" ")) {

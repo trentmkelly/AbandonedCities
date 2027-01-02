@@ -11,6 +11,7 @@
                        and in the End: pale violet straw dark
     --walls 1          another pair of wall blocks from the same city
     --ending fire      ruined, by one of: flood quarantine fire exodus siege sand freeze overgrown; or intact, with the lights on
+    --bare             without the land and the sea around and below, to see shafts, legs and cellars of great sites from outside
     --out FILE         where to put the picture (printed at the end)
 """
 import argparse
@@ -98,6 +99,7 @@ def main():
     parser.add_argument("--city", help="red_brick, or nether_brick for what belongs in the Nether")
     parser.add_argument("--walls", default="0")
     parser.add_argument("--ending", default="new")
+    parser.add_argument("--bare", action="store_true")
     parser.add_argument("--out")
     options = parser.parse_args()
     classes = compile_renderer()
@@ -117,17 +119,17 @@ def main():
         shots = [f"Layer {f:g}, north is up:{size / 2},{f + 4 + height:.1f},{size / 2 + 0.01},180,89.9,{int(f) + 4}" for f in options.floors]
         name = "floors"
     else:
-        shots = views(size, top, number("bottom") - 1 if re.search(r'"type":"(rim|dock|hanging)"', head) and world == "end" else 0)
+        shots = views(size, top, number("bottom") - 1 if re.search(r'"type":"(rim|dock|hanging)"', head) and world == "end" or options.bare else 0)
         name = "outside"
     columns = 1 if len(shots) == 1 else 2
     width, tall = (900, 900) if options.floors else (960, 640)
     if columns == 1:
         width, tall = width * 4 // 3, tall * 4 // 3
     out = os.path.abspath(options.out or os.path.join(PICTURES, f"{options.design}-{name}.png"))
-    # Two pictures at a time are plenty for one computer
-    slot = open(os.path.join(PICTURES, f"slot{os.getpid() % 2}.lock"), "w")
+    # Three pictures at a time are plenty for one computer
+    slot = open(os.path.join(PICTURES, f"slot{os.getpid() % 3}.lock"), "w")
     fcntl.flock(slot, fcntl.LOCK_EX)
-    subprocess.run([java("java"), "-Xmx500m", "-XX:ActiveProcessorCount=6", "-Djava.awt.headless=true", "-cp", classes + os.pathsep + gson(),
+    subprocess.run([java("java"), "-Xmx900m", "-XX:ActiveProcessorCount=6", "-Djava.awt.headless=true", f"-Dbare={str(options.bare).lower()}", "-cp", classes + os.pathsep + gson(),
                     "io.github.trentmkelly.abandonedcities.builder.RenderDesign", client(), file, out, options.city or {"nether": "nether_brick", "deep": "white", "hidden": "tuff", "end": end_city(head)}.get(world, "red_brick"), options.walls, options.ending,
                     str(columns), str(width), str(tall), *shots], check=True)
     print(out)

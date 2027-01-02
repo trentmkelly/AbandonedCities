@@ -395,3 +395,54 @@ it happened, and never fell. **Nothing in the game ever says what happened.** Sh
 - The three ages follow the way from there to the far side of the city.
 - Warm Crystals, the same as below the ground, fit into three sockets around the needle, and each makes a third of the city whole. The three in the city lie in the chests that take the most finding.
 - Where the city is whole, its endermen can bear to be looked at (`EndermanMixin`).
+
+## Great sites
+
+`Design("turbine_hall", "Turbine hall", size=65, world="site")`, in `designs/site/landmarks/` (add two `..` to the path of `kit`). Far outside the cities lie the places that fed them: a pit, a power station, a platform at sea. The mod
+makes the earthworks and whatever is long and follows the land: the pit, the dam wall, tunnels, roads, tracks, wires and pipes. What stands on them is drawn here, one plot at a time, and has to fit its neighbours. Everything in the general part holds
+(front to the south, layer 0 is the ground, draw it whole and let the mod ruin it), and:
+
+- **Scale is the point.** These are the largest things in the world. Say it with contrast: a door, a railing, a lunch table next to a machine as large as a house. Simple masses, seen from far away, with the detail where people walked.
+- **Something worth doing on foot.** A climb, a way through the machine, a shortcut, a view, a way down. At least two ways through every large place. Whoever gets to the top or the bottom should be glad they did.
+- **People worked here**: lockers, mugs, a dartboard, a chair by the only window. Practical things lie where somebody would have used them. One small trace per place of the last ordinary shift, told by objects only.
+- **Roles** for buildings, so that they match the city they served. Machines, ships and the like are made of fixed blocks; ignore the note about the share of roles for them.
+- **Power.** Everything electric is a `redstone_lamp`, which is dark. One day a player may bring the power back and every lamp in the site will light, so place them where lamps belong: along catwalks, over doors, on masts, in rows down a hall. Think of what the place would
+  look like at night with all of them on. Nothing else glows unless it says so.
+- **Show, never explain.** No writing, no dates, no real companies, countries or emblems. What is strange is never pointed out.
+
+**Size and height.** You choose neither: the list you were given says both. Layers from -48 to 125 are allowed. Files up to about 300 KB are fine.
+
+**Edges of the land**
+
+- `cliff=(row, drop)`: north of that row the land lies `drop` layers lower. What is drawn there stands on layer `-drop`, and visitors stand on `-drop + 1`. South of it is solid earth, to dig into with `d.dig`.
+- `sea=row`: north of that row, whatever you do not draw from layer 0 down is the sea. `sea=True` is open sea all around. The mod goes on with whatever stands on the lowest layer down to the bed. Rooms below the surface need `d.dig` and have to be sealed with full blocks or glass; the check
+  finds leaks. Draw `water` where a shaft is flooded. Ladders, slabs and the like in the sea fill with water by themselves.
+- `d.arrival(x, y, z)`: where people come in, if not from the south edge, for example on a boat landing.
+
+**Marks** say where the mod joins something on: `d.mark(x, y, z, kind, facing, number)`, which draws nothing. `facing` is the way out of the plot.
+
+| Kind | Where |
+| --- | --- |
+| `road` | the middle of a road that leaves by another side than the south |
+| `path` | a catwalk, bridge or footpath that goes on |
+| `tunnel` | a walkable tunnel that goes on, at the height of people's feet |
+| `switch` | the block that a player will use to start or open something, with a number if there are several in a row; draw a proper console, wheel or lever frame there |
+| `wire` | the lowest tip of an insulator, where the line hangs |
+| `rail`, `pipe`, `belt`, `cable` | the last block of a track, big pipe, conveyor or ropeway, in the middle of it |
+
+Seeing them: `--bare` leaves out the land and the sea, to look at shafts, legs and cellars from outside.
+
+**Every site has colours and a sign**, the same on its gates, machines, crates and helmets, in every design. Use them sparingly, like a company would.
+
+| Site | Colours | Sign, in blocks |
+| --- | --- | --- |
+| mine | orange with black | a diamond standing on its tip, hollow |
+| power station, dam, pylons, substations | light blue with white | three rising bars |
+| platform at sea, supply ship and pier | red with white | a ring with a dot |
+| dish array | white with blue | a half circle open to the top |
+| greenhouses | lime with white | two leaves, like a V |
+| ring under the fields | cyan with light grey | two rings that overlap |
+| park | pink with yellow | a star with a face |
+| ships' graveyard | brown and rust (`brown_concrete`, `red_terracotta`, `cut_copper` in all its ages) | an anchor without its ring |
+| launch site | white with orange | an arrow pointing up through a line |
+| mountain resort | red with cream | a mountain with two peaks |

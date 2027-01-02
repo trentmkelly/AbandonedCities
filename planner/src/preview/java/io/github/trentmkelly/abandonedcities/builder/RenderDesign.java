@@ -27,8 +27,10 @@ public final class RenderDesign {
     private static final String DEEP = "deep/";
     private static final String HIDDEN = "hidden/";
     private static final String END = "end/";
-    private static final int BOTTOM = -26;
+    private static final int BOTTOM = -60;
     private static final int TOP = 130;
+    /** Shows nothing but the design, to look at what lies below the ground. */
+    private static final boolean BARE = Boolean.getBoolean("bare");
 
     private final Realm realm;
     /** On the bed of the sea, but shown without the water. */
@@ -128,6 +130,9 @@ public final class RenderDesign {
             }
             return block.startsWith(Building.LOOT) ? "chest" : block.startsWith(Design.LIFE) || block.equals("water") && deep ? "air" : block;
         }
+        if (BARE) {
+            return "air";
+        }
         if (end) {
             return island(x, y, z);
         }
@@ -141,6 +146,12 @@ public final class RenderDesign {
         }
         if (y > 0) {
             return "air";
+        }
+        if (design.sea > 0 && (z < design.sea || design.sea >= design.size)) {
+            return y < Math.min(design.bottom, -12) ? "sand" : "water";
+        }
+        if (design.cliff > 0 && z < design.cliff) {
+            return y > -design.drop ? "air" : y == -design.drop ? "gravel" : "stone";
         }
         if (deep) {
             return y == 0 ? "prismarine_bricks" : "prismarine";

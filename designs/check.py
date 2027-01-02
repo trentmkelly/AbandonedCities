@@ -7,13 +7,13 @@ import os
 import re
 import zipfile
 
-from kit import DEEP_LOOT, END_LOOT, HIDDEN_LOOT, HOLDS_WATER, JOBS, LIFE, LOOT, NOT_FULL, ROLES, SIDES, UNSEEN, neighbours, split
+from kit import DEEP_LOOT, END_LOOT, HIDDEN_LOOT, HOLDS_WATER, JOBS, LIFE, LOOT, NOT_FULL, ROLES, SIDES, UNSEEN, WALKED, neighbours, split
 
-DEEPEST = {"deep": -12, "hidden": -16, "end": -24}
+DEEPEST = {"deep": -12, "hidden": -16, "end": -24, "site": -48}
 # The Nether has a roof
-HIGHEST = {"overworld": 110, "town": 60, "outpost": 24, "nether": 62, "deep": 44, "hidden": 36, "end": 64}
+HIGHEST = {"overworld": 110, "town": 60, "outpost": 24, "nether": 62, "deep": 44, "hidden": 36, "end": 64, "site": 125}
 # Share of the outside that should be made of roles
-ROLE_SHARE = {"overworld": 0.7, "town": 0.6, "outpost": 0.5, "nether": 0.7, "deep": 0.4, "hidden": 0.55, "end": 0.6}
+ROLE_SHARE = {"overworld": 0.7, "town": 0.6, "outpost": 0.5, "nether": 0.7, "deep": 0.4, "hidden": 0.55, "end": 0.6, "site": 0.4}
 PASSABLE = re.compile(r"^(air|water|cobweb|bush|fern|large_fern|leaf_litter|redstone_wire|tripwire_hook|lever|sugar_cane|bamboo|moss_carpet|end_rod|pointed_dripstone"
                       r"|dandelion|poppy|cornflower|azure_bluet|oxeye_daisy|allium|lily_of_the_valley|lilac|peony|wildflowers|sea_pickle|scaffolding|tripwire|hanging_roots|glow_lichen|flower_pot|dead_bush)$"
                       r"|_carpet$|_door$|_fence_gate$|_button$|_plate$|_sign$|_banner$|torch$|rail$|^ladder|vine$|_grass$|_bush$|_sapling$|_tulip$|_mushroom$|_coral$|_coral_fan$|_shelf$|_rod$|_petals$|^life:")
@@ -105,11 +105,20 @@ class Walker:
         self.ground = "air" if design.type.endswith("_hut") or design.world == "end" and design.type == "hanging" else "grass"
         # North of this line there is no land either
         self.edge = brink(design)
+        self.cliff, self.sea, self.swims = design.cliff, design.sea, design.world == "site"
+        # The bed of the sea
+        self.bed = min(0, min((y for _, y, _ in design.blocks), default=0)) - 2
         self.names = {block: split(block)[0] for block in set(design.blocks.values())}
 
     def at(self, x, y, z):
         block = self.blocks.get((x, y, z))
-        return block if block is not None else self.ground if y <= 0 and z >= self.edge else "air"
+        if block is not None:
+            return block
+        if z < self.sea:
+            return "air" if y > 0 else "water" if y > self.bed else self.ground
+        if self.cliff and z < self.cliff[0]:
+            return self.ground if y <= -self.cliff[1] else "air"
+        return self.ground if y <= 0 and z >= self.edge else "air"
 
     @functools.lru_cache(None)
     def height(self, block):
@@ -124,7 +133,8 @@ class Walker:
         return 2
 
     def climbs(self, x, y, z):
-        return bool(CLIMBABLE.search(split(self.at(x, y, z))[0]))
+        name = split(self.at(x, y, z))[0]
+        return bool(CLIMBABLE.search(name)) or self.swims and name == "water"
 
     @functools.lru_cache(None)
     def stands(self, x, feet, z):
@@ -248,9 +258,20 @@ def check(design):
     if design.type == "ceiling":
         print(f"{len(where)} different blocks, {top + 1} layers high; layer {top} touches the rock")
         return 0
+    if design.sea:
+        leaks = [at for at in where["air"] if any(design.is_wet(beside) for beside in neighbours(at)[:5])]
+        if leaks:
+            print(f"ERROR: the sea would flow into {len(leaks)} places with air, such as {leaks[:4]}. Seal dry rooms below the surface with full blocks, glass or doors")
+            return 1
     walker = Walker(design)
     middle = size // 2
     front = [(middle, 2, middle + 2)] if design.world == "end" and design.type == "hanging" else [(x, feet, size - 1) for x in range(max(0, design.entrance - 2), min(size, design.entrance + 3)) for feet in (2, 3, 1) if walker.stands(x, feet, size - 1)]
+    arrivals = [each for each in design.marks if each["kind"] == "arrival"]
+    if arrivals:
+        front = [(each["x"], each["y"] * 2 + half, each["z"]) for each in arrivals for half in (0, 1, -1) if walker.stands(each["x"], each["y"] * 2 + half, each["z"])]
+        if not front:
+            print(f"ERROR: nobody can stand where people arrive, {[(each['x'], each['y'], each['z']) for each in arrivals]}")
+            return 1
     if not front:
         print(f"ERROR: nobody can step onto the plot at the entrance, x {design.entrance - 2} to {design.entrance + 2} on z {size - 1}")
         return 1
@@ -276,6 +297,13 @@ def check(design):
         xs, ys, zs = zip(*found)
         print(f"  not reached: {len(found)} places, x {min(xs)}-{max(xs)}, z {min(zs)}-{max(zs)}, standing on layer {min(ys) / 2 - 1:g}" + (f" to {max(ys) / 2 - 1:g}" if max(ys) > min(ys) else ""))
 
+    far = [each for each in design.marks if each["kind"] in WALKED and not any((each["x"] + a, each["y"] * 2 + b, each["z"] + c) in reached for a in (-2, -1, 0, 1, 2) for b in range(-3, 4) for c in (-2, -1, 0, 1, 2))]
+    for each in far:
+        print(f"WARNING: nobody can walk to the {each['kind']} marked at {each['x']}, {each['y']}, {each['z']}")
+    if design.world == "site":
+        kinds = collections.Counter(each["kind"] for each in design.marks)
+        shut = [at for at, block in blocks.items() if block.startswith("loot:") and not any((at[0] + a, at[1] * 2 + b, at[2] + c) in reached for a in range(-3, 4) for b in range(-4, 4) for c in range(-3, 4))]
+        print(f"Marks: {dict(kinds)}" + (f"  WARNING: chests out of reach: {shut}" if shut else ""))
     report(design, where, top)
     return 0
 
