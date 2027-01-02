@@ -1,10 +1,9 @@
 package io.github.trentmkelly.abandonedcities.paper;
 
 import io.github.trentmkelly.abandonedcities.map.MapLoot;
-import io.github.trentmkelly.abandonedcities.map.PaperMaps;
-import io.github.trentmkelly.abandonedcities.sun.CrystalSocketBlock;
+import io.github.trentmkelly.abandonedcities.sun.Sockets;
+import io.github.trentmkelly.abandonedcities.vanilla.ServerWorld;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Items;
 import org.bukkit.GameMode;
@@ -60,7 +59,9 @@ final class CityItemsListener implements Listener {
                 && PaperMaps.kind(stack).equals("warm_crystal") && socket(block)) {
             var pos = new BlockPos(block.getX(), block.getY(), block.getZ());
             event.setCancelled(true);
-            CrystalSocketBlock.insert(player.level(), pos, player, stack);
+            if (Sockets.insert(ServerWorld.of(player.level()), pos.getX(), pos.getY(), pos.getZ())) {
+                stack.consume(1, player);
+            }
         } else if ((block == null || player.isShiftKeyDown() || !block.getType().isInteractable()) && PaperMaps.turn(player, hand)) {
             event.setCancelled(true);
         }
@@ -71,9 +72,9 @@ final class CityItemsListener implements Listener {
         if (event.isPlugin() || !(event.getWorld().getGenerator() instanceof CityGenerator)) {
             return;
         }
-        int chance = MapLoot.chance(Identifier.parse(event.getLootTable().getKey().toString()));
+        int chance = MapLoot.chance(event.getLootTable().getKey().getNamespace(), event.getLootTable().getKey().getKey());
         if (chance > 0 && ThreadLocalRandom.current().nextInt(100) < chance) {
-            var map = PaperPlatform.item(Items.FILLED_MAP, "region_map", "Regional Map", 1);
+            var map = PaperGame.item(Items.FILLED_MAP, "region_map", "Regional Map", 1);
             event.getLoot().add(CraftItemStack.asBukkitCopy(map));
         }
     }

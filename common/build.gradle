@@ -13,8 +13,8 @@ neoForge {
 }
 
 dependencies {
-    // World planning, free of Minecraft code. The loader projects compile its sources into their own jars.
-    implementation(project(':planner'))
+    // Everything that is free of Minecraft code. The loader projects compile its sources into their own jars.
+    implementation(project(':core'))
 
     // Fabric and NeoForge both bundle Fabric Mixin, so it is safe to use it in common
     // If you need to update, check what version they are using to see what is compatible

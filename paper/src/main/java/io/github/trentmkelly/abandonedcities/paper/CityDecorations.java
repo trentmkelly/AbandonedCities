@@ -1,6 +1,7 @@
 package io.github.trentmkelly.abandonedcities.paper;
 
 import com.mojang.serialization.MapCodec;
+import io.github.trentmkelly.abandonedcities.vanilla.Cities;
 import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -94,8 +95,8 @@ final class CityDecorations extends ChunkGenerator {
     private record ClearOfCities(boolean lake) implements PlacementFilter {
         @Override
         public boolean shouldPlace(PlacementContext context, RandomSource random, BlockPos pos) {
-            CityWorld cities = CityWorld.of(context.level().getLevel());
-            return cities == null || !(lake ? cities.isInTheWay(pos) : cities.isBesideHidden(pos));
+            CityWorld cities = Cities.of(context.level().getLevel());
+            return cities == null || !(lake ? cities.isInTheWay(pos.getX(), pos.getY(), pos.getZ()) : cities.isBesideHidden(pos.getX(), pos.getY(), pos.getZ()));
         }
 
         @Override public MapCodec<ClearOfCities> codec() { return MapCodec.unit(this); }

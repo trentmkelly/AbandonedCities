@@ -1,6 +1,7 @@
 package io.github.trentmkelly.abandonedcities.mixin;
 
-import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
+import io.github.trentmkelly.abandonedcities.game.CityBiome;
+import io.github.trentmkelly.abandonedcities.vanilla.Cities;
 import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
@@ -15,7 +16,7 @@ abstract class EndermanMixin {
     @Inject(method = "isBeingStaredBy", at = @At("HEAD"), cancellable = true)
     private void abandonedcities$bear(Player player, CallbackInfoReturnable<Boolean> info) {
         Enderman self = (Enderman) (Object) this;
-        if (self.level().getBiome(self.blockPosition()).is(CityWorld.MENDED_CITY)) {
+        if (self.level().getBiome(self.blockPosition()).is(Cities.key(CityBiome.MENDED))) {
             info.setReturnValue(false);
         }
     }

@@ -32,6 +32,13 @@ neoForge {
             this.file('runs/server').createParentDirectories()
             gameDirectory = this.mkdir(this.file('runs/server'))
         }
+        exam {
+            server()
+            programArgument '--nogui'
+            systemProperty('abandonedcities.exam', 'true')
+            jvmArgument '-Xmx3G'
+            gameDirectory = this.mkdir(this.file('build/exam'))
+        }
     }
     mods {
         "${mod_id}" {
@@ -60,3 +67,5 @@ sourceSets.configureEach {
         }
     }
 }
+
+apply from: rootProject.file('gradle/exam.gradle')

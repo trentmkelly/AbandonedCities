@@ -1,6 +1,7 @@
 package io.github.trentmkelly.abandonedcities.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
+import io.github.trentmkelly.abandonedcities.vanilla.Cities;
 import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
 import net.minecraft.tags.StructureTags;
 import net.minecraft.world.level.ChunkPos;
@@ -25,12 +26,12 @@ abstract class StructureSetMixin {
     @Inject(method = "tryGenerateStartInChunk", at = @At("HEAD"), cancellable = true)
     private void abandonedcities$skip(CallbackInfoReturnable<StructureStart> info,
                                       @Local(argsOnly = true) ChunkGeneratorStructureState state, @Local(argsOnly = true) ChunkPos pos) {
-        CityWorld cities = CityWorld.known(state.randomState());
+        CityWorld cities = Cities.known(state.randomState());
         if (cities == null) {
             return;
         }
         var structures = ((StructureSet) (Object) this).structures();
-        if (cities.excludes(pos,
+        if (cities.excludes(pos.x(), pos.z(),
                 structures.stream().anyMatch(entry -> entry.structure().value().step() == GenerationStep.Decoration.SURFACE_STRUCTURES),
                 structures.stream().allMatch(entry -> entry.structure().value().step() == GenerationStep.Decoration.STRONGHOLDS),
                 structures.stream().anyMatch(entry -> entry.structure().is(StructureTags.VILLAGE)),

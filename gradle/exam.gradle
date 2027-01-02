@@ -1,0 +1,35 @@
+// Adds to the run 'exam' of a project, which is a server that tries out everything a version of the game has to provide for the mod:
+//   ./gradlew :fabric:runExam -Peula=true
+// It always starts with a new world, except with -Pagain, which shows whether the last one is remembered. See the class Exam.
+def folder = layout.buildDirectory.dir('exam').get().asFile
+def eula = providers.gradleProperty('eula').getOrElse('false')
+def again = providers.gradleProperty('again').present
+def port = 25800 + Math.floorMod(project.path.hashCode(), 100)
+
+tasks.matching { it.name == 'runExam' }.configureEach {
+    doFirst {
+        if (eula != 'true') {
+            throw new GradleException('Add -Peula=true if you agree to https://aka.ms/MinecraftEULA')
+        }
+        if (!again) {
+            new File(folder, 'world').deleteDir()
+        }
+        folder.mkdirs()
+        new File(folder, 'world/exam.txt').delete()
+        new File(folder, 'logs/latest.log').delete()
+        new File(folder, 'eula.txt').text = 'eula=true\n'
+        new File(folder, 'server.properties').text = "level-seed=1\nonline-mode=false\npause-when-empty-seconds=0\nserver-ip=127.0.0.1\nserver-port=$port\nmax-tick-time=-1\n"
+    }
+    doLast {
+        def results = new File(folder, 'world/exam.txt')
+        if (!results.exists()) {
+            throw new GradleException("The server stopped before the exam was over, see $folder/logs/latest.log")
+        }
+        println results.text
+        def complaints = new File(folder, 'logs/latest.log').readLines().findAll { it =~ /WARN|ERROR/ && it =~ /(?i)abandoned ?cities|Exception stopping/ }
+        complaints.each { println it }
+        if (!complaints.empty || !results.text.contains('Exam passed')) {
+            throw new GradleException('Failed the exam')
+        }
+    }
+}

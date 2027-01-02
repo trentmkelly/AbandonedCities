@@ -1,8 +1,9 @@
 package io.github.trentmkelly.abandonedcities.paper;
 
 import io.github.trentmkelly.abandonedcities.planner.Memo;
+import io.github.trentmkelly.abandonedcities.vanilla.Cities;
+import io.github.trentmkelly.abandonedcities.vanilla.ServerWorld;
 import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
-import io.github.trentmkelly.abandonedcities.worldgen.SavedOptions;
 import net.minecraft.core.QuartPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.NoiseBiomeResolver;
@@ -24,22 +25,17 @@ import java.util.List;
 import java.util.Random;
 
 /** One instance per world. The callback owns the chunk only until it returns. */
-final class CityGenerator extends ChunkGenerator implements CityWorld.Keeper {
-    final SavedOptions.Settings settings;
-    private volatile CityWorld cities;
+final class CityGenerator extends ChunkGenerator implements Cities.Keeper {
+    private volatile Cities cities;
     private volatile boolean filteredDecorations;
 
-    CityGenerator(SavedOptions.Settings settings) {
-        this.settings = settings;
-    }
-
     @Override
-    public CityWorld abandonedcities$get() {
+    public Cities abandonedcities$get() {
         return cities;
     }
 
     @Override
-    public void abandonedcities$set(CityWorld cities) {
+    public void abandonedcities$set(Cities cities) {
         this.cities = cities;
     }
 
@@ -67,9 +63,9 @@ final class CityGenerator extends ChunkGenerator implements CityWorld.Keeper {
     @Override
     public void generateCaves(WorldInfo world, Random random, int x, int z, ChunkData data) {
         var level = ((CraftWorld) world).getHandle();
-        CityWorld plan = CityWorld.of(level);
+        CityWorld plan = Cities.of(level);
         if (plan != null) {
-            plan.build(level, ((CraftChunkData) data).getHandle());
+            plan.build(ServerWorld.of(level).raw(((CraftChunkData) data).getHandle()));
         }
     }
 
@@ -87,12 +83,11 @@ final class CityGenerator extends ChunkGenerator implements CityWorld.Keeper {
                 if (!(world instanceof CraftWorld current) || cities == null) {
                     return vanilla.getBiome(info, x, y, z);
                 }
-                CityWorld plan = CityWorld.of(current.getHandle());
-                if (plan == null) {
+                if (Cities.of(current.getHandle()) == null) {
                     return vanilla.getBiome(info, x, y, z);
                 }
                 var pos = new ChunkPos(x >> 4, z >> 4);
-                var resolver = recent.get(pos, () -> plan.settle(land, pos));
+                var resolver = recent.get(pos, () -> Cities.settle(CityGenerator.this, land, pos));
                 return CraftBiome.minecraftHolderToBukkit(resolver.getNoiseBiome(x >> 2, y >> 2, z >> 2));
             }
 

@@ -175,7 +175,8 @@ public final class BrokenSite {
                 int x = sketch.minX + i % 16;
                 int z = sketch.minZ + i / 16;
                 String block = sketch.drawn(x, y, z);
-                if (block != null && !block.equals(sketch.natural(x, y, z))) {
+                // Even if it should be there by itself: right at the surface, the land is not always as foreseen
+                if (block != null) {
                     put(canvas, x, y, z, block, mended);
                 }
             }

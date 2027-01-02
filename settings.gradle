@@ -24,6 +24,7 @@ plugins {
 rootProject.name = 'AbandonedCities'
 includeBuild('build-logic')
 include('planner')
+include('core')
 include('common')
 include('fabric')
 include('neoforge')

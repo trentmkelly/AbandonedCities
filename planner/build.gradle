@@ -8,6 +8,11 @@ java {
     toolchain.languageVersion = JavaLanguageVersion.of(java_version)
 }
 
+// The oldest Java that any supported version of the game runs on
+tasks.named('compileJava', JavaCompile) {
+    options.release = oldest_java_version as int
+}
+
 repositories {
     mavenCentral()
 }

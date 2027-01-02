@@ -18,8 +18,8 @@ dependencies {
             attribute(loaderAttribute, 'common')
         }
     }
-    // ':planner' holds the Minecraft-free planning code and is bundled the same way as ':common'
-    [':common', ':planner'].each { shared ->
+    // ':planner' and ':core' are free of Minecraft code, and are bundled the same way as ':common'
+    [':common', ':core', ':planner'].each { shared ->
         commonJava(project(path: shared, configuration: 'commonJava'))
         commonResources(project(path: shared, configuration: 'commonResources'))
     }

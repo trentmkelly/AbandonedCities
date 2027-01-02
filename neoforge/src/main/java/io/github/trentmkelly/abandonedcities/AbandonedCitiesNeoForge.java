@@ -1,8 +1,7 @@
 package io.github.trentmkelly.abandonedcities;
 
-import io.github.trentmkelly.abandonedcities.map.CityItems;
-import io.github.trentmkelly.abandonedcities.map.MapLoot;
-import io.github.trentmkelly.abandonedcities.sun.SunItems;
+import io.github.trentmkelly.abandonedcities.vanilla.CityItems;
+import io.github.trentmkelly.abandonedcities.vanilla.Commands;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -17,9 +16,9 @@ public final class AbandonedCitiesNeoForge {
 
     public AbandonedCitiesNeoForge(IEventBus modBus) {
         AbandonedCities.init();
-        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> CityCommand.register(event.getDispatcher()));
+        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> Commands.register(event.getDispatcher()));
         NeoForge.EVENT_BUS.addListener((LootTableLoadEvent event) ->
-                MapLoot.extra(event.getName()).ifPresent(pool -> event.getTable().addPool(pool.build())));
+                CityItems.extra(event.getName()).ifPresent(pool -> event.getTable().addPool(pool.build())));
         // Asked once for each registry, and ignores entries meant for the others
         modBus.addListener((RegisterEvent event) -> CityItems.register(event::register));
         modBus.addListener((BuildCreativeModeTabContentsEvent event) -> {
@@ -27,7 +26,7 @@ public final class AbandonedCitiesNeoForge {
                 event.accept(CityItems.cityMap());
                 event.accept(CityItems.regionMap());
             } else if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
-                event.accept(SunItems.crystal());
+                event.accept(CityItems.crystal());
             }
         });
     }

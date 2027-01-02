@@ -1,8 +1,7 @@
 package io.github.trentmkelly.abandonedcities;
 
-import io.github.trentmkelly.abandonedcities.map.CityItems;
-import io.github.trentmkelly.abandonedcities.map.MapLoot;
-import io.github.trentmkelly.abandonedcities.sun.SunItems;
+import io.github.trentmkelly.abandonedcities.vanilla.CityItems;
+import io.github.trentmkelly.abandonedcities.vanilla.Commands;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
@@ -20,17 +19,17 @@ public final class AbandonedCitiesFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         AbandonedCities.init();
-        CommandRegistrationCallback.EVENT.register((dispatcher, context, environment) -> CityCommand.register(dispatcher));
+        CommandRegistrationCallback.EVENT.register((dispatcher, context, environment) -> Commands.register(dispatcher));
         CityItems.register(AbandonedCitiesFabric::add);
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(tab -> {
             tab.accept(CityItems.cityMap());
             tab.accept(CityItems.regionMap());
         });
-        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(tab -> tab.accept(SunItems.crystal()));
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(tab -> tab.accept(CityItems.crystal()));
         LootTableEvents.MODIFY.register((table, builder, source, registries) -> {
             // Data packs that replace a chest know what they want in it
             if (source.isBuiltin()) {
-                MapLoot.extra(table.identifier()).ifPresent(builder::withPool);
+                CityItems.extra(table.identifier()).ifPresent(builder::withPool);
             }
         });
     }

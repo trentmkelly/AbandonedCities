@@ -1,0 +1,53 @@
+// What the mod does in the game: building chunks, repairs, maps, settings. Knows the game only through the interfaces in
+// the package 'game', which each supported version implements. Must never depend on Minecraft itself.
+plugins {
+    id 'java-library'
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(java_version)
+}
+
+// The oldest Java that any supported version of the game runs on
+tasks.named('compileJava', JavaCompile) {
+    options.release = oldest_java_version as int
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    api(project(':planner'))
+    // Minecraft already ships both
+    compileOnly("com.google.code.gson:gson:${gson_version}")
+    compileOnly("org.slf4j:slf4j-api:${slf4j_version}")
+
+    testImplementation("com.google.code.gson:gson:${gson_version}")
+    testImplementation("org.slf4j:slf4j-api:${slf4j_version}")
+    testImplementation(platform("org.junit:junit-bom:${junit_version}"))
+    testImplementation('org.junit.jupiter:junit-jupiter')
+    testRuntimeOnly('org.junit.platform:junit-platform-launcher')
+}
+
+test {
+    useJUnitPlatform()
+    maxHeapSize = '1500m'
+    testLogging.showStandardStreams = true
+}
+
+configurations {
+    commonJava {
+        canBeResolved = false
+        canBeConsumed = true
+    }
+    commonResources {
+        canBeResolved = false
+        canBeConsumed = true
+    }
+}
+
+artifacts {
+    commonJava sourceSets.main.java.sourceDirectories.singleFile
+    commonResources sourceSets.main.resources.sourceDirectories.singleFile
+}

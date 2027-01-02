@@ -2,8 +2,8 @@ package io.github.trentmkelly.abandonedcities.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
-import io.github.trentmkelly.abandonedcities.map.CityItems;
 import io.github.trentmkelly.abandonedcities.planner.CityMap;
+import io.github.trentmkelly.abandonedcities.vanilla.CityItems;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;

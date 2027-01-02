@@ -1,7 +1,7 @@
 package io.github.trentmkelly.abandonedcities.mixin;
 
-import io.github.trentmkelly.abandonedcities.mend.Mending;
-import io.github.trentmkelly.abandonedcities.sun.Suns;
+import io.github.trentmkelly.abandonedcities.AbandonedCities;
+import io.github.trentmkelly.abandonedcities.vanilla.ServerWorld;
 import net.minecraft.server.level.ServerLevel;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -14,7 +14,6 @@ abstract class ServerLevelMixin {
 
     @Inject(method = "tick", at = @At("TAIL"))
     private void abandonedcities$shine(CallbackInfo info) {
-        Suns.tick((ServerLevel) (Object) this);
-        Mending.tick((ServerLevel) (Object) this);
+        AbandonedCities.tick(ServerWorld.of((ServerLevel) (Object) this));
     }
 }

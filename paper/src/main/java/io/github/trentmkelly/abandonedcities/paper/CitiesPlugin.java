@@ -3,15 +3,15 @@ package io.github.trentmkelly.abandonedcities.paper;
 import com.destroystokyo.paper.event.entity.EndermanAttackPlayerEvent;
 import io.github.trentmkelly.abandonedcities.AbandonedCities;
 import io.github.trentmkelly.abandonedcities.CityCommand;
-import io.github.trentmkelly.abandonedcities.mend.Mending;
-import io.github.trentmkelly.abandonedcities.platform.Platform;
-import io.github.trentmkelly.abandonedcities.sun.Suns;
+import io.github.trentmkelly.abandonedcities.game.CityBiome;
+import io.github.trentmkelly.abandonedcities.vanilla.Cities;
+import io.github.trentmkelly.abandonedcities.vanilla.ServerWorld;
+import io.github.trentmkelly.abandonedcities.worldgen.Config;
 import io.github.trentmkelly.abandonedcities.worldgen.CityWorld;
-import io.github.trentmkelly.abandonedcities.worldgen.SavedOptions;
+import io.github.trentmkelly.abandonedcities.worldgen.Rule;
 import io.papermc.paper.command.brigadier.Commands;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import net.minecraft.tags.StructureTags;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
 import org.bukkit.craftbukkit.CraftWorld;
@@ -25,15 +25,12 @@ import org.bukkit.event.world.WorldInitEvent;
 import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.util.ArrayList;
-
 public final class CitiesPlugin extends JavaPlugin implements Listener {
-    private SavedOptions.Settings settings;
-
     @Override
     public void onEnable() {
-        settings = SavedOptions.defaults();
         AbandonedCities.init();
+        // Writes the file if there is none yet, so that it can be changed before there is a world
+        Config.of(Rule.RUINED_CITIES);
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(new CityItemsListener(), this);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> event.registrar().register(
@@ -42,33 +39,38 @@ public final class CitiesPlugin extends JavaPlugin implements Listener {
                         .executes(ctx -> {
                             var location = ctx.getSource().getLocation();
                             var target = ctx.getSource().getSender();
-                            var cities = CityWorld.of(((CraftWorld) location.getWorld()).getHandle());
+                            var cities = Cities.of(((CraftWorld) location.getWorld()).getHandle());
                             if (cities == null) {
                                 target.sendMessage("There are no cities in this dimension");
                                 return 0;
                             }
-                            getServer().getScheduler().runTaskAsynchronously(this, () -> {
-                                var results = new ArrayList<String>();
-                                CityCommand.describe(cities, location.getBlockX(), location.getBlockZ(), results::add);
-                                getServer().getScheduler().runTask(this, () -> results.forEach(target::sendMessage));
-                            });
+                            CityCommand.search(cities, location.getBlockX(), location.getBlockZ(), answer -> getServer().getScheduler().runTask(this, answer), target::sendMessage);
                             return 1;
                         }).build(), "Find nearby cities, towns and outposts"));
         getServer().getScheduler().runTaskTimer(this, () -> {
             for (var world : getServer().getWorlds()) {
                 if (world.getGenerator() instanceof CityGenerator) {
                     var level = ((CraftWorld) world).getHandle();
-                    Suns.tick(level);
-                    Mending.tick(level);
-                    level.players().forEach(((PaperPlatform) Platform.INSTANCE)::tick);
+                    AbandonedCities.tick(ServerWorld.of(level));
+                    level.players().forEach(PaperMaps::tick);
                 }
             }
         }, 1, 1);
     }
 
+    /** The server saves its worlds only after this, when nothing of the plugin can be loaded any more. So what is ours has to be saved now. */
+    @Override
+    public void onDisable() {
+        for (var world : getServer().getWorlds()) {
+            if (world.getGenerator() instanceof CityGenerator) {
+                ((CraftWorld) world).getHandle().getDataStorage().saveAndJoin();
+            }
+        }
+    }
+
     @Override
     public ChunkGenerator getDefaultWorldGenerator(String worldName, String id) {
-        return new CityGenerator(settings);
+        return new CityGenerator();
     }
 
     @EventHandler
@@ -82,7 +84,7 @@ public final class CitiesPlugin extends JavaPlugin implements Listener {
     public void prepare(WorldInitEvent event) {
         var world = (CraftWorld) event.getWorld();
         if (world.getGenerator() instanceof CityGenerator) {
-            CityWorld cities = CityWorld.of(world.getHandle());
+            CityWorld cities = Cities.of(world.getHandle());
             getLogger().info(world.getName() + ": " + (cities == null ? "cities disabled" : cities.realm()));
         }
     }
@@ -93,11 +95,11 @@ public final class CitiesPlugin extends JavaPlugin implements Listener {
         if (!(world.getGenerator() instanceof CityGenerator)) {
             return;
         }
-        var cities = CityWorld.of(world.getHandle());
+        var cities = Cities.of(world.getHandle());
         if (cities != null) {
             var structure = CraftStructure.bukkitToMinecraftHolder(event.getStructure());
             var step = structure.value().step();
-            if (cities.excludes(new ChunkPos(event.getChunkX(), event.getChunkZ()),
+            if (cities.excludes(event.getChunkX(), event.getChunkZ(),
                     step == GenerationStep.Decoration.SURFACE_STRUCTURES, step == GenerationStep.Decoration.STRONGHOLDS,
                     structure.is(StructureTags.VILLAGE), structure.is(BuiltinStructures.END_CITY))) {
                 event.setCancelled(true);
@@ -108,7 +110,7 @@ public final class CitiesPlugin extends JavaPlugin implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void stare(EndermanAttackPlayerEvent event) {
         var mob = ((CraftEnderman) event.getEntity()).getHandle();
-        if (mob.level().getBiome(mob.blockPosition()).is(CityWorld.MENDED_CITY)) {
+        if (mob.level().getBiome(mob.blockPosition()).is(Cities.key(CityBiome.MENDED))) {
             event.setCancelled(true);
         }
     }

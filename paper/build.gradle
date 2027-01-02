@@ -12,7 +12,7 @@ repositories {
 
 dependencies {
     paperweight.paperDevBundle('26.4.1.build.94-beta')
-    implementation project(':planner')
+    implementation project(':core')
 }
 
 // Compile the same Minecraft integration against Paper's server, without the loader hooks.
@@ -29,6 +29,7 @@ processResources {
 
 jar {
     archiveBaseName = "abandonedcities-paper-${minecraft_version}"
+    from project(':core').sourceSets.main.output
     from project(':planner').sourceSets.main.output
     from rootProject.file('LICENSE')
 }
@@ -102,3 +103,25 @@ processResources {
         include 'assets/abandonedcities/lang/en_us.json', 'assets/abandonedcities/textures/map/decorations/*'
     }
 }
+
+// A server to try the plugin on, see gradle/exam.gradle. Needs -PpaperJar=... with the jar of a Paper server
+def examFolder = layout.buildDirectory.dir('exam').get().asFile
+tasks.register('runExam', JavaExec) {
+    def server = providers.gradleProperty('paperJar').getOrElse('paper.jar')
+    def plugin = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    dependsOn(tasks.named('jar'))
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    classpath = files(rootProject.file(server))
+    mainClass = 'io.papermc.paperclip.Main'
+    jvmArgs('-Dabandonedcities.exam=true', '-Xmx3G')
+    args('--nogui')
+    workingDir = examFolder
+    doFirst {
+        new File(examFolder, 'plugins').mkdirs()
+        new File(examFolder, 'config').mkdirs()
+        new File(examFolder, 'plugins/abandonedcities.jar').bytes = plugin.get().asFile.bytes
+        new File(examFolder, 'config/paper-global.yml').text = 'world-generators:\n' + ['world', 'world_nether', 'world_the_end'].collect { "  $it:\n    generator: AbandonedCities\n" }.join('')
+    }
+}
+
+apply from: rootProject.file('gradle/exam.gradle')
