@@ -18,6 +18,9 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
 /** One city, ready to be built: its layout plus everything worked out once and shared by all of its chunks. */
 final class Site {
 
+    /** How far the land may rise above what the plan expected before it counts as in the way, in blocks. */
+    private static final double PEAK = 7;
+
     final long seed;
     final CityLayout layout;
     final Identity identity;
@@ -191,17 +194,20 @@ final class Site {
      * Height of open land between the lots, given its natural height. Near water it eases back to its natural shape,
      * so that rivers keep their banks. Further inland any pond or cave mouth is filled in.
      */
-    int landscaped(int x, int z, int surface) {
+    int landscaped(int x, int z, int natural) {
         double influence = ground.influence(x + 0.5, z + 0.5);
         if (influence <= 0) {
-            return surface;
+            return natural;
         }
-        double above = layout.plan().heightAt(x + 0.5, z + 0.5) - seaLevel();
+        double planned = layout.plan().heightAt(x + 0.5, z + 0.5);
+        // Where the land is wild, peaks can stand a hundred blocks above anything the plan knows of. The city took them down, banks or not
+        double surface = layout.cavern() == null ? Math.min(natural, Math.max(planned + PEAK, seaLevel())) : natural;
+        double above = planned - seaLevel();
         double dry = Math.max(0, Math.min(1, above / 6));
         double street = ground.level(x + 0.5, z + 0.5);
         double bank = surface + (Math.min(street, seaLevel() + above * 2 + 1) - surface) * dry * dry * (3 - 2 * dry);
         double level = bank + (street - bank) * ground.inland(x + 0.5, z + 0.5);
-        return (int) Math.round(surface + (level - surface) * influence);
+        return (int) Math.round(natural + (level - natural) * influence);
     }
 
     int seaLevel() {

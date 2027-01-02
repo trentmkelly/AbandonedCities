@@ -92,6 +92,45 @@ class CityLayoutTest {
         }
     }
 
+    /** Landmarks leave strips of land around them, which once were built up as they were: walls with windows, one room deep and fifteen storeys high. */
+    @Test
+    void tallBuildingsAreNotThin() {
+        for (CityLayout layout : layouts) {
+            for (Lot lot : layout.lots().lots()) {
+                if (lot.storeys() == 0 || lot.use() == Lot.Use.LANDMARK || lot.use() == Lot.Use.HOUSE) {
+                    continue;
+                }
+                int least = lot.storeys() > 5 ? 10 : lot.storeys() > 2 ? 8 : 6;
+                for (int x = lot.minX(); x <= lot.maxX(); x += 2) {
+                    for (int z = lot.minZ(); z <= lot.maxZ(); z += 2) {
+                        if (covers(layout, lot, x, z)) {
+                            assertTrue(isInSquare(layout, lot, x, z, least), layout.plan().city().name() + ": less than " + least + " blocks wide at " + x + ", " + z + ", but has " + lot.storeys() + " storeys");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean covers(CityLayout layout, Lot lot, int x, int z) {
+        // Slanted edges cut corners off some of these pieces of two by two blocks
+        return IntStream.range(0, 4).anyMatch(i -> layout.lots().lotAt(x + i % 2, z + i / 2) == lot && layout.lots().isBuilt(x + i % 2, z + i / 2));
+    }
+
+    /** True if some square of this size, full of the same building, covers this place. */
+    private static boolean isInSquare(CityLayout layout, Lot lot, int x, int z, int side) {
+        for (int fromX = x - side + 2; fromX <= x; fromX += 2) {
+            for (int fromZ = z - side + 2; fromZ <= z; fromZ += 2) {
+                int left = fromX;
+                int top = fromZ;
+                if (IntStream.range(0, side * side / 4).allMatch(i -> covers(layout, lot, left + i % (side / 2) * 2, top + i / (side / 2) * 2))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     @Test
     void downtownStandsOutAndCitiesAreFull() {
         for (CityLayout layout : layouts) {
