@@ -1,0 +1,10 @@
+{
+  "comparator_output": 7,
+  "description": {
+    "translate": "jukebox_song.abandonedcities.fathom"
+  },
+  "length_in_seconds": 207.5,
+  "sound_event": {
+    "sound_id": "abandonedcities:music_disc.fathom"
+  }
+}

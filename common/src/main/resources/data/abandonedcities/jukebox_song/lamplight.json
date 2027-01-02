@@ -1,0 +1,10 @@
+{
+  "comparator_output": 11,
+  "description": {
+    "translate": "jukebox_song.abandonedcities.lamplight"
+  },
+  "length_in_seconds": 153.9,
+  "sound_event": {
+    "sound_id": "abandonedcities:music_disc.lamplight"
+  }
+}

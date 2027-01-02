@@ -72,6 +72,7 @@ after a restart. The repair switches `repairable_sun` and `mendable_end_cities` 
 - Empty sockets look like reinforced deepslate. Filled ones look like pearlescent froglights, which give off
   more light than the custom blocks. The plugin marks socket positions in chunk data so ordinary blocks of
   those materials remain usable.
+- There are no music discs. A plugin cannot send new music to unmodified clients.
 - The plugin adapts the mod's loot and trade data during the build. For regional maps in vanilla chests it
   uses the shared drop chances with Paper's loot event. Individual rolls can differ.
 - Paper screens structure starts individually. The mod screens whole structure sets. Decoration order, caves,

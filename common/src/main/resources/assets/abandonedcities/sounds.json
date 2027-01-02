@@ -1,0 +1,26 @@
+{
+  "music_disc.terminus": {
+    "sounds": [
+      {
+        "name": "abandonedcities:records/terminus",
+        "stream": true
+      }
+    ]
+  },
+  "music_disc.fathom": {
+    "sounds": [
+      {
+        "name": "abandonedcities:records/fathom",
+        "stream": true
+      }
+    ]
+  },
+  "music_disc.lamplight": {
+    "sounds": [
+      {
+        "name": "abandonedcities:records/lamplight",
+        "stream": true
+      }
+    ]
+  }
+}

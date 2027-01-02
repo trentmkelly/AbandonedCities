@@ -30,6 +30,7 @@ public final class AbandonedCitiesNeoForge {
             if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
                 event.accept(CityItems.cityMap());
                 event.accept(CityItems.regionMap());
+                CityItems.discs().forEach(event::accept);
             } else if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
                 event.accept(CityItems.crystal());
             }

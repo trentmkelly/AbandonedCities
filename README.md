@@ -137,6 +137,11 @@ On [Paper](paper/README.md#settings), use the same names without the namespace i
 Where cities are is decided when a world is first opened, and kept in `abandonedcities.json` in the world's folder, since
 changing it would move every city. Worlds made before a rule existed keep going without what it adds, except for cities in the Nether, in the End, in the sea and below the ground, which get in nobody's way. `config/abandonedcities.json` sets what these rules start with in new worlds.
 
+## Music
+
+Three music discs can be found in the chests of cities, and nowhere else. They are rare: you may leave a city without one. Every kind of city can have
+all three, but not equally often. They were made for this mod, each by a small program in [`music`](music/README.md). The Paper plugin does not have them.
+
 ## Cities without damage
 
 The game rule **Ruined cities** (`abandonedcities:ruined_cities`) is on by default. Turn it off to see cities as they were

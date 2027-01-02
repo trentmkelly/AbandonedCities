@@ -102,10 +102,37 @@ REGION_ITEM = '''
 '''.split()
 
 
-def png(path, rows):
+# Records, lying at a slant. The label of each has colours of its own, and so has the light in its grooves
+DISC = '''
+................
+....00000000....
+..001111122100..
+.01112222331110.
+0112211111133110
+0122111441111310
+0122114554111210
+0121145kk5411210
+0121144554411220
+0112111441111220
+0113311111122110
+.01133222221110.
+..001221111100..
+....00000000....
+................
+................
+'''.split()
+
+DISCS = {
+    'terminus': {'0': 0x14131A, '1': 0x2B2A35, '2': 0x403F4E, '3': 0x6A687C, '4': 0xC8322B, '5': 0xF4EBD6},
+    'fathom': {'0': 0x081A24, '1': 0x12343F, '2': 0x1C5560, '3': 0x46B5A8, '4': 0x8FE6CF, '5': 0xE8FFF4},
+    'lamplight': {'0': 0x2A140E, '1': 0x4A2618, '2': 0x6E3B20, '3': 0xC97A35, '4': 0xFFC65C, '5': 0xFFF1C2},
+}
+
+
+def png(path, rows, colours=COLOURS):
     raw = b''
     for row in rows:
-        raw += b'\0' + b''.join(bytes(((COLOURS[c] >> 16) & 255, (COLOURS[c] >> 8) & 255, COLOURS[c] & 255, 255)) if c != '.'
+        raw += b'\0' + b''.join(bytes(((colours[c] >> 16) & 255, (colours[c] >> 8) & 255, colours[c] & 255, 255)) if c != '.'
                                 else bytes(4) for c in row)
 
     def chunk(kind, data):
@@ -145,3 +172,6 @@ if __name__ == '__main__':
     for name, item in {'city_map': ITEM, 'region_map': REGION_ITEM}.items():
         assert len(item) == 16 and all(len(row) == 16 for row in item), name
         png(textures / 'item' / f'{name}.png', item)
+    assert len(DISC) == 16 and all(len(row) == 16 for row in DISC), [len(row) for row in DISC]
+    for name, colours in DISCS.items():
+        png(textures / 'item' / f'music_disc_{name}.png', DISC, COLOURS | colours)

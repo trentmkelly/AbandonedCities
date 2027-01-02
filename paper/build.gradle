@@ -77,8 +77,10 @@ def pack = tasks.register('cityPack') {
                 }
             }
         }
+        // A plugin cannot send music to clients that do not have it, so there are no discs
+        def isDisc = { entry -> entry.name instanceof String && entry.name.startsWith('abandonedcities:music_disc_') }
         fileTree(source).visit { details ->
-            if (details.directory) return
+            if (details.directory || details.path.contains('/jukebox_song/') || details.path.startsWith('c/')) return
             def output = new File(data, details.relativePath.pathString)
             output.parentFile.mkdirs()
             def json = new groovy.json.JsonSlurper().parse(details.file)
@@ -90,6 +92,7 @@ def pack = tasks.register('cityPack') {
                     json.carvers = ['minecraft:cave', 'minecraft:cave_extra_underground', 'minecraft:canyon']
                 }
             }
+            if (details.path.contains('/loot_table/')) json.pools.removeAll { pool -> pool.entries.any(isDisc) }
             if (details.path.contains('/loot_table/') || details.path.contains('/villager_trade/')) adapt(json)
             output.setText(groovy.json.JsonOutput.toJson(json), 'UTF-8')
         }

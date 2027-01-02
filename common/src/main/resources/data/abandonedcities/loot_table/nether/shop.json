@@ -224,6 +224,30 @@
           "weight": 5
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "abandonedcities:music_disc_terminus",
+          "weight": 9
+        },
+        {
+          "type": "minecraft:item",
+          "name": "abandonedcities:music_disc_fathom",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "abandonedcities:music_disc_lamplight",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:empty",
+          "weight": 985
+        }
+      ]
     }
   ]
 }

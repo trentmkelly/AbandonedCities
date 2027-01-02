@@ -24,6 +24,7 @@ public final class AbandonedCitiesFabric implements ModInitializer {
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(tab -> {
             tab.accept(CityItems.cityMap());
             tab.accept(CityItems.regionMap());
+            CityItems.discs().forEach(tab::accept);
         });
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(tab -> tab.accept(CityItems.crystal()));
         LootTableEvents.MODIFY.register((table, builder, source, registries) -> {

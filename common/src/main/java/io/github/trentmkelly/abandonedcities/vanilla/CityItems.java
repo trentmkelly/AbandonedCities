@@ -3,6 +3,7 @@ package io.github.trentmkelly.abandonedcities.vanilla;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import io.github.trentmkelly.abandonedcities.AbandonedCities;
+import io.github.trentmkelly.abandonedcities.Music;
 import io.github.trentmkelly.abandonedcities.map.MapLoot;
 import io.github.trentmkelly.abandonedcities.map.OpenSheet;
 import io.github.trentmkelly.abandonedcities.planner.Catalog;
@@ -75,6 +76,10 @@ public final class CityItems {
         registrar.add(Registries.DATA_COMPONENT_TYPE, id("open_sheet"), () -> OPEN_SHEET);
         registrar.add(Registries.ITEM, CITY_MAP, () -> new PrintedMapItem(map(CITY_MAP), false));
         registrar.add(Registries.ITEM, REGION_MAP, () -> new PrintedMapItem(map(REGION_MAP), true));
+        for (String disc : Music.DISCS) {
+            registrar.add(Registries.ITEM, id(Music.ITEM + disc), () -> new Item(properties(id(Music.ITEM + disc)).stacksTo(1).rarity(Rarity.RARE)
+                    .jukeboxPlayable(ResourceKey.create(Registries.JUKEBOX_SONG, id(disc)))));
+        }
         Stream.concat(Arrays.stream(Realm.values()).flatMap(realm -> Catalog.of(realm).landmarks().stream()).map(LandmarkType::id), OTHER_ICONS.stream())
                 .forEach(icon -> registrar.add(Registries.MAP_DECORATION_TYPE, id(icon), () -> new MapDecorationType(id(icon), true, false)));
     }
@@ -98,6 +103,10 @@ public final class CityItems {
 
     public static Item crystal() {
         return BuiltInRegistries.ITEM.getValue(CRYSTAL);
+    }
+
+    public static List<Item> discs() {
+        return Music.DISCS.stream().map(disc -> BuiltInRegistries.ITEM.getValue(id(Music.ITEM + disc))).toList();
     }
 
     /** Whether this is one of our own maps instead of the game's. */

@@ -57,5 +57,11 @@
   "gamerule.abandonedcities.vanilla_end_cities": "Vanilla end cities",
   "gamerule.abandonedcities.vanilla_end_cities.description": "Whether the game's own end cities are there too. Only affects chunks that have not been generated yet.",
   "biome.abandonedcities.broken_city": "Broken City",
-  "biome.abandonedcities.mended_city": "Mended City"
+  "biome.abandonedcities.mended_city": "Mended City",
+  "item.abandonedcities.music_disc_terminus": "Music Disc",
+  "item.abandonedcities.music_disc_fathom": "Music Disc",
+  "item.abandonedcities.music_disc_lamplight": "Music Disc",
+  "jukebox_song.abandonedcities.terminus": "Claude - terminus",
+  "jukebox_song.abandonedcities.fathom": "Claude - fathom",
+  "jukebox_song.abandonedcities.lamplight": "Claude - lamplight"
 }
