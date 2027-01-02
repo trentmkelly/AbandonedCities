@@ -30,7 +30,7 @@ loom {
         exam {
             server()
             programArgs('--nogui')
-            vmArgs('-Dabandonedcities.exam=true', "-Dabandonedcities.exam.sites=${providers.gradleProperty('sites').present}", '-Xmx3G')
+            vmArgs('-Dabandonedcities.exam=true', "-Dabandonedcities.exam.sites=${providers.gradleProperty('sites').present}", "-Dabandonedcities.exam.at=${providers.gradleProperty('at').getOrElse('')}", '-Xmx3G')
             runDir('build/exam')
         }
     }

@@ -154,7 +154,7 @@ public final class CityWorld {
         return planner;
     }
 
-    private Mood mood() {
+    public Mood mood() {
         return new Mood(rules.applyAsInt(Rule.DAMAGE), is(Rule.HIDDEN_CITIES_JUST_LEFT));
     }
 

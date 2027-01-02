@@ -27,6 +27,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
@@ -146,6 +147,7 @@ final class Exam {
         maps();
         if (world.realm() == Realm.OVERWORLD) {
             sites();
+            somewhere(System.getProperty("abandonedcities.exam.at", ""));
             sun();
         }
     }
@@ -257,6 +259,19 @@ final class Exam {
         }
     }
 
+    /** Loads the land around a position such as 100,-200. Does nothing without one. */
+    private void somewhere(String position) {
+        if (position.isEmpty()) {
+            return;
+        }
+        int[] at = Arrays.stream(position.split(",")).mapToInt(Integer::parseInt).toArray();
+        step("loading a place", () -> null, () -> load(at[0] >> 4, at[1] >> 4, ROOM * 2));
+        step("loading a place", this::unloaded, () -> {
+            report(true, "place", position);
+            letGo();
+        });
+    }
+
     private void count(GreatSite site, int room) {
         int made = 0;
         for (int x = site.x() - room; x < site.x() + room; x += 2) {
@@ -346,6 +361,11 @@ final class Exam {
         List<int[]> sockets = new ArrayList<>();
         step("finding a broken city", () -> null, () -> load(city.x() >> 4, city.z() >> 4, ROOM));
         step("loading a broken city", this::unloaded, () -> {
+            if (cities.mood().intact()) {
+                // Nothing ever happened to it, so there is nothing to mend
+                report(wrong(site, true).isEmpty(), "city that never broke", Objects.requireNonNullElse(some(wrong(site, true)), "as drawn"));
+                return;
+            }
             for (int[] chunk : loading) {
                 for (int i = 0; i < 256 * BrokenSite.TOP; i++) {
                     int[] at = {(chunk[0] << 4) + i % 16, i / 256, (chunk[1] << 4) + i / 16 % 16};
@@ -363,7 +383,7 @@ final class Exam {
             report(true, "chests on loose pieces", chests[0]);
             sockets.forEach(this::insert);
         });
-        step("mending", () -> world.time() % 20 == 0 ? some(wrong(site, true)) : "", () -> report(true, "mended city", "as drawn"));
+        step("mending", () -> cities.mood().intact() ? null : world.time() % 20 == 0 ? some(wrong(site, true)) : "", () -> report(true, "mended city", "as drawn"));
     }
 
     /** What is not as it should be, among all that is different between a broken and a whole city. */
