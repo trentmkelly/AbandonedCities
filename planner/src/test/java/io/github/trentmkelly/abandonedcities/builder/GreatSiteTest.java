@@ -72,7 +72,7 @@ class GreatSiteTest {
         Map<String, Design> designs = designs();
         for (GreatSite.Kind kind : GreatSite.Kind.values()) {
             for (long luck = 0; luck < 12; luck++) {
-                GreatPlan plan = new GreatPlan(new GreatSite(kind, 0, 0, 0, 70, 60, null, luck), designs, (x, z) -> (z + 150) / 5);
+                GreatPlan plan = new GreatPlan(new GreatSite(kind, 0, 0, 0, 70, 60, null, List.of(), luck), designs, (x, z) -> (z + 150) / 5);
                 for (int i = 0; i < plan.plots.size(); i++) {
                     GreatPlan.Plot a = plan.plots.get(i);
                     int size = a.design().size;
@@ -155,15 +155,15 @@ class GreatSiteTest {
             } else {
                 // Somewhere on each of its roads
                 GreatPlan plan = new GreatPlan(site, designs(), (x, z) -> {
-                    int[] away = GreatWorks.turn(x, z, site.turns());
+                    int[] away = GreatSite.turn(x, z, site.turns());
                     return (int) Math.round(place.terrain.height(site.x() + away[0], site.z() + away[1])) + 1 - site.floor();
                 });
                 plan.lanes.forEach(lane -> {
-                    int[] away = GreatWorks.turn((lane.minX() + lane.maxX()) / 2, (lane.minZ() + lane.maxZ()) / 2, site.turns());
+                    int[] away = GreatSite.turn((lane.minX() + lane.maxX()) / 2, (lane.minZ() + lane.maxZ()) / 2, site.turns());
                     starts.putAll(world.standingPlaces(site.x() + away[0], site.z() + away[1], 1, site.floor() * 2));
                 });
                 plan.trails.forEach(trail -> {
-                    int[] away = GreatWorks.turn(trail.points()[1][0], trail.points()[1][1], site.turns());
+                    int[] away = GreatSite.turn(trail.points()[1][0], trail.points()[1][1], site.turns());
                     starts.putAll(world.standingPlaces(site.x() + away[0], site.z() + away[1], 1, 2 * (int) place.terrain.height(site.x() + away[0], site.z() + away[1])));
                 });
             }

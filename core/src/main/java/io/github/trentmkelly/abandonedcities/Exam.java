@@ -223,7 +223,7 @@ final class Exam {
 
     // ---- Great sites
 
-    /** Loads the middle of the closest one, or all of one of each kind, to take pictures of. */
+    /** Loads the middle of the closest one. Or one of each kind from end to end, one after the other, to take pictures of. */
     private void sites() {
         boolean all = Boolean.getBoolean("abandonedcities.exam.sites");
         List<GreatSite> chosen = new ArrayList<>();
@@ -233,27 +233,46 @@ final class Exam {
             long took = (System.nanoTime() - start) / 1000000;
             found.sort(Comparator.comparingDouble(site -> Math.hypot(site.x(), site.z())));
             for (GreatSite site : found) {
-                if (chosen.isEmpty() || all && chosen.stream().noneMatch(other -> other.kind() == site.kind())) {
+                // There is nothing in the middle of a laboratory
+                if (all ? chosen.stream().noneMatch(other -> other.kind() == site.kind()) : chosen.isEmpty() && site.kind() != GreatSite.Kind.LABORATORY) {
                     chosen.add(site);
                 }
             }
-            report(!found.isEmpty(), "great sites", found.stream().collect(Collectors.groupingBy(GreatSite::kind, TreeMap::new, Collectors.counting())) + " in " + took + " ms");
-            chosen.forEach(site -> load(site.x() >> 4, site.z() >> 4, all ? site.reach() / 16 + 2 : ROOM));
+            report(!chosen.isEmpty(), "great sites", found.stream().collect(Collectors.groupingBy(GreatSite::kind, TreeMap::new, Collectors.counting())) + " in " + took + " ms");
         });
-        step("loading great sites", this::unloaded, () -> {
-            for (GreatSite site : chosen) {
-                int made = 0;
-                for (int x = site.x() - 64; x < site.x() + 64; x += 2) {
-                    for (int z = site.z() - 64; z < site.z() + 64; z += 2) {
-                        for (int y = site.floor() - 31; y < site.floor() + 60; y++) {
-                            String name = world.at(x, y, z).name();
-                            made += name.endsWith("concrete") || name.contains("brick") || name.contains("iron_") && !name.endsWith("ore") ? 1 : 0;
-                        }
-                    }
+        for (int i = 0; i < (all ? GreatSite.Kind.values().length : 1); i++) {
+            int number = i;
+            step("choosing a great site", () -> null, () -> {
+                if (number < chosen.size()) {
+                    GreatSite site = chosen.get(number);
+                    load(site.x() >> 4, site.z() >> 4, all ? site.reach() / 16 + 2 : ROOM);
                 }
-                report(made > 400, site.kind().title.toLowerCase(Locale.ROOT), made + " blocks at " + site.x() + ", " + site.floor() + ", " + site.z() + ", turned " + site.turns());
+            });
+            step("loading a great site", this::unloaded, () -> {
+                if (number < chosen.size()) {
+                    count(chosen.get(number), all ? chosen.get(number).kind().radius : 64);
+                    letGo();
+                }
+            });
+        }
+    }
+
+    private void count(GreatSite site, int room) {
+        int made = 0;
+        for (int x = site.x() - room; x < site.x() + room; x += 2) {
+            for (int z = site.z() - room; z < site.z() + room; z += 2) {
+                for (int y = site.floor() - 31; y < site.floor() + 60; y++) {
+                    String name = world.at(x, y, z).name();
+                    made += name.endsWith("concrete") || name.contains("brick") || name.contains("iron_") && !name.endsWith("ore") ? 1 : 0;
+                }
             }
-        });
+        }
+        report(made > 400, site.kind().title.toLowerCase(Locale.ROOT), made + " blocks at " + site.x() + ", " + site.floor() + ", " + site.z() + ", turned " + site.turns());
+    }
+
+    private void letGo() {
+        loading.forEach(chunk -> world.keepLoaded(chunk[0], chunk[1], false));
+        loading.clear();
     }
 
     // ---- Repairs
@@ -264,7 +283,7 @@ final class Exam {
                 int[] chunk = {x, z};
                 if (loading.stream().noneMatch(one -> one[0] == chunk[0] && one[1] == chunk[1])) {
                     loading.add(chunk);
-                    world.keepLoaded(x, z);
+                    world.keepLoaded(x, z, true);
                 }
             }
         }

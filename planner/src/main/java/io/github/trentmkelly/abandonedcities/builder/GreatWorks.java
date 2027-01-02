@@ -26,7 +26,7 @@ final class GreatWorks {
     }
 
     /** Level ground, in blocks of the world. {@code low} ground was dug out of the land around it. */
-    private record Pad(int minX, int minZ, int maxX, int maxZ, int level, boolean low) {
+    private record Pad(int minX, int minZ, int maxX, int maxZ, int level, boolean low, boolean wild) {
 
         double distance(int x, int z) {
             return Math.hypot(Math.max(0, Math.max(minX - x, x - maxX)), Math.max(0, Math.max(minZ - z, z - maxZ)));
@@ -55,7 +55,6 @@ final class GreatWorks {
     private final List<Placed> placed = new ArrayList<>();
     private final List<Pad> pads = new ArrayList<>();
     private final Map<List<Integer>, String> rails;
-    private final boolean steep;
 
     /** @param land  rough height of the natural land */
     GreatWorks(GreatSite site, Stock stock, IntBinaryOperator land, int sea, int damage) {
@@ -63,7 +62,6 @@ final class GreatWorks {
         this.sea = sea;
         this.plan = new GreatPlan(site, stock.designs, (x, z) -> land.applyAsInt(worldX(x, z), worldZ(x, z)) - site.floor());
         this.atSea = site.kind() == GreatSite.Kind.SEA_PLATFORM;
-        this.steep = site.rise() > 0;
         Rand rand = Rand.at(site.luck(), "great works", 0, 0);
         this.palette = stock.palettes.get(site.identity().material().id());
         // Nothing of this size ever comes down altogether
@@ -90,7 +88,7 @@ final class GreatWorks {
         }
         this.rails = plan.ring == null ? Map.of() : plan.ring.rails();
         for (GreatPlan.Lane lane : plan.lanes) {
-            pads.add(pad(lane.minX(), lane.minZ(), lane.maxX(), lane.maxZ(), site.floor(), false));
+            pads.add(pad(lane.minX(), lane.minZ(), lane.maxX(), lane.maxZ(), site.floor(), false, false));
         }
     }
 
@@ -110,48 +108,34 @@ final class GreatWorks {
             }
             int from = part == 0 ? 0 : split;
             int to = part == 0 ? split - 1 : design.size - 1;
-            int[] a = turn(-design.size / 2, from - design.size / 2, plot.turns());
-            int[] b = turn(design.size / 2, to - design.size / 2, plot.turns());
+            int[] a = GreatSite.turn(-design.size / 2, from - design.size / 2, plot.turns());
+            int[] b = GreatSite.turn(design.size / 2, to - design.size / 2, plot.turns());
             pads.add(pad(plot.middleX() + Math.min(a[0], b[0]), plot.middleZ() + Math.min(a[1], b[1]), plot.middleX() + Math.max(a[0], b[0]), plot.middleZ() + Math.max(a[1], b[1]),
-                    part == 0 ? level - design.drop : level, plan.pit != null && (part == 0 || plot.up() < 0)));
+                    part == 0 ? level - design.drop : level, plan.pit != null && (part == 0 || plot.up() < 0), plot.wild()));
         }
     }
 
-    private Pad pad(int minX, int minZ, int maxX, int maxZ, int level, boolean low) {
+    private Pad pad(int minX, int minZ, int maxX, int maxZ, int level, boolean low, boolean wild) {
         int ax = worldX(minX, minZ);
         int az = worldZ(minX, minZ);
         int bx = worldX(maxX, maxZ);
         int bz = worldZ(maxX, maxZ);
-        return new Pad(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), level, low);
+        return new Pad(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), level, low, wild);
     }
 
     // ---- Turning
 
-    static int[] turn(int x, int z, int turns) {
-        return switch (turns) {
-            case 1 -> new int[]{-z, x};
-            case 2 -> new int[]{-x, -z};
-            case 3 -> new int[]{z, -x};
-            default -> new int[]{x, z};
-        };
-    }
-
     private int worldX(int x, int z) {
-        return site.x() + turn(x, z, site.turns())[0];
+        return site.world(x, z)[0];
     }
 
     private int worldZ(int x, int z) {
-        return site.z() + turn(x, z, site.turns())[1];
-    }
-
-    /** The same place as a {@link GreatPlan} sees it. */
-    private int[] planned(int x, int z) {
-        return turn(x - site.x(), z - site.z(), (4 - site.turns()) % 4);
+        return site.world(x, z)[1];
     }
 
     private static int[] at(Placed part, double x, double z) {
         int half = part.plot.design().size / 2;
-        int[] away = turn((int) Math.round(x) - half, (int) Math.round(z) - half, part.turns);
+        int[] away = GreatSite.turn((int) Math.round(x) - half, (int) Math.round(z) - half, part.turns);
         return new int[]{part.middleX + away[0], part.middleZ + away[1]};
     }
 
@@ -165,9 +149,10 @@ final class GreatWorks {
         int minX = canvas.minX();
         int minZ = canvas.minZ();
         if (!atSea) {
+            List<Pad> near = pads.stream().filter(pad -> pad.distance(minX + 8, minZ + 8) < GreatSite.SLOPE + 12).toList();
             for (int x = minX; x < minX + 16; x++) {
                 for (int z = minZ; z < minZ + 16; z++) {
-                    shape(canvas, x, z);
+                    shape(canvas, near, x, z);
                     if (plan.ring != null) {
                         bore(canvas, x, z);
                     }
@@ -230,21 +215,21 @@ final class GreatWorks {
         return (height + 6) * t * t * (3 - 2 * t) * (1.1 - 0.2 * hill) + distance * 0.12;
     }
 
-    private void shape(Canvas canvas, int x, int z) {
+    private void shape(Canvas canvas, List<Pad> near, int x, int z) {
         int natural = canvas.surface(x, z);
-        int[] at = planned(x, z);
+        int[] at = site.planned(x, z);
         Pit pit = plan.pit;
         boolean dug = pit != null && pit.distance(at[0], at[1]) <= 0;
         double hill = Math.max(0, Math.min(1, hills.fractal(x / 37.0, z / 37.0, 2) + 0.5));
         double least = -FAR;
         double most = FAR;
         Pad here = null;
-        for (Pad pad : pads) {
+        for (Pad pad : near) {
             double distance = pad.distance(x, z);
             if (distance <= 0) {
                 here = here == null || pad.level != site.floor() ? pad : here;
             } else if (distance < GreatSite.SLOPE && !dug && !pad.low) {
-                double slope = steep ? steep(distance, hill) : pad.level > site.floor() ? knoll(pad.level - site.floor(), distance, hill) : slope(distance, hill);
+                double slope = pad.wild ? steep(distance, hill) : pad.level > site.floor() ? knoll(pad.level - site.floor(), distance, hill) : slope(distance, hill);
                 least = Math.max(least, pad.level - (plan.beach ? shoal(distance, hill) : slope));
                 most = Math.min(most, pad.level + slope);
             } else if (distance < 16 && dug && pad.low) {
@@ -320,7 +305,7 @@ final class GreatWorks {
 
     /** Everything of the ring that is in this column. */
     private void bore(Canvas canvas, int x, int z) {
-        int[] at = planned(x, z);
+        int[] at = site.planned(x, z);
         for (int layer = Ring.FLOOR; ; layer++) {
             String block = plan.ring.block(at[0], layer, at[1]);
             if (block == null) {
@@ -365,7 +350,7 @@ final class GreatWorks {
     // ---- Roads
 
     private void pave(Canvas canvas, GreatPlan.Lane lane) {
-        Pad ground = pad(lane.minX(), lane.minZ(), lane.maxX(), lane.maxZ(), 0, false);
+        Pad ground = pad(lane.minX(), lane.minZ(), lane.maxX(), lane.maxZ(), 0, false, false);
         boolean eastWest = lane.isEastWest() == (site.turns() % 2 == 0);
         int middle = eastWest ? (ground.minZ + ground.maxZ) / 2 : (ground.minX + ground.maxX) / 2;
         for (int x = Math.max(canvas.minX(), ground.minX); x <= Math.min(canvas.minX() + 15, ground.maxX); x++) {
@@ -477,6 +462,9 @@ final class GreatWorks {
     static void cable(Canvas canvas, int fromX, int fromY, int fromZ, int toX, int toY, int toZ) {
         int dx = toX - fromX;
         int dz = toZ - fromZ;
+        if (Math.max(fromX, toX) < canvas.minX() || Math.min(fromX, toX) > canvas.minX() + 15 || Math.max(fromZ, toZ) < canvas.minZ() || Math.min(fromZ, toZ) > canvas.minZ() + 15) {
+            return;
+        }
         boolean eastWest = Math.abs(dx) >= Math.abs(dz);
         int length = Math.max(Math.abs(dx), Math.abs(dz));
         double sag = sag(length);

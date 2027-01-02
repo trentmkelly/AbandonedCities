@@ -309,8 +309,8 @@ public record ServerWorld(ServerLevel level) implements World {
     // ---- For the exam
 
     @Override
-    public void keepLoaded(int chunkX, int chunkZ) {
-        level.setChunkForced(chunkX, chunkZ, true);
+    public void keepLoaded(int chunkX, int chunkZ, boolean loaded) {
+        level.setChunkForced(chunkX, chunkZ, loaded);
     }
 
     @Override

@@ -259,9 +259,11 @@ final class GreatSitePlanner {
                 host = city;
             }
         }
-        int turns = spot.turns >= 0 ? spot.turns : host == null ? rand.nextInt(4) : towards(host.x() - spot.x, host.z() - spot.z);
+        // Power leaves it on the other side
+        int back = kind == GreatSite.Kind.POWER_STATION ? 2 : 0;
+        int turns = spot.turns >= 0 ? spot.turns : host == null ? rand.nextInt(4) : (towards(host.x() - spot.x, host.z() - spot.z) + back) % 4;
         Identity identity = host != null ? host.identity() : Identity.choose(rand, catalog, SiteSurvey.of(terrain, spot.x, spot.z));
-        return new GreatSite(kind, spot.x, spot.z, turns, spot.floor, spot.rise, identity, rand.nextLong());
+        return new GreatSite(kind, spot.x, spot.z, turns, spot.floor, spot.rise, identity, List.of(), rand.nextLong());
     }
 
     /** The quarter turns after which the front, which was drawn in the south, looks this way. */

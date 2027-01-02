@@ -26,8 +26,9 @@ final class GreatPlan {
      * @param minX   its lowest corner
      * @param turns  clockwise quarter turns, in addition to those of the site
      * @param up     how much higher than the rest of the site it stands
+     * @param wild   whether the land around it was left as it was, as far as possible
      */
-    record Plot(Design design, int minX, int minZ, int turns, int up) {
+    record Plot(Design design, int minX, int minZ, int turns, int up, boolean wild) {
 
         int middleX() {
             return minX + design.size / 2;
@@ -110,7 +111,7 @@ final class GreatPlan {
         this.designs = designs;
         this.rand = Rand.at(site.luck(), "great plan", 0, 0);
         switch (site.kind()) {
-            case POWER_STATION -> powerStation();
+            case POWER_STATION -> powerStation(site);
             case MINE -> mine(site);
             case OBSERVATORY -> observatory();
             case SEA_PLATFORM -> seaPlatform();
@@ -124,13 +125,16 @@ final class GreatPlan {
         }
     }
 
-    private void powerStation() {
+    private void powerStation(GreatSite site) {
         Plot reactor = plot("reactor_hall", -100, -32, 0);
         Plot turbine = plot("turbine_hall", -39, -32, 0);
         Plot yard = plot("switchyard", 40, -30, 0);
         for (int i = 0; i < 3; i++) {
             wires.add(new Wire(turbine, turbine.mark("wire", i, "east"), yard, yard.mark("wire", i, "west")));
         }
+        Plot anchor = plot("pylon_anchor", GreatSite.LINE_X - 8, GreatSite.LINE_Z - 8, 0);
+        conductors(yard, "north", anchor, "south");
+        line(anchor, site.masts());
         Plot first = plot("cooling_tower", -96, -100, 0);
         Plot second = plot("cooling_tower_2", -30, -100, 0);
         for (Plot tower : List.of(first, second)) {
@@ -155,6 +159,26 @@ final class GreatPlan {
         lane(Surface.PATH, -76, 99, -42, 101);
         lane(Surface.PATH, -44, 46, -42, 98);
         lane(Surface.PATH, -41, 77, -31, 79);
+    }
+
+    private void line(Plot anchor, List<GreatSite.Mast> masts) {
+        Plot before = anchor;
+        String leaves = "north";
+        for (GreatSite.Mast mast : masts) {
+            int ground = land.applyAsInt(mast.x(), mast.z());
+            boolean far = Math.abs(mast.x() - before.middleX()) + Math.abs(mast.z() - before.middleZ()) > 84;
+            String id = mast.last() ? "substation" : far ? "pylon_crossing" : List.of("pylon_tall", "pylon_tall", "pylon_tall_2", "pylon_tall_3").get(rand.nextInt(4));
+            Plot next = plotOnLand(id, mast.x(), mast.z(), mast.turns());
+            conductors(before, leaves, next, mast.last() ? "south" : null);
+            before = next;
+            leaves = null;
+        }
+    }
+
+    private void conductors(Plot from, String leaves, Plot to, String arrives) {
+        for (int i = 0; i < 6; i++) {
+            wires.add(new Wire(from, from.mark("wire", i, leaves), to, to.mark("wire", i, arrives)));
+        }
     }
 
     private void mine(GreatSite site) {
@@ -367,14 +391,16 @@ final class GreatPlan {
     /** Where a mark is, seen from the middle of the site and its floor. */
     private static int[] place(Plot plot, Design.Mark mark) {
         int half = plot.design.size / 2;
-        int[] away = GreatWorks.turn(mark.x() - half, mark.z() - half, plot.turns);
+        int[] away = GreatSite.turn(mark.x() - half, mark.z() - half, plot.turns);
         return new int[]{plot.middleX() + away[0], plot.up - 1 + mark.y(), plot.middleZ() + away[1]};
     }
 
     /** By its middle, at the height of the land there. */
     private Plot plotOnLand(String id, int x, int z, int turns) {
         int half = designs.get(id).size / 2;
-        return plot(id, x - half, z - half, turns, land.applyAsInt(x, z));
+        Plot plot = new Plot(designs.get(id), x - half, z - half, turns, land.applyAsInt(x, z), true);
+        plots.add(plot);
+        return plot;
     }
 
     private void seaPlatform() {
@@ -395,7 +421,7 @@ final class GreatPlan {
         if (design == null) {
             throw new IllegalArgumentException("No design called " + id);
         }
-        Plot plot = new Plot(design, minX, minZ, turns, up);
+        Plot plot = new Plot(design, minX, minZ, turns, up, false);
         plots.add(plot);
         return plot;
     }
